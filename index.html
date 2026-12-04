@@ -356,7 +356,7 @@
     reader.onload = function () {
       var img = new Image();
       img.onload = function () {
-        var maxDim = 1280;
+        var maxDim = 2048;
         var w = img.width, h = img.height;
         if (w > maxDim || h > maxDim) {
           if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
@@ -366,7 +366,7 @@
         c.width = w; c.height = h;
         var ctx = c.getContext('2d');
         ctx.drawImage(img, 0, 0, w, h);
-        var dataUrl = c.toDataURL('image/jpeg', 0.78);
+        var dataUrl = c.toDataURL('image/jpeg', 0.90);
         cb(null, dataUrl);
       };
       img.onerror = function () { cb(new Error('อ่านไฟล์ภาพไม่สำเร็จ')); };

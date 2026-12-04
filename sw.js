@@ -1,4 +1,4 @@
-const CACHE_NAME = 'road-mobile-survey-v17';
+const CACHE_NAME = 'road-mobile-survey-v18';
 const ASSETS = ["./","./index.html","./manifest.json"];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE_NAME).then(function (c) { return c.addAll(ASSETS); }));
