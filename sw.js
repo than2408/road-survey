@@ -1,4 +1,4 @@
-const CACHE_NAME = 'road-mobile-survey-v11';
+const CACHE_NAME = 'road-mobile-survey-v15';
 const ASSETS = ["./","./index.html","./manifest.json"];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE_NAME).then(function (c) { return c.addAll(ASSETS); }));
@@ -7,7 +7,7 @@ self.addEventListener('install', function (e) {
 self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.map(function (k) { return k !== CACHE_NAME ? caches.delete(k) : null; }));
+      return Promise.all(keys.map(function (k) { return k.indexOf('road-mobile-survey-') === 0 && k !== CACHE_NAME ? caches.delete(k) : null; }));
     }).then(function () { return self.clients.claim(); })
   );
 });
