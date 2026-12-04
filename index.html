@@ -358,23 +358,23 @@
   function compressImageFile(file, cb) {
     var reader = new FileReader();
     reader.onload = function () {
+      var rawUrl = String(reader.result || '');
+      // เก็บภาพต้นฉบับเต็มความละเอียด ไม่ย่อ ไม่บีบอัด (รองรับ JPEG/PNG/WebP โดยตรง)
+      if (/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(rawUrl)) {
+        cb(null, rawUrl);
+        return;
+      }
+      // กรณีไฟล์รูปแบบอื่น (เช่น HEIC) แปลงเป็น JPEG ขนาดเต็มโดยไม่ย่อภาพ
       var img = new Image();
       img.onload = function () {
-        var maxDim = 2048;
-        var w = img.width, h = img.height;
-        if (w > maxDim || h > maxDim) {
-          if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
-          else { w = Math.round(w * maxDim / h); h = maxDim; }
-        }
         var c = document.createElement('canvas');
-        c.width = w; c.height = h;
+        c.width = img.width; c.height = img.height;
         var ctx = c.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
-        var dataUrl = c.toDataURL('image/jpeg', 0.90);
-        cb(null, dataUrl);
+        ctx.drawImage(img, 0, 0, img.width, img.height);
+        cb(null, c.toDataURL('image/jpeg', 0.98));
       };
       img.onerror = function () { cb(new Error('อ่านไฟล์ภาพไม่สำเร็จ')); };
-      img.src = String(reader.result || '');
+      img.src = rawUrl;
     };
     reader.onerror = function () { cb(new Error('อ่านไฟล์ไม่สำเร็จ')); };
     reader.readAsDataURL(file);
