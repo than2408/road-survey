@@ -263,11 +263,11 @@
           <strong style="font-size:13.5px;color:#0f4c3a;">📷 ภาพถ่ายประกอบหน่วยที่ดิน (ถ่ายได้หลายภาพ · ตั้งชื่อตามหน่วยอัตโนมัติ)</strong>
         </div>
         <div class="row">
-          <button type="button" class="btn btn-sm" id="btn-take-photo">📷 ถ่ายภาพจากกล้อง</button>
-          <button type="button" class="btn btn-sec btn-sm" id="btn-pick-photo">🖼️ เลือกจากคลังภาพ</button>
+          <label class="btn btn-sm" for="in-photo-cam" style="margin:0;color:#fff;cursor:pointer;">📷 ถ่ายภาพจากกล้อง</label>
+          <label class="btn btn-sec btn-sm" for="in-photo-gal" style="margin:0;color:#0f4c3a;cursor:pointer;">🖼️ เลือกจากคลังภาพ</label>
         </div>
-        <input type="file" id="in-photo-cam" accept="image/*" capture="environment" hidden />
-        <input type="file" id="in-photo-gal" accept="image/*" multiple hidden />
+        <input type="file" id="in-photo-cam" accept="image/*" capture="environment" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
+        <input type="file" id="in-photo-gal" accept="image/*" multiple style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
         <div id="photo-status" class="muted" style="margin-top:6px;">ระบบย่อภาพอัตโนมัติ (~120 KB/ภาพ) เพื่อความลื่นบนมือถือรุ่นเก่า</div>
         <div id="photo-grid" class="photo-grid"></div>
       </div>
@@ -1360,10 +1360,8 @@
   $('in-f5').oninput = updateScoresAndSanity;
   $('btn-save-unit').onclick = function () { saveCurrentUnit(false); };
   $('btn-save-back').onclick = function () { saveCurrentUnit(true); };
-  $('btn-take-photo').onclick = function () { $('in-photo-cam').value = ''; $('in-photo-cam').click(); };
-  $('btn-pick-photo').onclick = function () { $('in-photo-gal').value = ''; $('in-photo-gal').click(); };
-  $('in-photo-cam').onchange = function (ev) { handlePhotoFiles(ev.target.files); };
-  $('in-photo-gal').onchange = function (ev) { handlePhotoFiles(ev.target.files); };
+  $('in-photo-cam').onchange = function (ev) { handlePhotoFiles(ev.target.files); ev.target.value = ''; };
+  $('in-photo-gal').onchange = function (ev) { handlePhotoFiles(ev.target.files); ev.target.value = ''; };
   $('photo-grid').onclick = function (ev) {
     var btn = ev.target && ev.target.closest ? ev.target.closest('[data-del-photo]') : null;
     if (!btn || !currentUnit) return;
