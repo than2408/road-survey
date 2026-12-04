@@ -717,8 +717,21 @@
     $('f-save-msg').hidden = true;
     updateScoresAndSanity();
 
-    if (u.c && u.c.length === 2) {
-      $('btn-open-gmaps').href = 'https://www.google.com/maps/search/?api=1&query=' + u.c[1] + ',' + u.c[0];
+    var pinPt = (u.c && u.c.length === 2) ? u.c : null;
+    var uRings = unitRings(u);
+    if (uRings.length && pinPt) {
+      var bestP = uRings[0][0], bestDistSq = 1e9;
+      for (var ri = 0; ri < uRings.length; ri++) {
+        for (var pi = 0; pi < uRings[ri].length; pi++) {
+          var pt = uRings[ri][pi];
+          var dSq = (pt[0] - pinPt[0]) * (pt[0] - pinPt[0]) + (pt[1] - pinPt[1]) * (pt[1] - pinPt[1]);
+          if (dSq < bestDistSq) { bestDistSq = dSq; bestP = pt; }
+        }
+      }
+      if (bestP) pinPt = bestP;
+    }
+    if (pinPt) {
+      $('btn-open-gmaps').href = 'https://www.google.com/maps/search/?api=1&query=' + pinPt[1] + ',' + pinPt[0];
       $('btn-open-gmaps').hidden = false;
     } else {
       $('btn-open-gmaps').hidden = true;
