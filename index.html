@@ -1340,10 +1340,15 @@
         photoCount: exportedPhotoCount,
         results: items
       };
+      var jsonText = JSON.stringify(payload);
+      var sizeMb = jsonText.length / (1024 * 1024);
+      if (sizeMb > 200) {
+        alert('คำเตือน: ไฟล์ส่งออกมีขนาดประมาณ ' + sizeMb.toFixed(1) + ' MB (ใกล้เพดาน 256 MB ของระบบ PC) แนะนำให้ส่งออกบ่อยขึ้นทุกๆ 15–20 ภาพด้วยโหมด “ส่งออกเฉพาะรอบใหม่” เพื่อไม่ให้ไฟล์ใหญ่เกินไปครับ');
+      }
       try { localStorage.setItem(lastExpKey, exportNow); } catch (e) {}
       var stamp = exportNow.slice(0, 10).replace(/-/g, '');
       var fname = 'field-survey-results-' + ((pack && pack.branch) || 'branch') + '-' + stamp + (incrementalMode ? '-round' : '') + '.json';
-      var blob = new Blob([JSON.stringify(payload)], { type: 'application/json;charset=utf-8' });
+      var blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = fname;
