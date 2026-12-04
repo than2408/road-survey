@@ -335,8 +335,7 @@
   function sanitizePhotoBase(code, name) {
     var raw = [code || '', name || ''].join('_').replace(/^_+|_+$/g, '');
     if (!raw) raw = 'unit';
-    return raw.replace(/[\/:*?"<>|
-	]+/g, '_').replace(/s+/g, '_').replace(/_+/g, '_').slice(0, 72);
+    return raw.replace(/[\\/:*?"<>|\r\n\t]+/g, '_').replace(/\s+/g, '_').replace(/_+/g, '_').slice(0, 72);
   }
 
   function compressImageFile(file, cb) {
