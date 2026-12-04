@@ -143,14 +143,26 @@
     <div class="card">
       <div class="row" style="margin-bottom:8px;">
         <button type="button" class="btn btn-sec btn-sm" id="btn-back" style="flex:0 0 auto;">← กลับรายการ</button>
-        <button type="button" class="btn btn-sm" id="btn-form-gps" style="flex:0 0 auto;">📍 อัปเดต GPS</button>
-        <a class="btn btn-sec btn-sm" id="btn-open-gmaps" target="_blank" rel="noopener" style="flex:0 0 auto;">🗺️ Google Maps</a>
+        <button type="button" class="btn btn-sm" id="btn-form-gps" style="flex:0 0 auto;">📍 GPS ฉัน</button>
+        <a class="btn btn-sec btn-sm" id="btn-open-gmaps" target="_blank" rel="noopener" style="flex:0 0 auto;">🗺️ นำทาง</a>
+        <a class="btn btn-sec btn-sm" id="btn-open-sv" target="_blank" rel="noopener" style="flex:0 0 auto;">🚶 Street View</a>
       </div>
       <div class="unit-code" id="f-code"></div>
       <div class="unit-name" id="f-name" style="font-size:17px;margin-bottom:6px;"></div>
 
       <div class="mini-map-wrap">
         <canvas id="mini-map" width="600" height="240"></canvas>
+        <div class="map-ctrl-left">
+          <button type="button" class="map-ctrl-btn" id="btn-mini-pin">📌 ปักหมุดเอง</button>
+        </div>
+        <div class="map-ctrl-bar">
+          <button type="button" class="map-ctrl-btn" id="btn-mini-zin">+</button>
+          <button type="button" class="map-ctrl-btn" id="btn-mini-zout">−</button>
+        </div>
+        <div class="map-pick-banner" id="mini-pin-banner" hidden>
+          <span id="mini-pin-text"></span>
+          <button type="button" class="btn btn-sec btn-sm" id="btn-mini-pin-clear" style="flex:0 0 auto;">ล้างหมุด</button>
+        </div>
       </div>
       <div id="f-context" class="hint-box"></div>
 
@@ -272,6 +284,8 @@
   var miniView = null;
   var miniDrag = null;
   var miniPinch = null;
+  var customPin = null;
+  var pinDropMode = false;
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -601,6 +615,28 @@
         ctx.fillText(lbl, gx, gy - 21);
       }
     }
+
+    // 5. Officer manually dropped pin (red/amber pin for navigation / Street View)
+    if (customPin) {
+      var cp = proj(customPin.lng, customPin.lat);
+      var cxp = cp[0], cyp = cp[1];
+      if (cxp >= -24 && cxp <= w + 24 && cyp >= -24 && cyp <= h + 24) {
+        ctx.beginPath();
+        ctx.arc(cxp, cyp - 12, 8, 0, Math.PI * 2);
+        ctx.fillStyle = '#ef4444';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cxp, cyp);
+        ctx.lineTo(cxp - 5, cyp - 9);
+        ctx.lineTo(cxp + 5, cyp - 9);
+        ctx.closePath();
+        ctx.fillStyle = '#ef4444';
+        ctx.fill();
+      }
+    }
   }
 
   function fitOverviewToBranch() {
@@ -730,12 +766,23 @@
       }
       if (bestP) pinPt = bestP;
     }
-    if (pinPt) {
-      $('btn-open-gmaps').href = 'https://www.google.com/maps/search/?api=1&query=' + pinPt[1] + ',' + pinPt[0];
-      $('btn-open-gmaps').hidden = false;
-    } else {
-      $('btn-open-gmaps').hidden = true;
+    function updateNavLinks(lat, lng) {
+      if (lat != null && lng != null) {
+        $('btn-open-gmaps').href = 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng + '&travelmode=driving';
+        $('btn-open-gmaps').hidden = false;
+        $('btn-open-sv').href = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + lat + ',' + lng;
+        $('btn-open-sv').hidden = false;
+      } else {
+        $('btn-open-gmaps').hidden = true;
+        $('btn-open-sv').hidden = true;
+      }
     }
+    customPin = null;
+    pinDropMode = false;
+    $('btn-mini-pin').textContent = '📌 ปักหมุดเอง';
+    $('mini-pin-banner').hidden = true;
+    if (pinPt) updateNavLinks(pinPt[1], pinPt[0]);
+    else updateNavLinks(null, null);
     $('f-gps-info').textContent = gpsPos
       ? ('📍 พิกัดปัจจุบัน: ' + gpsPos.lat.toFixed(6) + ', ' + gpsPos.lng.toFixed(6) + ' (ห่างแนวหน่วยนี้ ~' + distToUnitM(gpsPos.lat, gpsPos.lng, u) + ' ม.)')
       : 'ยังไม่ได้จับพิกัด GPS (กดปุ่ม “อัปเดต GPS” ด้านบนได้)';
@@ -999,7 +1046,42 @@
     });
     bindCanvasNav($('mini-map'), function () { return miniView; }, function () {
       if (currentUnit) drawMiniMap(currentUnit, false);
-    }, null);
+    }, function (x, y) {
+      if (!miniView) return;
+      var canvas = $('mini-map');
+      var w = canvas.width || canvas.clientWidth || 340;
+      var h = canvas.height || canvas.clientHeight || 240;
+      var zoom = Math.max(10, Math.min(20, Math.round(miniView.zoom)));
+      var topLeftX = lngToWorldX(miniView.lng, zoom) - w / 2;
+      var topLeftY = latToWorldY(miniView.lat, zoom) - h / 2;
+      var lng = Number(worldXToLng(topLeftX + x, zoom).toFixed(6));
+      var lat = Number(worldYToLat(topLeftY + y, zoom).toFixed(6));
+      customPin = { lat: lat, lng: lng };
+      pinDropMode = false;
+      $('btn-mini-pin').textContent = '📌 ปักหมุดใหม่';
+      $('mini-pin-text').textContent = '📌 ปักหมุดแล้ว: ' + lat.toFixed(5) + ', ' + lng.toFixed(5) + ' (กดนำทาง / Street View ด้านบนได้เลย)';
+      $('mini-pin-banner').hidden = false;
+      $('btn-open-gmaps').href = 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng + '&travelmode=driving';
+      $('btn-open-gmaps').hidden = false;
+      $('btn-open-sv').href = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + lat + ',' + lng;
+      $('btn-open-sv').hidden = false;
+      if (currentUnit) drawMiniMap(currentUnit, false);
+    });
+    $('btn-mini-pin').onclick = function () {
+      pinDropMode = !pinDropMode;
+      $('btn-mini-pin').textContent = pinDropMode ? '📌 แตะจุดบนแผนที่…' : '📌 ปักหมุดเอง';
+      $('mini-pin-text').textContent = 'แตะตรงจุดใดก็ได้บนแผนที่เพื่อปักหมุดสีแดง';
+      $('mini-pin-banner').hidden = !pinDropMode && !customPin;
+    };
+    $('btn-mini-pin-clear').onclick = function () {
+      customPin = null;
+      pinDropMode = false;
+      $('btn-mini-pin').textContent = '📌 ปักหมุดเอง';
+      $('mini-pin-banner').hidden = true;
+      if (currentUnit) drawMiniMap(currentUnit, false);
+    };
+    $('btn-mini-zin').onclick = function () { if (miniView) { miniView.zoom = Math.min(20, miniView.zoom + 1); if (currentUnit) drawMiniMap(currentUnit, false); } };
+    $('btn-mini-zout').onclick = function () { if (miniView) { miniView.zoom = Math.max(10, miniView.zoom - 1); if (currentUnit) drawMiniMap(currentUnit, false); } };
   })();
   $('btn-export-top').onclick = exportResultsJson;
   $('btn-load-pack-toggle').onclick = function () { $('pack-loader-card').hidden = !$('pack-loader-card').hidden; };
