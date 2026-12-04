@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#0f4c3a" />
+<link rel="manifest" href="./manifest.json" />
+<title>ชุดสำรวจภาคสนาม 7 ปัจจัย (iOS &amp; Android)</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: rgba(15,118,110,0.18); }
+  html, body { margin: 0; padding: 0; background: #f1f5f4; color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, "Sarabun", "Leelawadee UI", "Tahoma", sans-serif; font-size: 16px; line-height: 1.45; }
+  header { position: sticky; top: 0; z-index: 20; background: #0f4c3a; color: #fff; padding: 12px 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.16); }
+  .head-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 17px; font-weight: 700; }
+  .head-sub { font-size: 12px; color: #d1fae5; margin-top: 2px; }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 12px; }
+  .card { background: #fff; border: 1px solid #d5e2dc; border-radius: 12px; padding: 13px; margin-bottom: 12px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 10px 14px; border-radius: 10px; border: 1px solid #0f766e; background: #0f766e; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; text-decoration: none; }
+  .btn:active { opacity: 0.85; }
+  .btn-sec { background: #fff; color: #0f4c3a; border-color: #94a3b8; }
+  .btn-amber { background: #d97706; border-color: #b45309; color: #fff; }
+  .btn-sm { min-height: 38px; padding: 6px 11px; font-size: 14px; }
+  .btn-block { width: 100%; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row > * { flex: 1 1 auto; }
+  input, select, textarea { width: 100%; min-height: 44px; padding: 9px 11px; border: 1px solid #94a3b8; border-radius: 9px; background: #fff; color: #0f172a; font: inherit; font-size: 16px; }
+  label { display: block; font-size: 13px; font-weight: 700; color: #334155; margin: 10px 0 4px; }
+  .muted { font-size: 13px; color: #475569; margin: 4px 0; }
+  .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .p-none { background: #fef9c3; color: #854d0e; }
+  .p-part { background: #e0f2fe; color: #075985; }
+  .p-done { background: #dcfce7; color: #166534; }
+  .p-gps  { background: #ede9fe; color: #5b21b6; }
+  .unit-item { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid #cbd5e1; border-left: 5px solid #eab308; border-radius: 10px; padding: 11px 12px; margin-bottom: 8px; cursor: pointer; font: inherit; color: inherit; }
+  .unit-item.is-part { border-left-color: #0284c7; }
+  .unit-item.is-done { border-left-color: #22c55e; background: #f9fefb; }
+  .unit-item-top { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+  .unit-code { font-weight: 800; color: #0f766e; font-size: 14px; }
+  .unit-name { font-weight: 700; color: #0f172a; font-size: 15px; margin-top: 2px; }
+  .unit-meta { font-size: 12.5px; color: #64748b; margin-top: 4px; }
+  .filter-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-top: 8px; }
+  .tab-btn { flex: 0 0 auto; min-height: 36px; padding: 6px 12px; border-radius: 999px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+  .tab-btn.active { background: #0f4c3a; color: #fff; border-color: #0f4c3a; }
+  .mini-map-wrap { position: relative; border: 1px solid #94a3b8; border-radius: 10px; overflow: hidden; background: #e8f1ee; margin-bottom: 10px; }
+  #mini-map { display: block; width: 100%; height: 220px; touch-action: none; }
+  .hint-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; font-size: 13px; color: #334155; margin: 6px 0; }
+  .warn-box { background: #fffbeb; border: 1px solid #fcd34d; border-left: 4px solid #d97706; border-radius: 8px; padding: 8px 10px; font-size: 13px; color: #92400e; margin: 8px 0; }
+  .ok-box { background: #f0fdf4; border: 1px solid #86efac; border-left: 4px solid #16a34a; border-radius: 8px; padding: 8px 10px; font-size: 13px; color: #166534; margin: 8px 0; }
+  .score-hint { font-size: 12.5px; font-weight: 700; color: #0f766e; margin-top: 3px; }
+  .sticky-save { position: sticky; bottom: 0; background: rgba(255,255,255,0.96); border-top: 1px solid #cbd5e1; padding: 10px 12px; margin: 12px -13px -13px; border-radius: 0 0 12px 12px; display: flex; gap: 8px; }
+  [hidden] { display: none !important; }
+  @media (min-width: 720px) {
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    #mini-map { height: 280px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="head-row">
+    <div>
+      <h1>📱 ชุดสำรวจภาคสนาม (7 ปัจจัย)</h1>
+      <div class="head-sub" id="head-sub">พร้อมใช้งานออฟไลน์บนมือถือและแท็บเล็ต</div>
+    </div>
+    <button type="button" class="btn btn-amber btn-sm" id="btn-export-top">📤 ส่งออกผลสำรวจ</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- Pack Loader (shown if no embedded pack or user wants to load a new branch pack) -->
+  <section class="card" id="pack-loader-card" hidden>
+    <strong>📦 โหลดไฟล์ข้อมูลสาขา (.json)</strong>
+    <p class="muted">เลือกไฟล์ <code>field-pack-*.json</code> ที่ส่งออกจากระบบหลักบนคอมพิวเตอร์ (เก็บไว้ในเครื่องเพื่อใช้งานออฟไลน์ได้ทันที)</p>
+    <input type="file" id="pack-file-input" accept=".json,application/json" />
+  </section>
+
+  <!-- Main List View -->
+  <section id="view-list">
+    <div class="card">
+      <div class="row">
+        <button type="button" class="btn" id="btn-gps-find">📍 หาถนนใกล้ตัวฉัน (GPS)</button>
+        <button type="button" class="btn btn-sec" id="btn-load-pack-toggle" style="flex:0 0 auto;">📦 เปลี่ยนไฟล์สาขา</button>
+      </div>
+      <div id="gps-status" class="muted" style="margin-top:8px;">กดปุ่ม GPS เพื่อจับตำแหน่งดาวเทียม (ใช้ได้แม้ไม่มีเน็ต)</div>
+      <div style="margin-top:8px;">
+        <input id="q-search" type="search" placeholder="ค้นหารหัสหน่วย หรือชื่อถนน…" autocomplete="off" />
+      </div>
+      <div class="filter-tabs" id="filter-tabs">
+        <button type="button" class="tab-btn active" data-tab="all">ทั้งหมด</button>
+        <button type="button" class="tab-btn" data-tab="todo">ยังไม่สำรวจ</button>
+        <button type="button" class="tab-btn" data-tab="surveyed">สำรวจแล้ว</button>
+      </div>
+      <div class="muted" id="progress-text" style="margin-top:8px;"></div>
+    </div>
+
+    <div id="unit-list"></div>
+    <button type="button" class="btn btn-sec btn-block" id="btn-show-more" hidden>แสดงเพิ่มอีก 40 หน่วย</button>
+  </section>
+
+  <!-- Single Unit Survey Form View -->
+  <section id="view-form" hidden>
+    <div class="card">
+      <div class="row" style="margin-bottom:8px;">
+        <button type="button" class="btn btn-sec btn-sm" id="btn-back" style="flex:0 0 auto;">← กลับรายการ</button>
+        <button type="button" class="btn btn-sm" id="btn-form-gps" style="flex:0 0 auto;">📍 อัปเดต GPS</button>
+        <a class="btn btn-sec btn-sm" id="btn-open-gmaps" target="_blank" rel="noopener" style="flex:0 0 auto;">🗺️ Google Maps</a>
+      </div>
+      <div class="unit-code" id="f-code"></div>
+      <div class="unit-name" id="f-name" style="font-size:17px;margin-bottom:6px;"></div>
+
+      <div class="mini-map-wrap">
+        <canvas id="mini-map" width="600" height="240"></canvas>
+      </div>
+      <div id="f-context" class="hint-box"></div>
+
+      <label for="in-reviewer">ชื่อผู้สำรวจ *</label>
+      <input id="in-reviewer" placeholder="เช่น นายสมชาย (จำชื่อให้อัตโนมัติ)" />
+
+      <div class="grid-2">
+        <div>
+          <label for="in-f1">ข้อ 1 · ประเภทหน่วยที่ดิน</label>
+          <select id="in-f1">
+            <option value="">— เลือกประเภท —</option>
+            <option value="ถนนหลัก">ถนนหลัก (7 คะแนน)</option>
+            <option value="ถนนรอง">ถนนรอง (6 คะแนน)</option>
+            <option value="ซอยเชื่อม">ซอยเชื่อม (5 คะแนน)</option>
+            <option value="ซอยหลัก">ซอยหลัก (4 คะแนน)</option>
+            <option value="ซอยแยก">ซอยแยก (3 คะแนน)</option>
+            <option value="ทางเดิน">ทางเดิน (1 คะแนน)</option>
+            <option value="ไม่มีทางเข้าออก">ไม่มีทางเข้าออก (0 คะแนน)</option>
+          </select>
+        </div>
+        <div>
+          <label for="in-f2">ข้อ 2 · การใช้ประโยชน์ส่วนใหญ่</label>
+          <select id="in-f2">
+            <option value="">— เลือกการใช้ประโยชน์ —</option>
+            <option value="พาณิชยกรรม">พาณิชยกรรม (7 คะแนน)</option>
+            <option value="อุตสาหกรรม">อุตสาหกรรม (6 คะแนน)</option>
+            <option value="พาณิชยกรรมและที่อยู่อาศัย">พาณิชยกรรมและที่อยู่อาศัย (5 คะแนน)</option>
+            <option value="ที่อยู่อาศัย">ที่อยู่อาศัย (4 คะแนน)</option>
+            <option value="ที่อยู่อาศัยและเกษตรกรรม">ที่อยู่อาศัยและเกษตรกรรม (3 คะแนน)</option>
+            <option value="ส่วนราชการ">ส่วนราชการ (2 คะแนน)</option>
+            <option value="เกษตรกรรม">เกษตรกรรม (1 คะแนน)</option>
+            <option value="พื้นที่ป่าสงวนหรือพื้นที่อุทยาน">พื้นที่ป่าสงวนหรือพื้นที่อุทยาน (0 คะแนน)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label for="in-f3">ข้อ 3 · พื้นผิวถนน</label>
+          <select id="in-f3">
+            <option value="">— เลือกพื้นผิว —</option>
+            <option value="คอนกรีต/ลาดยาง">คอนกรีต/ลาดยาง (7 คะแนน)</option>
+            <option value="หินคลุก/ลูกรัง">หินคลุก/ลูกรัง (4 คะแนน)</option>
+            <option value="ดิน/น้ำ/ไม้">ดิน/น้ำ/ไม้ (2 คะแนน)</option>
+            <option value="อื่นๆ">อื่นๆ (0 คะแนน)</option>
+          </select>
+        </div>
+        <div>
+          <label for="in-f6">ข้อ 6 · ผังเมือง</label>
+          <select id="in-f6">
+            <option value="">— เลือกกลุ่มผังเมือง —</option>
+            <option value="พาณิชยกรรม">พาณิชยกรรม (6 คะแนน)</option>
+            <option value="ที่อยู่อาศัยหนาแน่นมาก">ที่อยู่อาศัยหนาแน่นมาก (5 คะแนน)</option>
+            <option value="อุตสาหกรรม">อุตสาหกรรม (4 คะแนน)</option>
+            <option value="ที่อยู่อาศัยหนาแน่นปานกลางหรือหนาแน่นน้อย">ที่อยู่อาศัยหนาแน่นปานกลางหรือหนาแน่นน้อย (3 คะแนน)</option>
+            <option value="ชนบทและเกษตรกรรม">ชนบทและเกษตรกรรม (2 คะแนน)</option>
+            <option value="อื่นๆ">อื่นๆ (1 คะแนน)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label for="in-f4">ข้อ 4 · ความกว้างผิวจราจร (เมตร)</label>
+          <input id="in-f4" type="number" inputmode="decimal" step="0.1" min="0" max="500" placeholder="เช่น 6" />
+          <div class="score-hint" id="hint-f4"></div>
+        </div>
+        <div>
+          <label for="in-f5">ข้อ 5 · ความกว้างเขตทาง (เมตร)</label>
+          <input id="in-f5" type="number" inputmode="decimal" step="0.1" min="0.1" max="500" placeholder="เช่น 10" />
+          <div class="score-hint" id="hint-f5"></div>
+        </div>
+      </div>
+      <div id="sanity-warn" class="warn-box" hidden></div>
+
+      <label for="in-f7">ข้อ 7 · สถานะ POI 2 กม.</label>
+      <select id="in-f7">
+        <option value="">— เลือกสถานะ —</option>
+        <option value="รอข้อมูลระบบกลางกรมธนารักษ์">รอข้อมูลระบบกลางกรมธนารักษ์</option>
+        <option value="ตรวจเทียบ OSM เบื้องต้นแล้ว">ตรวจเทียบ OSM เบื้องต้นแล้ว</option>
+        <option value="ยืนยันยอด POI ทางการแล้ว">ยืนยันยอด POI ทางการแล้ว</option>
+      </select>
+
+      <label for="in-note">หมายเหตุหน้างาน (ถ้ามี)</label>
+      <input id="in-note" placeholder="เช่น เทคอนกรีตใหม่ตลอดซอย / ร้านค้า 2 ฝั่ง" />
+
+      <div id="f-gps-info" class="muted" style="margin-top:8px;"></div>
+      <div id="f-save-msg" class="ok-box" hidden></div>
+
+      <div class="sticky-save">
+        <button type="button" class="btn" id="btn-save-unit" style="flex:2;">✓ บันทึกลงเครื่อง</button>
+        <button type="button" class="btn btn-sec" id="btn-save-back" style="flex:1;">บันทึก &amp; กลับ</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var EMBEDDED_PACK = null;
+  var PACK_KEY = 'road_mobile_pack_v1';
+  var SURVEY_PREFIX = 'road_mobile_surveys_v1_';
+  var REVIEWER_KEY = 'road_mobile_reviewer_v1';
+
+  var pack = null;
+  var surveys = {};
+  var currentUnit = null;
+  var currentTab = 'all';
+  var showLimit = 40;
+  var gpsPos = null;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function f4Score(m) {
+    if (m === '' || m == null) return '';
+    var n = Number(m);
+    if (!isFinite(n) || n < 0) return '';
+    if (n === 0) return '0 คะแนน (อื่นๆ)';
+    if (n <= 1) return '1 คะแนน (≤ 1 ม.)';
+    if (n <= 2) return '2 คะแนน (>1–2 ม.)';
+    if (n <= 3) return '3 คะแนน (>2–3 ม.)';
+    if (n <= 4) return '4 คะแนน (>3–4 ม.)';
+    if (n <= 6) return '5 คะแนน (>4–6 ม.)';
+    if (n <= 8) return '6 คะแนน (>6–8 ม.)';
+    if (n <= 10) return '7 คะแนน (>8–10 ม.)';
+    if (n <= 20) return '8 คะแนน (>10–20 ม.)';
+    if (n <= 30) return '9 คะแนน (>20–30 ม.)';
+    return '10 คะแนน (> 30 ม.)';
+  }
+  function f5Score(m) {
+    if (m === '' || m == null) return '';
+    var n = Number(m);
+    if (!isFinite(n) || n <= 0) return '';
+    if (n <= 2) return '1 คะแนน (≤ 2 ม.)';
+    if (n < 6) return '2 คะแนน (>2–<6 ม.)';
+    if (n < 10) return '3 คะแนน (6–<10 ม.)';
+    if (n < 18) return '4 คะแนน (10–<18 ม.)';
+    return '5 คะแนน (≥ 18 ม.)';
+  }
+  function haversineM(lat1, lng1, lat2, lng2) {
+    var R = 6371000;
+    var r = Math.PI / 180;
+    var dLat = (lat2 - lat1) * r;
+    var dLng = (lng2 - lng1) * r;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+  }
+  function distToUnitM(lat, lng, u) {
+    if (u.r && u.r.length) {
+      var minD = 1e9;
+      for (var i = 0; i < u.r.length; i++) {
+        var d = haversineM(lat, lng, u.r[i][1], u.r[i][0]);
+        if (d < minD) minD = d;
+      }
+      return Math.round(minD);
+    }
+    if (u.c && u.c.length === 2) return Math.round(haversineM(lat, lng, u.c[1], u.c[0]));
+    return 999999;
+  }
+  function surveyKey() {
+    return SURVEY_PREFIX + (pack ? (pack.province + '_' + pack.branch) : 'default');
+  }
+  function loadSurveys() {
+    surveys = {};
+    try {
+      var raw = localStorage.getItem(surveyKey());
+      if (raw) surveys = JSON.parse(raw) || {};
+    } catch (e) {}
+  }
+  function persistSurveys() {
+    try { localStorage.setItem(surveyKey(), JSON.stringify(surveys)); } catch (e) {}
+  }
+  function countFilled(rec) {
+    if (!rec) return 0;
+    var c = 0;
+    if (rec.f1) c++;
+    if (rec.f2) c++;
+    if (rec.f3) c++;
+    if (rec.f4 !== '' && rec.f4 != null) c++;
+    if (rec.f5 !== '' && rec.f5 != null) c++;
+    if (rec.f6) c++;
+    if (rec.f7) c++;
+    return c;
+  }
+  function effectiveCount(u) {
+    var s = surveys[u.id];
+    return s ? countFilled(s) : (u.cc || 0);
+  }
+  function setPack(nextPack, saveToStorage) {
+    pack = nextPack;
+    if (saveToStorage) {
+      try { localStorage.setItem(PACK_KEY, JSON.stringify(pack)); } catch (e) {}
+    }
+    loadSurveys();
+    $('head-sub').textContent = (pack.scopeLabel || ('จังหวัด ' + (pack.province || '-') + ' · สาขา ' + (pack.branch || '-'))) + ' · ' + (pack.units ? pack.units.length : 0) + ' หน่วย';
+    $('pack-loader-card').hidden = true;
+    renderList();
+  }
+
+  function renderList() {
+    if (!pack || !pack.units) {
+      $('pack-loader-card').hidden = false;
+      $('unit-list').innerHTML = '';
+      $('progress-text').textContent = 'ยังไม่ได้โหลดไฟล์ข้อมูลสาขา';
+      return;
+    }
+    var q = ($('q-search').value || '').trim().toLowerCase();
+    var total = pack.units.length;
+    var doneCount = 0;
+    var mobileEdited = 0;
+    var list = [];
+    for (var i = 0; i < total; i++) {
+      var u = pack.units[i];
+      var hasMob = Boolean(surveys[u.id]);
+      if (hasMob) mobileEdited++;
+      var cnt = effectiveCount(u);
+      if (cnt >= 7) doneCount++;
+      if (currentTab === 'todo' && (hasMob || cnt >= 7)) continue;
+      if (currentTab === 'surveyed' && !hasMob && cnt < 7) continue;
+      if (q) {
+        var hay = (u.code + ' ' + u.name + ' ' + u.id).toLowerCase();
+        if (hay.indexOf(q) === -1) continue;
+      }
+      var dist = gpsPos ? distToUnitM(gpsPos.lat, gpsPos.lng, u) : null;
+      list.push({ u: u, cnt: cnt, hasMob: hasMob, dist: dist });
+    }
+    if (gpsPos) {
+      list.sort(function (a, b) { return a.dist - b.dist; });
+    }
+    $('progress-text').textContent = 'ทั้งหมด ' + total + ' หน่วย · ยืนยันครบ 7 ข้อ ' + doneCount + ' หน่วย · บันทึกบนมือถือแล้ว ' + mobileEdited + ' หน่วย';
+
+    var visible = list.slice(0, showLimit);
+    var html = [];
+    for (var j = 0; j < visible.length; j++) {
+      var item = visible[j];
+      var u2 = item.u;
+      var cls = item.cnt >= 7 ? 'is-done' : (item.cnt > 0 ? 'is-part' : '');
+      var pillCls = item.cnt >= 7 ? 'p-done' : (item.cnt > 0 ? 'p-part' : 'p-none');
+      var pillTxt = item.cnt >= 7 ? '✓ ครบ 7/7' : (item.cnt > 0 ? 'ยืนยัน ' + item.cnt + '/7' : 'ยังไม่สำรวจ');
+      var distHtml = item.dist != null ? '<span class="pill p-gps">📍 ' + (item.dist < 1000 ? (item.dist + ' ม.') : ((item.dist / 1000).toFixed(2) + ' กม.')) + '</span> ' : '';
+      var mobHtml = item.hasMob ? '<span class="pill p-done">📱 แก้ไขบนมือถือ</span> ' : '';
+      html.push(
+        '<button type="button" class="unit-item ' + cls + '" data-uid="' + esc(u2.id) + '">' +
+        '<div class="unit-item-top"><span class="unit-code">' + esc(u2.code || u2.id) + '</span><span>' + distHtml + mobHtml + '<span class="pill ' + pillCls + '">' + pillTxt + '</span></span></div>' +
+        '<div class="unit-name">' + esc(u2.name || 'ไม่ระบุชื่อถนน') + '</div>' +
+        '<div class="unit-meta">เดิม: ' + esc(u2.oldF2 || '—') + ' · ผิว ' + esc(u2.oldF3 || '—') + ' · จราจร ' + esc(u2.oldF4 !== '' ? u2.oldF4 + ' ม.' : '—') + ' · เขตทาง ' + esc(u2.oldF5 !== '' ? u2.oldF5 + ' ม.' : '—') + '</div>' +
+        '</button>'
+      );
+    }
+    if (!html.length) {
+      html.push('<div class="card muted" style="text-align:center;">ไม่พบหน่วยที่ดินในตัวกรองนี้</div>');
+    }
+    $('unit-list').innerHTML = html.join('');
+    $('btn-show-more').hidden = visible.length >= list.length;
+  }
+
+  function drawMiniMap(u) {
+    var canvas = $('mini-map');
+    if (!canvas || !canvas.getContext || !u || !u.bbox) return;
+    var ctx = canvas.getContext('2d');
+    var w = canvas.clientWidth || 340;
+    var h = canvas.clientHeight || 220;
+    canvas.width = w;
+    canvas.height = h;
+    ctx.fillStyle = '#e8f1ee';
+    ctx.fillRect(0, 0, w, h);
+
+    var s = u.bbox[0], west = u.bbox[1], n = u.bbox[2], east = u.bbox[3];
+    if (gpsPos && distToUnitM(gpsPos.lat, gpsPos.lng, u) < 1500) {
+      if (gpsPos.lat < s) s = gpsPos.lat;
+      if (gpsPos.lat > n) n = gpsPos.lat;
+      if (gpsPos.lng < west) west = gpsPos.lng;
+      if (gpsPos.lng > east) east = gpsPos.lng;
+    }
+    var padLat = Math.max(0.0005, (n - s) * 0.35);
+    var padLng = Math.max(0.0005, (east - west) * 0.35);
+    s -= padLat; n += padLat; west -= padLng; east += padLng;
+    var scaleX = (w - 24) / Math.max(1e-6, east - west);
+    var scaleY = (h - 24) / Math.max(1e-6, n - s);
+    var sc = Math.min(scaleX, scaleY);
+    var offX = (w - (east - west) * sc) / 2;
+    var offY = (h - (n - s) * sc) / 2;
+    function proj(lng, lat) {
+      return [offX + (lng - west) * sc, offY + (n - lat) * sc];
+    }
+
+    // Draw nearby units for orientation
+    if (pack && pack.units) {
+      for (var i = 0; i < pack.units.length; i++) {
+        var other = pack.units[i];
+        if (other.id === u.id || !other.bbox || !other.r || !other.r.length) continue;
+        if (other.bbox[3] < west || other.bbox[1] > east || other.bbox[2] < s || other.bbox[0] > n) continue;
+        var oc = effectiveCount(other);
+        ctx.beginPath();
+        for (var k = 0; k < other.r.length; k++) {
+          var p0 = proj(other.r[k][0], other.r[k][1]);
+          if (k === 0) ctx.moveTo(p0[0], p0[1]); else ctx.lineTo(p0[0], p0[1]);
+        }
+        ctx.strokeStyle = oc >= 7 ? '#22c55e' : (oc > 0 ? '#0284c7' : '#ca8a04');
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+
+    // Draw selected unit
+    if (u.r && u.r.length) {
+      ctx.beginPath();
+      for (var j = 0; j < u.r.length; j++) {
+        var p = proj(u.r[j][0], u.r[j][1]);
+        if (j === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(217, 70, 239, 0.25)';
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = '#a21caf';
+      ctx.stroke();
+    }
+
+    // Draw GPS dot
+    if (gpsPos) {
+      var gp = proj(gpsPos.lng, gpsPos.lat);
+      ctx.beginPath();
+      ctx.arc(gp[0], gp[1], 13, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(37, 99, 235, 0.22)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(gp[0], gp[1], 6, 0, Math.PI * 2);
+      ctx.fillStyle = '#2563eb';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+    }
+  }
+
+  function updateScoresAndSanity() {
+    var v4 = $('in-f4').value;
+    var v5 = $('in-f5').value;
+    $('hint-f4').textContent = f4Score(v4);
+    $('hint-f5').textContent = f5Score(v5);
+    var n4 = Number(v4), n5 = Number(v5);
+    if (v4 !== '' && v5 !== '' && isFinite(n4) && isFinite(n5) && n4 > 0 && n5 > 0 && n5 + 0.2 < n4) {
+      $('sanity-warn').textContent = '⚠️ เขตทางข้อ 5 (' + n5 + ' ม.) แคบกว่าผิวจราจรข้อ 4 (' + n4 + ' ม.) — กรุณาตรวจทาน';
+      $('sanity-warn').hidden = false;
+    } else {
+      $('sanity-warn').hidden = true;
+    }
+  }
+
+  function openUnit(uid) {
+    if (!pack || !pack.units) return;
+    var u = null;
+    for (var i = 0; i < pack.units.length; i++) {
+      if (pack.units[i].id === uid) { u = pack.units[i]; break; }
+    }
+    if (!u) return;
+    currentUnit = u;
+    var saved = surveys[u.id] || null;
+    $('f-code').textContent = (u.code || u.id) + (u.br ? ' · สาขา ' + u.br : '');
+    $('f-name').textContent = u.name || 'ไม่ระบุชื่อถนน';
+    $('f-context').innerHTML =
+      '<strong>ข้อมูลฐาน:</strong> เดิมข้อ 2=' + esc(u.oldF2 || '—') +
+      ' · ผิว=' + esc(u.oldF3 || '—') +
+      ' · จราจร=' + esc(u.oldF4 !== '' ? u.oldF4 + ' ม.' : '—') +
+      ' · เขตทางเดิม=' + esc(u.oldF5 !== '' ? u.oldF5 + ' ม.' : '—') +
+      (u.f5Med !== '' ? ' · วัดโฉนด=' + esc(u.f5Med) + ' ม.' : '') +
+      (u.zGrp ? ' · ผังเมือง=' + esc(u.zGrp) : '');
+
+    var defRev = '';
+    try { defRev = localStorage.getItem(REVIEWER_KEY) || ''; } catch (e) {}
+    $('in-reviewer').value = (saved && saved.reviewer) ? saved.reviewer : defRev;
+    $('in-f1').value = (saved ? saved.f1 : (u.f1 || u.sugF1)) || '';
+    $('in-f2').value = (saved ? saved.f2 : (u.f2 || u.sugF2 || u.oldF2)) || '';
+    $('in-f3').value = (saved ? saved.f3 : u.f3) || '';
+    $('in-f4').value = (saved && saved.f4 !== undefined) ? saved.f4 : (u.f4 !== '' ? u.f4 : u.oldF4);
+    $('in-f5').value = (saved && saved.f5 !== undefined) ? saved.f5 : (u.f5 !== '' ? u.f5 : (u.f5Med !== '' ? Math.floor(Number(u.f5Med)) : u.oldF5));
+    $('in-f6').value = (saved ? saved.f6 : (u.f6 || u.zGrp)) || '';
+    $('in-f7').value = (saved ? saved.f7 : u.f7) || 'รอข้อมูลระบบกลางกรมธนารักษ์';
+    $('in-note').value = (saved ? saved.note : u.note) || '';
+    $('f-save-msg').hidden = true;
+    updateScoresAndSanity();
+
+    if (u.c && u.c.length === 2) {
+      $('btn-open-gmaps').href = 'https://www.google.com/maps/search/?api=1&query=' + u.c[1] + ',' + u.c[0];
+      $('btn-open-gmaps').hidden = false;
+    } else {
+      $('btn-open-gmaps').hidden = true;
+    }
+    $('f-gps-info').textContent = gpsPos
+      ? ('📍 พิกัดปัจจุบัน: ' + gpsPos.lat.toFixed(6) + ', ' + gpsPos.lng.toFixed(6) + ' (ห่างแนวหน่วยนี้ ~' + distToUnitM(gpsPos.lat, gpsPos.lng, u) + ' ม.)')
+      : 'ยังไม่ได้จับพิกัด GPS (กดปุ่ม “อัปเดต GPS” ด้านบนได้)';
+
+    $('view-list').hidden = true;
+    $('view-form').hidden = false;
+    window.scrollTo(0, 0);
+    setTimeout(function () { drawMiniMap(u); }, 40);
+  }
+
+  function saveCurrentUnit(goBack) {
+    if (!currentUnit) return;
+    var reviewer = ($('in-reviewer').value || '').trim();
+    if (!reviewer) {
+      alert('กรุณาระบุชื่อผู้สำรวจก่อนบันทึก');
+      $('in-reviewer').focus();
+      return;
+    }
+    try { localStorage.setItem(REVIEWER_KEY, reviewer); } catch (e) {}
+    var rec = {
+      unitId: currentUnit.id,
+      code: currentUnit.code,
+      name: currentUnit.name,
+      reviewer: reviewer,
+      f1: $('in-f1').value,
+      f2: $('in-f2').value,
+      f3: $('in-f3').value,
+      f4: $('in-f4').value !== '' ? Number($('in-f4').value) : '',
+      f5: $('in-f5').value !== '' ? Number($('in-f5').value) : '',
+      f6: $('in-f6').value,
+      f7: $('in-f7').value,
+      note: ($('in-note').value || '').trim(),
+      gpsLat: gpsPos ? Number(gpsPos.lat.toFixed(6)) : null,
+      gpsLng: gpsPos ? Number(gpsPos.lng.toFixed(6)) : null,
+      gpsAccuracyM: gpsPos && gpsPos.acc ? Math.round(gpsPos.acc) : null,
+      surveyedAt: new Date().toISOString()
+    };
+    surveys[currentUnit.id] = rec;
+    persistSurveys();
+    $('f-save-msg').textContent = '✓ บันทึกหน่วย ' + (currentUnit.code || currentUnit.id) + ' ลงเครื่องแล้ว (' + countFilled(rec) + '/7 ข้อ)';
+    $('f-save-msg').hidden = false;
+    if (goBack) {
+      $('view-form').hidden = true;
+      $('view-list').hidden = false;
+      renderList();
+    }
+  }
+
+  function requestGps() {
+    if (!navigator.geolocation) {
+      $('gps-status').textContent = 'อุปกรณ์นี้ไม่รองรับ GPS — สามารถค้นหาชื่อถนนหรือรหัสหน่วยด้านล่างได้';
+      return;
+    }
+    $('gps-status').textContent = 'กำลังจับสัญญาณดาวเทียม GPS… (อาจใช้เวลา 3–10 วินาทีกลางแจ้ง)';
+    navigator.geolocation.getCurrentPosition(
+      function (pos) {
+        gpsPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy };
+        $('gps-status').textContent = '✓ จับ GPS สำเร็จ: ' + gpsPos.lat.toFixed(5) + ', ' + gpsPos.lng.toFixed(5) + ' (ความแม่นยำ ±' + Math.round(gpsPos.acc || 0) + ' ม.) · เรียงถนนใกล้ตัวขึ้นด้านบนแล้ว';
+        if (currentUnit && !$('view-form').hidden) {
+          $('f-gps-info').textContent = '📍 พิกัดปัจจุบัน: ' + gpsPos.lat.toFixed(6) + ', ' + gpsPos.lng.toFixed(6) + ' (ห่างแนวหน่วยนี้ ~' + distToUnitM(gpsPos.lat, gpsPos.lng, currentUnit) + ' ม.)';
+          drawMiniMap(currentUnit);
+        } else {
+          showLimit = 40;
+          renderList();
+        }
+      },
+      function (err) {
+        var msg = 'จับ GPS ไม่สำเร็จ';
+        if (err && err.code === 1) msg = 'ไม่ได้รับอนุญาตใช้ตำแหน่ง GPS (ตรวจสิทธิ์ Location ของ Safari/Chrome หรือเปิดผ่าน HTTPS)';
+        else if (err && err.code === 2) msg = 'ไม่พบสัญญาณดาวเทียม GPS (ลองออกไปที่โล่งกลางแจ้ง)';
+        else if (err && err.code === 3) msg = 'จับสัญญาณ GPS เกินเวลา ลองกดใหม่อีกครั้ง';
+        $('gps-status').textContent = '⚠️ ' + msg + ' — ยังค้นหาชื่อถนนและบันทึกได้ตามปกติ';
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
+    );
+  }
+
+  function exportResultsJson() {
+    var keys = Object.keys(surveys);
+    if (!keys.length) {
+      alert('ยังไม่มีรายการที่บันทึกบนมือถือ');
+      return;
+    }
+    var items = [];
+    for (var i = 0; i < keys.length; i++) items.push(surveys[keys[i]]);
+    var payload = {
+      format: 'road-field-results-v1',
+      exportedAt: new Date().toISOString(),
+      province: pack ? pack.province : '',
+      branch: pack ? pack.branch : '',
+      count: items.length,
+      results: items
+    };
+    var stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    var fname = 'field-survey-results-' + ((pack && pack.branch) || 'branch') + '-' + stamp + '.json';
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { document.body.removeChild(a); }, 200);
+  }
+
+  // Event bindings
+  $('btn-gps-find').onclick = requestGps;
+  $('btn-form-gps').onclick = requestGps;
+  $('btn-export-top').onclick = exportResultsJson;
+  $('btn-load-pack-toggle').onclick = function () { $('pack-loader-card').hidden = !$('pack-loader-card').hidden; };
+  $('pack-file-input').onchange = function (ev) {
+    var file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var parsed = JSON.parse(String(reader.result || ''));
+        if (!parsed || parsed.format !== 'road-field-pack-v1' || !Array.isArray(parsed.units)) {
+          alert('ไฟล์นี้ไม่ใช่ชุดข้อมูลสำรวจมือถือ (road-field-pack-v1)');
+          return;
+        }
+        setPack(parsed, true);
+      } catch (e) {
+        alert('อ่านไฟล์ JSON ไม่สำเร็จ: ' + e.message);
+      }
+    };
+    reader.readAsText(file);
+  };
+  $('q-search').oninput = function () { showLimit = 40; renderList(); };
+  $('filter-tabs').onclick = function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-tab]') : null;
+    if (!btn) return;
+    currentTab = btn.getAttribute('data-tab');
+    var allTabs = $('filter-tabs').querySelectorAll('[data-tab]');
+    for (var i = 0; i < allTabs.length; i++) {
+      allTabs[i].className = 'tab-btn' + (allTabs[i].getAttribute('data-tab') === currentTab ? ' active' : '');
+    }
+    showLimit = 40;
+    renderList();
+  };
+  $('unit-list').onclick = function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-uid]') : null;
+    if (btn) openUnit(btn.getAttribute('data-uid'));
+  };
+  $('btn-show-more').onclick = function () { showLimit += 40; renderList(); };
+  $('btn-back').onclick = function () {
+    $('view-form').hidden = true;
+    $('view-list').hidden = false;
+    renderList();
+  };
+  $('in-f4').oninput = updateScoresAndSanity;
+  $('in-f5').oninput = updateScoresAndSanity;
+  $('btn-save-unit').onclick = function () { saveCurrentUnit(false); };
+  $('btn-save-back').onclick = function () { saveCurrentUnit(true); };
+
+  // Register Service Worker when served over HTTP/HTTPS (PWA offline shell)
+  if (true && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
+    try { navigator.serviceWorker.register("./sw.js"); } catch (e) {}
+  }
+
+  // Boot: embedded pack > stored pack > prompt file loader
+  if (EMBEDDED_PACK && EMBEDDED_PACK.units) {
+    setPack(EMBEDDED_PACK, false);
+  } else {
+    var cached = null;
+    try { cached = JSON.parse(localStorage.getItem(PACK_KEY) || 'null'); } catch (e) {}
+    if (cached && cached.units) setPack(cached, false);
+    else { $('pack-loader-card').hidden = false; renderList(); }
+  }
+})();
+</script>
+</body>
+</html>

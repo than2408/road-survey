@@ -1,0 +1,9 @@
+{
+  "name": "ชุดสำรวจภาคสนาม 7 ปัจจัย",
+  "short_name": "สำรวจ 7 ปัจจัย",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f1f5f4",
+  "theme_color": "#0f4c3a",
+  "lang": "th"
+}
