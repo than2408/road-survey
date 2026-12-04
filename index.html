@@ -265,8 +265,12 @@
       <p class="muted">ยอด POI ทางการต้องมาจากระบบกลางกรมธนารักษ์ หากยังไม่มีข้อมูลให้เว้นว่าง</p>
       <input id="in-f7-evidence" placeholder="เลขอ้างอิง / วันที่รับผลจากระบบกลาง (เมื่อยืนยันยอดทางการ)" />
 
-      <label for="in-note">หมายเหตุหน้างาน (ถ้ามี)</label>
-      <input id="in-note" placeholder="เช่น เทคอนกรีตใหม่ตลอดซอย / ร้านค้า 2 ฝั่ง" />
+      <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px;margin-bottom:4px;">
+        <label for="in-note" style="margin:0;">รายละเอียดเพิ่มเติม / หมายเหตุหน้างาน (พิมพ์หรือกดพูดใส่ได้)</label>
+        <button type="button" class="btn btn-sec btn-sm" id="btn-note-voice" style="flex:0 0 auto;padding:6px 10px;">🎤 พูดใส่ข้อความ</button>
+      </div>
+      <textarea id="in-note" rows="3" style="width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;resize:vertical;" placeholder="เช่น เทคอนกรีตใหม่ตลอดซอย / ร้านค้า 2 ฝั่ง / ถามชาวบ้านเพิ่มเติม..."></textarea>
+      <div class="muted" id="note-voice-status" hidden style="margin-top:3px;"></div>
 
       <div class="photo-box">
         <div class="row" style="margin-bottom:4px;">
@@ -1623,10 +1627,84 @@
     saveCurrentUnit(false, false, true);
   }
   window.addEventListener('pagehide', flushAutoSave);
-  ['in-reviewer','in-f1','in-f2','in-f3','in-f4','in-f5','in-f6','in-f7','in-note'].forEach(function (id) {
+  ['in-reviewer','in-f1','in-f2','in-f3','in-f4','in-f5','in-f6','in-f7','in-f6-evidence','in-f7-evidence','in-note'].forEach(function (id) {
     $(id).addEventListener('input', scheduleDraftSave);
     $(id).addEventListener('change', scheduleDraftSave);
   });
+  (function () {
+    var voiceBtn = $('btn-note-voice');
+    var voiceStatus = $('note-voice-status');
+    var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var activeRec = null;
+    function setVoiceUi(listening, msg) {
+      if (voiceBtn) {
+        voiceBtn.textContent = listening ? '⏹ กำลังฟัง... (แตะหยุด)' : '🎤 พูดใส่ข้อความ';
+        voiceBtn.style.background = listening ? '#dc2626' : '';
+        voiceBtn.style.color = listening ? '#fff' : '';
+        voiceBtn.style.borderColor = listening ? '#dc2626' : '';
+      }
+      if (voiceStatus) {
+        voiceStatus.textContent = msg || '';
+        voiceStatus.hidden = !msg;
+      }
+    }
+    if (voiceBtn) {
+      voiceBtn.onclick = function () {
+        if (!SpeechRec) {
+          setVoiceUi(false, 'เบราว์เซอร์นี้ไม่รองรับปุ่มไมค์ในหน้าเว็บ — แตะในช่องข้อความแล้วกดปุ่มไมค์ 🎤 บนแป้นพิมพ์มือถือเพื่อพูดใส่ได้เลย');
+          $('in-note').focus();
+          return;
+        }
+        if (activeRec) {
+          try { activeRec.stop(); } catch (e) {}
+          activeRec = null;
+          setVoiceUi(false, '');
+          return;
+        }
+        try {
+          var rec = new SpeechRec();
+          rec.lang = 'th-TH';
+          rec.interimResults = false;
+          rec.continuous = false;
+          activeRec = rec;
+          setVoiceUi(true, 'กำลังฟังเสียงภาษาไทย... พูดได้เลยครับ');
+          rec.onresult = function (ev) {
+            var parts = [];
+            for (var ri = 0; ri < ev.results.length; ri++) {
+              if (ev.results[ri] && ev.results[ri][0] && ev.results[ri][0].transcript) {
+                parts.push(ev.results[ri][0].transcript.trim());
+              }
+            }
+            var spoken = parts.join(' ').trim();
+            if (spoken) {
+              var cur = ($('in-note').value || '').trim();
+              $('in-note').value = cur ? (cur + ' ' + spoken) : spoken;
+              scheduleDraftSave();
+              setVoiceUi(false, '✓ เพิ่มข้อความจากเสียงแล้ว');
+            }
+          };
+          rec.onerror = function (ev) {
+            activeRec = null;
+            var errCode = ev && ev.error ? ev.error : '';
+            var msg = errCode === 'not-allowed'
+              ? 'ยังไม่ได้อนุญาตไมโครโฟน กรุณากดอนุญาตหรือใช้ปุ่มไมค์ 🎤 บนแป้นพิมพ์มือถือแทน'
+              : 'ไม่ได้ยินเสียงหรือเกิดข้อผิดพลาด (' + (errCode || 'unknown') + ') ลองกดพูดใหม่หรือใช้ไมค์บนแป้นพิมพ์มือถือได้';
+            setVoiceUi(false, msg);
+          };
+          rec.onend = function () {
+            if (activeRec === rec) {
+              activeRec = null;
+              if (voiceBtn && voiceBtn.textContent.indexOf('กำลังฟัง') >= 0) setVoiceUi(false, '');
+            }
+          };
+          rec.start();
+        } catch (e) {
+          activeRec = null;
+          setVoiceUi(false, 'เปิดไมโครโฟนไม่ได้ — แตะในช่องข้อความแล้วกดไมค์ 🎤 บนแป้นพิมพ์มือถือแทนได้ครับ');
+        }
+      };
+    }
+  })();
   $('btn-save-unit').onclick = function () { if (autoSaveTimer) clearTimeout(autoSaveTimer); autoSaveTimer = null; saveCurrentUnit(false, false, false); };
   $('btn-save-back').onclick = function () { if (autoSaveTimer) clearTimeout(autoSaveTimer); autoSaveTimer = null; saveCurrentUnit(true, false, false); };
   $('btn-ready-unit').onclick = function () { if (autoSaveTimer) clearTimeout(autoSaveTimer); autoSaveTimer = null; saveCurrentUnit(true, true, false); };
