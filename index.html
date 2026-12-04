@@ -1097,11 +1097,6 @@
   function saveCurrentUnit(goBack, ready, quiet) {
     if (!currentUnit) return;
     var reviewer = ($('in-reviewer').value || '').trim();
-    if (ready && !reviewer) {
-      alert('กรุณาระบุชื่อผู้สำรวจก่อนบันทึก');
-      $('in-reviewer').focus();
-      return;
-    }
     if (reviewer) try { localStorage.setItem(REVIEWER_KEY, reviewer); } catch (e) {}
     var gpsFresh = gpsPos && Date.now() - Date.parse(gpsPos.at) < 5 * 60 * 1000;
     var previous = surveys[currentUnit.id];
@@ -1135,23 +1130,8 @@
       updatedAt: now,
       surveyedAt: ready ? now : (previous && previous.surveyedAt ? previous.surveyedAt : now)
     };
-    if (ready && rec.f6 && !rec.f6Evidence) {
-      alert('ข้อ 6 ต้องระบุชื่อผังและฉบับที่ใช้บังคับ หรือเว้นข้อ 6 ว่างไว้ตรวจบน PC');
-      $('in-f6-evidence').focus();
-      return;
-    }
-    if (ready && rec.f7 === 'ยืนยันยอด POI ทางการแล้ว' && !rec.f7Evidence) {
-      alert('กรุณาระบุเลขอ้างอิงและวันที่รับผลจากระบบกลางก่อนยืนยันยอด POI ทางการ');
-      $('in-f7-evidence').focus();
-      return;
-    }
     if (ready && !countFilled(rec) && !rec.note && !(photoCountsByUnit[currentUnit.id] > 0)) {
-      alert('กรุณาบันทึกผลอย่างน้อยหนึ่งปัจจัย หมายเหตุ หรือภาพถ่าย ก่อนระบุว่าเสร็จหน้างาน');
-      return;
-    }
-    if (ready && (!rec.f1 || !rec.f2 || !rec.f3 || rec.f4 === '' || rec.f5 === '') && !rec.note) {
-      alert('ข้อ 1–5 ยังมีช่องว่าง กรุณาเขียนเหตุผลในหมายเหตุหน้างานก่อนระบุว่าเสร็จหน้างาน');
-      $('in-note').focus();
+      alert('กรุณากรอกอย่างน้อยหนึ่งข้อ หมายเหตุ หรือถ่ายภาพก่อนบันทึก');
       return;
     }
     surveys[currentUnit.id] = rec;
