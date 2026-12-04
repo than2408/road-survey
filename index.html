@@ -638,7 +638,7 @@
           var keys = [];
           for (var i = 0; i < localStorage.length; i++) {
             var key = localStorage.key(i);
-            if (key === PACK_KEY || key === PACK_STATE_KEY || key === REVIEWER_KEY || key.indexOf(SURVEY_PREFIX) === 0) keys.push(key);
+            if (key === PACK_KEY || key === PACK_STATE_KEY || key === REVIEWER_KEY || key.indexOf(SURVEY_PREFIX) === 0 || key.indexOf('road_mobile_last_export_v1_') === 0) keys.push(key);
           }
           keys.forEach(function (key) { localStorage.removeItem(key); });
           cb(null);
@@ -1256,10 +1256,55 @@
         return;
       }
       if (skippedOld) alert('ข้ามผลสำรวจหรือภาพเก่าที่ไม่ตรงชุดปัจจุบัน ' + skippedOld + ' รายการ');
+      var lastExpKey = 'road_mobile_last_export_v1_' + ((pack && pack.province) || 'p') + '_' + ((pack && pack.branch) || 'b');
+      var lastExportIso = '';
+      try { lastExportIso = localStorage.getItem(lastExpKey) || ''; } catch (e) {}
+      var lastExportMs = lastExportIso ? Date.parse(lastExportIso) : NaN;
+      var incrementalMode = false;
+      if (isFinite(lastExportMs)) {
+        var newUnitCount = 0;
+        var newPhotoTotal = 0;
+        for (var ci = 0; ci < allUnitIds.length; ci++) {
+          var cuid = allUnitIds[ci];
+          var cs = surveys[cuid];
+          var csMs = cs ? Date.parse(cs.updatedAt || cs.surveyedAt || '') : NaN;
+          var cPhotos = photosByUnit[cuid] || [];
+          var cNewPhotos = 0;
+          for (var cp = 0; cp < cPhotos.length; cp++) {
+            var ptMs = Date.parse(cPhotos[cp].takenAt || '');
+            if (!isFinite(ptMs) || ptMs > lastExportMs) cNewPhotos++;
+          }
+          if ((isFinite(csMs) && csMs > lastExportMs) || cNewPhotos > 0) {
+            newUnitCount++;
+            newPhotoTotal += cNewPhotos;
+          }
+        }
+        if (newUnitCount > 0 && newUnitCount <= allUnitIds.length) {
+          incrementalMode = window.confirm(
+            'พบข้อมูล/ภาพที่บันทึกเพิ่มหลังส่งออกครั้งก่อน (' + newUnitCount + ' หน่วย · ' + newPhotoTotal + ' ภาพใหม่)\n\n' +
+            '• กด “ตกลง (OK)” = ส่งออกเฉพาะรอบใหม่ (ไฟล์เล็ก ส่งไว)\n' +
+            '• กด “ยกเลิก (Cancel)” = ส่งออกทั้งหมดในเครื่อง (' + allUnitIds.length + ' หน่วย · ' + includedPhotoCount + ' ภาพ)'
+          );
+        }
+      }
       var items = [];
+      var exportedPhotoCount = 0;
       for (var k = 0; k < allUnitIds.length; k++) {
         var uid = allUnitIds[k];
-        var base = surveys[uid] ? Object.assign({}, surveys[uid]) : {
+        var sRec = surveys[uid];
+        var unitPhotos = photosByUnit[uid] || [];
+        if (incrementalMode && isFinite(lastExportMs)) {
+          var sMs = sRec ? Date.parse(sRec.updatedAt || sRec.surveyedAt || '') : NaN;
+          var filteredPhotos = [];
+          for (var fp = 0; fp < unitPhotos.length; fp++) {
+            var fMs = Date.parse(unitPhotos[fp].takenAt || '');
+            if (!isFinite(fMs) || fMs > lastExportMs) filteredPhotos.push(unitPhotos[fp]);
+          }
+          var surveyChanged = isFinite(sMs) && sMs > lastExportMs;
+          if (!surveyChanged && !filteredPhotos.length) continue;
+          unitPhotos = filteredPhotos;
+        }
+        var base = sRec ? Object.assign({}, sRec) : {
           unitId: uid,
           geometryVersion: photoUnits[uid] ? photoUnits[uid].geometryVersion : null,
           geometryHash: photoUnits[uid] ? photoUnits[uid].geometryHash || '' : '',
@@ -1271,23 +1316,29 @@
           photosOnly: true,
           surveyedAt: new Date().toISOString()
         };
-        if (photosByUnit[uid] && photosByUnit[uid].length) base.photos = photosByUnit[uid];
+        if (unitPhotos.length) {
+          base.photos = unitPhotos;
+          exportedPhotoCount += unitPhotos.length;
+        }
         items.push(base);
       }
+      var exportNow = new Date().toISOString();
       var payload = {
         format: 'road-field-results-v1',
         schemaVersion: 2,
+        exportMode: incrementalMode ? 'incremental' : 'full',
         packId: pack ? pack.packId || '' : '',
         packExportedAt: pack ? pack.exportedAt || '' : '',
-        exportedAt: new Date().toISOString(),
+        exportedAt: exportNow,
         province: pack ? pack.province : '',
         branch: pack ? pack.branch : '',
         count: items.length,
-        photoCount: includedPhotoCount,
+        photoCount: exportedPhotoCount,
         results: items
       };
-      var stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      var fname = 'field-survey-results-' + ((pack && pack.branch) || 'branch') + '-' + stamp + '.json';
+      try { localStorage.setItem(lastExpKey, exportNow); } catch (e) {}
+      var stamp = exportNow.slice(0, 10).replace(/-/g, '');
+      var fname = 'field-survey-results-' + ((pack && pack.branch) || 'branch') + '-' + stamp + (incrementalMode ? '-round' : '') + '.json';
       var blob = new Blob([JSON.stringify(payload)], { type: 'application/json;charset=utf-8' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
