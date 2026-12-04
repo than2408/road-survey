@@ -162,6 +162,7 @@
       <div class="mini-map-wrap">
         <canvas id="mini-map" width="600" height="240"></canvas>
         <div class="map-ctrl-left">
+          <button type="button" class="map-ctrl-btn" id="btn-mini-center">⌖ กึ่งกลางหน่วย</button>
           <button type="button" class="map-ctrl-btn" id="btn-mini-pin">📌 ปักหมุดเอง</button>
         </div>
         <div class="map-ctrl-bar">
@@ -1309,6 +1310,7 @@
       $('mini-pin-banner').hidden = true;
       if (currentUnit) drawMiniMap(currentUnit, false);
     };
+    $('btn-mini-center').onclick = function () { if (currentUnit) drawMiniMap(currentUnit, true); };
     $('btn-mini-zin').onclick = function () { if (miniView) { miniView.zoom = Math.min(20, miniView.zoom + 1); if (currentUnit) drawMiniMap(currentUnit, false); } };
     $('btn-mini-zout').onclick = function () { if (miniView) { miniView.zoom = Math.max(10, miniView.zoom - 1); if (currentUnit) drawMiniMap(currentUnit, false); } };
   })();
