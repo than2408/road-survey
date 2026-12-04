@@ -268,6 +268,10 @@
   var ovView = { lat: 15.24, lng: 104.85, zoom: 14 };
   var ovPickedUnit = null;
   var ovDrag = null;
+  var ovPinch = null;
+  var miniView = null;
+  var miniDrag = null;
+  var miniPinch = null;
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -606,14 +610,16 @@
     renderMercatorMap(canvas, ovView, ovPickedUnit, drawOverviewMap);
   }
 
-  function drawMiniMap(u) {
+  function drawMiniMap(u, resetView) {
     var canvas = $('mini-map');
     if (!canvas || !u || !u.bbox) return;
-    var s = u.bbox[0], west = u.bbox[1], n = u.bbox[2], east = u.bbox[3];
-    var span = Math.max(n - s, east - west);
-    var z = span > 0.02 ? 14 : span > 0.008 ? 15 : span > 0.003 ? 16 : span > 0.001 ? 17 : 18;
-    var view = { lat: (s + n) / 2, lng: (west + east) / 2, zoom: z };
-    renderMercatorMap(canvas, view, u, function () { if (currentUnit && currentUnit.id === u.id) drawMiniMap(u); });
+    if (resetView || !miniView || miniView.uid !== u.id) {
+      var s = u.bbox[0], west = u.bbox[1], n = u.bbox[2], east = u.bbox[3];
+      var span = Math.max(n - s, east - west);
+      var z = span > 0.02 ? 14 : span > 0.008 ? 15 : span > 0.003 ? 16 : span > 0.001 ? 17 : 18;
+      miniView = { uid: u.id, lat: (s + n) / 2, lng: (west + east) / 2, zoom: z };
+    }
+    renderMercatorMap(canvas, miniView, u, function () { if (currentUnit && currentUnit.id === u.id) drawMiniMap(u, false); });
   }
 
   function findUnitAtOverviewTap(px, py) {
@@ -838,58 +844,123 @@
   $('btn-map-zout').onclick = function () { ovView.zoom = Math.max(10, ovView.zoom - 1); drawOverviewMap(); };
   $('btn-map-pick-open').onclick = function () { if (ovPickedUnit) openUnit(ovPickedUnit.id); };
 
-  // Touch & Mouse Pan + Tap-to-pick road on Overview Map
+  // Touch & Mouse Pan + 2-Finger Pinch-to-Zoom + Tap-to-pick road on Overview Map
   (function () {
-    var canvas = $('overview-map');
-    if (!canvas) return;
-    function getPt(ev) {
-      var rect = canvas.getBoundingClientRect();
-      var src = ev.touches && ev.touches.length ? ev.touches[0] : (ev.changedTouches && ev.changedTouches.length ? ev.changedTouches[0] : ev);
-      return { x: src.clientX - rect.left, y: src.clientY - rect.top };
+    function touchDist(t0, t1) {
+      var dx = t1.clientX - t0.clientX;
+      var dy = t1.clientY - t0.clientY;
+      return Math.sqrt(dx * dx + dy * dy);
     }
-    function startDrag(ev) {
-      var p = getPt(ev);
-      ovDrag = { x: p.x, y: p.y, startX: p.x, startY: p.y, moved: false };
-    }
-    function moveDrag(ev) {
-      if (!ovDrag) return;
-      ev.preventDefault();
-      var p = getPt(ev);
-      var dx = p.x - ovDrag.x;
-      var dy = p.y - ovDrag.y;
-      if (Math.abs(p.x - ovDrag.startX) > 6 || Math.abs(p.y - ovDrag.startY) > 6) ovDrag.moved = true;
-      ovDrag.x = p.x;
-      ovDrag.y = p.y;
-      var zoom = Math.max(10, Math.min(20, Math.round(ovView.zoom)));
-      ovView.lng = worldXToLng(lngToWorldX(ovView.lng, zoom) - dx, zoom);
-      ovView.lat = worldYToLat(latToWorldY(ovView.lat, zoom) - dy, zoom);
-      drawOverviewMap();
-    }
-    function endDrag(ev) {
-      if (!ovDrag) return;
-      var wasMoved = ovDrag.moved;
-      var p = getPt(ev);
-      ovDrag = null;
-      if (!wasMoved) {
-        var hit = findUnitAtOverviewTap(p.x, p.y);
-        if (hit) {
-          ovPickedUnit = hit;
-          $('map-pick-text').textContent = (hit.code || hit.id) + ' · ' + (hit.name || 'ไม่ระบุชื่อ');
-          $('map-pick-banner').hidden = false;
-          drawOverviewMap();
-        } else {
-          ovPickedUnit = null;
-          $('map-pick-banner').hidden = true;
-          drawOverviewMap();
-        }
+    function bindCanvasNav(canvas, getView, onRedraw, onTap) {
+      if (!canvas) return;
+      var drag = null;
+      var pinch = null;
+      function getPt(ev) {
+        var rect = canvas.getBoundingClientRect();
+        var src = ev.touches && ev.touches.length ? ev.touches[0] : (ev.changedTouches && ev.changedTouches.length ? ev.changedTouches[0] : ev);
+        return { x: src.clientX - rect.left, y: src.clientY - rect.top };
       }
+      canvas.addEventListener('touchstart', function (ev) {
+        var view = getView();
+        if (!view) return;
+        if (ev.touches.length === 2) {
+          drag = null;
+          pinch = { dist: touchDist(ev.touches[0], ev.touches[1]), startZoom: view.zoom };
+          return;
+        }
+        if (ev.touches.length === 1) {
+          pinch = null;
+          var p = getPt(ev);
+          drag = { x: p.x, y: p.y, startX: p.x, startY: p.y, moved: false };
+        }
+      }, { passive: true });
+      canvas.addEventListener('touchmove', function (ev) {
+        var view = getView();
+        if (!view) return;
+        if (ev.touches.length === 2 && pinch) {
+          ev.preventDefault();
+          var d = touchDist(ev.touches[0], ev.touches[1]);
+          if (pinch.dist > 10 && d > 10) {
+            var deltaZ = Math.log(d / pinch.dist) / Math.LN2;
+            var nextZ = Math.max(10, Math.min(20, Math.round(pinch.startZoom + deltaZ)));
+            if (nextZ !== view.zoom) {
+              view.zoom = nextZ;
+              onRedraw();
+            }
+          }
+          return;
+        }
+        if (ev.touches.length === 1 && drag) {
+          ev.preventDefault();
+          var p = getPt(ev);
+          var dx = p.x - drag.x;
+          var dy = p.y - drag.y;
+          if (Math.abs(p.x - drag.startX) > 6 || Math.abs(p.y - drag.startY) > 6) drag.moved = true;
+          drag.x = p.x;
+          drag.y = p.y;
+          var zoom = Math.max(10, Math.min(20, Math.round(view.zoom)));
+          view.lng = worldXToLng(lngToWorldX(view.lng, zoom) - dx, zoom);
+          view.lat = worldYToLat(latToWorldY(view.lat, zoom) - dy, zoom);
+          onRedraw();
+        }
+      }, { passive: false });
+      canvas.addEventListener('touchend', function (ev) {
+        if (pinch) {
+          if (ev.touches.length < 2) pinch = null;
+          return;
+        }
+        if (!drag) return;
+        var wasMoved = drag.moved;
+        var p = getPt(ev);
+        drag = null;
+        if (!wasMoved && onTap) onTap(p.x, p.y);
+      }, { passive: true });
+      canvas.addEventListener('mousedown', function (ev) {
+        var view = getView();
+        if (!view) return;
+        var p = getPt(ev);
+        drag = { x: p.x, y: p.y, startX: p.x, startY: p.y, moved: false };
+      });
+      window.addEventListener('mousemove', function (ev) {
+        if (!drag) return;
+        var view = getView();
+        if (!view) return;
+        var p = getPt(ev);
+        var dx = p.x - drag.x;
+        var dy = p.y - drag.y;
+        if (Math.abs(p.x - drag.startX) > 6 || Math.abs(p.y - drag.startY) > 6) drag.moved = true;
+        drag.x = p.x;
+        drag.y = p.y;
+        var zoom = Math.max(10, Math.min(20, Math.round(view.zoom)));
+        view.lng = worldXToLng(lngToWorldX(view.lng, zoom) - dx, zoom);
+        view.lat = worldYToLat(latToWorldY(view.lat, zoom) - dy, zoom);
+        onRedraw();
+      });
+      window.addEventListener('mouseup', function (ev) {
+        if (!drag) return;
+        var wasMoved = drag.moved;
+        var p = getPt(ev);
+        drag = null;
+        if (!wasMoved && onTap) onTap(p.x, p.y);
+      });
     }
-    canvas.addEventListener('touchstart', startDrag, { passive: true });
-    canvas.addEventListener('touchmove', moveDrag, { passive: false });
-    canvas.addEventListener('touchend', endDrag, { passive: true });
-    canvas.addEventListener('mousedown', startDrag);
-    window.addEventListener('mousemove', moveDrag);
-    window.addEventListener('mouseup', endDrag);
+
+    bindCanvasNav($('overview-map'), function () { return ovView; }, drawOverviewMap, function (x, y) {
+      var hit = findUnitAtOverviewTap(x, y);
+      if (hit) {
+        ovPickedUnit = hit;
+        $('map-pick-text').textContent = (hit.code || hit.id) + ' · ' + (hit.name || 'ไม่ระบุชื่อ');
+        $('map-pick-banner').hidden = false;
+        drawOverviewMap();
+      } else {
+        ovPickedUnit = null;
+        $('map-pick-banner').hidden = true;
+        drawOverviewMap();
+      }
+    });
+    bindCanvasNav($('mini-map'), function () { return miniView; }, function () {
+      if (currentUnit) drawMiniMap(currentUnit, false);
+    }, null);
   })();
   $('btn-export-top').onclick = exportResultsJson;
   $('btn-load-pack-toggle').onclick = function () { $('pack-loader-card').hidden = !$('pack-loader-card').hidden; };
