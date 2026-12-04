@@ -833,6 +833,18 @@
     }
   }
 
+  function fitZoomForBbox(canvas, s, west, n, east, maxZ) {
+    var w = (canvas && canvas.clientWidth) ? canvas.clientWidth : 340;
+    var h = (canvas && canvas.clientHeight) ? canvas.clientHeight : 240;
+    var availW = Math.max(80, w - 56);
+    var availH = Math.max(80, h - 56);
+    var dxFrac = Math.max(1e-6, Math.abs(east - west) / 360);
+    var dyFrac = Math.max(1e-6, Math.abs(latToWorldY(s, 0) - latToWorldY(n, 0)) / 256);
+    var fitX = Math.log(availW / (256 * dxFrac)) / Math.LN2;
+    var fitY = Math.log(availH / (256 * dyFrac)) / Math.LN2;
+    return Math.max(9, Math.min(maxZ || 18, Math.floor(Math.min(fitX, fitY))));
+  }
+
   function fitOverviewToBranch() {
     if (!pack || !pack.units || !pack.units.length) {
       if ($('overview-map-card')) $('overview-map-card').hidden = true;
@@ -851,8 +863,7 @@
     if (minLat < maxLat && minLng < maxLng) {
       ovView.lat = (minLat + maxLat) / 2;
       ovView.lng = (minLng + maxLng) / 2;
-      var span = Math.max(maxLat - minLat, maxLng - minLng);
-      ovView.zoom = span > 0.25 ? 11 : span > 0.12 ? 12 : span > 0.05 ? 13 : span > 0.02 ? 14 : 15;
+      ovView.zoom = fitZoomForBbox($('overview-map'), minLat, minLng, maxLat, maxLng, 17);
     }
     setTimeout(drawOverviewMap, 30);
   }
@@ -868,8 +879,7 @@
     if (!canvas || !u || !u.bbox) return;
     if (resetView || !miniView || miniView.uid !== u.id) {
       var s = u.bbox[0], west = u.bbox[1], n = u.bbox[2], east = u.bbox[3];
-      var span = Math.max(n - s, east - west);
-      var z = span > 0.02 ? 14 : span > 0.008 ? 15 : span > 0.003 ? 16 : span > 0.001 ? 17 : 18;
+      var z = fitZoomForBbox(canvas, s, west, n, east, 18);
       miniView = { uid: u.id, lat: (s + n) / 2, lng: (west + east) / 2, zoom: z };
     }
     renderMercatorMap(canvas, miniView, u, function () { if (currentUnit && currentUnit.id === u.id) drawMiniMap(u, false); });
