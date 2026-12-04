@@ -58,6 +58,15 @@
   .warn-box { background: #fffbeb; border: 1px solid #fcd34d; border-left: 4px solid #d97706; border-radius: 8px; padding: 8px 10px; font-size: 13px; color: #92400e; margin: 8px 0; }
   .ok-box { background: #f0fdf4; border: 1px solid #86efac; border-left: 4px solid #16a34a; border-radius: 8px; padding: 8px 10px; font-size: 13px; color: #166534; margin: 8px 0; }
   .score-hint { font-size: 12.5px; font-weight: 700; color: #0f766e; margin-top: 3px; }
+  .photo-box { margin-top: 12px; padding: 10px; border: 1px dashed #94a3b8; border-radius: 10px; background: #f8fafc; }
+  .photo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
+  .photo-card { border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; overflow: hidden; }
+  .photo-card img { display: block; width: 100%; height: 110px; object-fit: cover; background: #e2e8f0; }
+  .photo-card-foot { padding: 5px 6px; font-size: 11px; color: #334155; }
+  .photo-card-name { word-break: break-all; font-weight: 700; margin-bottom: 4px; }
+  .photo-card-acts { display: flex; gap: 4px; }
+  .photo-card-acts button, .photo-card-acts a { flex: 1; padding: 4px 6px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-size: 11.5px; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
+  .photo-card-acts .del-btn { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
   .sticky-save { position: sticky; bottom: 0; background: rgba(255,255,255,0.96); border-top: 1px solid #cbd5e1; padding: 10px 12px; margin: 12px -13px -13px; border-radius: 0 0 12px 12px; display: flex; gap: 8px; }
   [hidden] { display: none !important; }
   @media (min-width: 720px) {
@@ -249,6 +258,20 @@
       <label for="in-note">หมายเหตุหน้างาน (ถ้ามี)</label>
       <input id="in-note" placeholder="เช่น เทคอนกรีตใหม่ตลอดซอย / ร้านค้า 2 ฝั่ง" />
 
+      <div class="photo-box">
+        <div class="row" style="margin-bottom:4px;">
+          <strong style="font-size:13.5px;color:#0f4c3a;">📷 ภาพถ่ายประกอบหน่วยที่ดิน (ถ่ายได้หลายภาพ · ตั้งชื่อตามหน่วยอัตโนมัติ)</strong>
+        </div>
+        <div class="row">
+          <button type="button" class="btn btn-sm" id="btn-take-photo">📷 ถ่ายภาพจากกล้อง</button>
+          <button type="button" class="btn btn-sec btn-sm" id="btn-pick-photo">🖼️ เลือกจากคลังภาพ</button>
+        </div>
+        <input type="file" id="in-photo-cam" accept="image/*" capture="environment" hidden />
+        <input type="file" id="in-photo-gal" accept="image/*" multiple hidden />
+        <div id="photo-status" class="muted" style="margin-top:6px;">ระบบย่อภาพอัตโนมัติ (~120 KB/ภาพ) เพื่อความลื่นบนมือถือรุ่นเก่า</div>
+        <div id="photo-grid" class="photo-grid"></div>
+      </div>
+
       <div id="f-gps-info" class="muted" style="margin-top:8px;"></div>
       <div id="f-save-msg" class="ok-box" hidden></div>
 
@@ -286,6 +309,175 @@
   var miniPinch = null;
   var customPin = null;
   var pinDropMode = false;
+  var photoDbPromise = null;
+  var photoCountsByUnit = {};
+
+  function openPhotoDb() {
+    if (photoDbPromise) return photoDbPromise;
+    photoDbPromise = new Promise(function (resolve) {
+      if (!window.indexedDB) { resolve(null); return; }
+      try {
+        var req = indexedDB.open('road_mobile_photos_v1', 1);
+        req.onupgradeneeded = function (ev) {
+          var db = ev.target.result;
+          if (!db.objectStoreNames.contains('photos')) {
+            var store = db.createObjectStore('photos', { keyPath: 'id' });
+            store.createIndex('by_unit', 'unitId', { unique: false });
+          }
+        };
+        req.onsuccess = function (ev) { resolve(ev.target.result); };
+        req.onerror = function () { resolve(null); };
+      } catch (e) { resolve(null); }
+    });
+    return photoDbPromise;
+  }
+
+  function sanitizePhotoBase(code, name) {
+    var raw = [code || '', name || ''].join('_').replace(/^_+|_+$/g, '');
+    if (!raw) raw = 'unit';
+    return raw.replace(/[\/:*?"<>|
+	]+/g, '_').replace(/s+/g, '_').replace(/_+/g, '_').slice(0, 72);
+  }
+
+  function compressImageFile(file, cb) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var maxDim = 1280;
+        var w = img.width, h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+          else { w = Math.round(w * maxDim / h); h = maxDim; }
+        }
+        var c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        var ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        var dataUrl = c.toDataURL('image/jpeg', 0.78);
+        cb(null, dataUrl);
+      };
+      img.onerror = function () { cb(new Error('อ่านไฟล์ภาพไม่สำเร็จ')); };
+      img.src = String(reader.result || '');
+    };
+    reader.onerror = function () { cb(new Error('อ่านไฟล์ไม่สำเร็จ')); };
+    reader.readAsDataURL(file);
+  }
+
+  function getUnitPhotos(unitId, cb) {
+    openPhotoDb().then(function (db) {
+      if (!db) { cb([]); return; }
+      var tx = db.transaction('photos', 'readonly');
+      var idx = tx.objectStore('photos').index('by_unit');
+      var req = idx.getAll(unitId);
+      req.onsuccess = function () {
+        var arr = req.result || [];
+        arr.sort(function (a, b) { return (a.seq || 0) - (b.seq || 0); });
+        cb(arr);
+      };
+      req.onerror = function () { cb([]); };
+    });
+  }
+
+  function getAllPhotos(cb) {
+    openPhotoDb().then(function (db) {
+      if (!db) { cb([]); return; }
+      var tx = db.transaction('photos', 'readonly');
+      var req = tx.objectStore('photos').getAll();
+      req.onsuccess = function () { cb(req.result || []); };
+      req.onerror = function () { cb([]); };
+    });
+  }
+
+  function refreshPhotoCounts(cb) {
+    getAllPhotos(function (all) {
+      var map = {};
+      for (var i = 0; i < all.length; i++) {
+        var uid = all[i].unitId;
+        map[uid] = (map[uid] || 0) + 1;
+      }
+      photoCountsByUnit = map;
+      if (cb) cb();
+    });
+  }
+
+  function renderUnitPhotos(unitId) {
+    var grid = $('photo-grid');
+    if (!grid) return;
+    getUnitPhotos(unitId, function (photos) {
+      photoCountsByUnit[unitId] = photos.length;
+      if (!photos.length) {
+        grid.innerHTML = '';
+        $('photo-status').textContent = 'ยังไม่มีภาพถ่ายของหน่วยนี้ · ระบบจะตั้งชื่อตามรหัสและชื่อหน่วยอัตโนมัติ';
+        return;
+      }
+      $('photo-status').textContent = 'บันทึกไว้แล้ว ' + photos.length + ' ภาพ (จะส่งออกพร้อมผลสำรวจและจัดโฟลเดอร์ให้บนคอมฯ อัตโนมัติ)';
+      var html = [];
+      for (var i = 0; i < photos.length; i++) {
+        var ph = photos[i];
+        html.push(
+          '<div class="photo-card">' +
+            '<img src="' + ph.dataUrl + '" alt="' + esc(ph.filename) + '" />' +
+            '<div class="photo-card-foot">' +
+              '<div class="photo-card-name">' + esc(ph.filename) + '</div>' +
+              '<div class="photo-card-acts">' +
+                '<a href="' + ph.dataUrl + '" download="' + esc(ph.filename) + '">⬇️ โหลด</a>' +
+                '<button type="button" class="del-btn" data-del-photo="' + esc(ph.id) + '">✕ ลบ</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+      grid.innerHTML = html.join('');
+    });
+  }
+
+  function handlePhotoFiles(fileList) {
+    if (!currentUnit || !fileList || !fileList.length) return;
+    var files = [];
+    for (var i = 0; i < fileList.length; i++) files.push(fileList[i]);
+    $('photo-status').textContent = 'กำลังย่อและตั้งชื่อภาพ…';
+    getUnitPhotos(currentUnit.id, function (existing) {
+      var maxSeq = 0;
+      for (var k = 0; k < existing.length; k++) if ((existing[k].seq || 0) > maxSeq) maxSeq = existing[k].seq;
+      var baseName = sanitizePhotoBase(currentUnit.code, currentUnit.name);
+      var idx = 0;
+      function nextFile() {
+        if (idx >= files.length) {
+          renderUnitPhotos(currentUnit.id);
+          return;
+        }
+        var f = files[idx++];
+        compressImageFile(f, function (err, dataUrl) {
+          if (err || !dataUrl) { nextFile(); return; }
+          maxSeq++;
+          var seqStr = maxSeq < 10 ? ('0' + maxSeq) : String(maxSeq);
+          var filename = baseName + '_' + seqStr + '.jpg';
+          var rec = {
+            id: currentUnit.id + '_' + Date.now() + '_' + maxSeq,
+            unitId: currentUnit.id,
+            code: currentUnit.code || '',
+            name: currentUnit.name || '',
+            branch: currentUnit.br || (pack ? pack.branch : ''),
+            seq: maxSeq,
+            filename: filename,
+            takenAt: new Date().toISOString(),
+            gpsLat: customPin ? customPin.lat : (gpsPos ? Number(gpsPos.lat.toFixed(6)) : null),
+            gpsLng: customPin ? customPin.lng : (gpsPos ? Number(gpsPos.lng.toFixed(6)) : null),
+            dataUrl: dataUrl
+          };
+          openPhotoDb().then(function (db) {
+            if (!db) { alert('อุปกรณ์นี้ไม่รองรับที่เก็บภาพออฟไลน์'); nextFile(); return; }
+            var tx = db.transaction('photos', 'readwrite');
+            tx.objectStore('photos').put(rec);
+            tx.oncomplete = nextFile;
+            tx.onerror = nextFile;
+          });
+        });
+      }
+      nextFile();
+    });
+  }
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -430,10 +622,12 @@
       var pillCls = item.cnt >= 7 ? 'p-done' : (item.cnt > 0 ? 'p-part' : 'p-none');
       var pillTxt = item.cnt >= 7 ? '✓ ครบ 7/7' : (item.cnt > 0 ? 'ยืนยัน ' + item.cnt + '/7' : 'ยังไม่สำรวจ');
       var distHtml = item.dist != null ? '<span class="pill p-gps">📍 ' + (item.dist < 1000 ? (item.dist + ' ม.') : ((item.dist / 1000).toFixed(2) + ' กม.')) + '</span> ' : '';
+      var phCount = photoCountsByUnit[u2.id] || 0;
+      var phHtml = phCount > 0 ? '<span class="pill p-part">📷 ' + phCount + '</span> ' : '';
       var mobHtml = item.hasMob ? '<span class="pill p-done">📱 แก้ไขบนมือถือ</span> ' : '';
       html.push(
         '<button type="button" class="unit-item ' + cls + '" data-uid="' + esc(u2.id) + '">' +
-        '<div class="unit-item-top"><span class="unit-code">' + esc(u2.code || u2.id) + '</span><span>' + distHtml + mobHtml + '<span class="pill ' + pillCls + '">' + pillTxt + '</span></span></div>' +
+        '<div class="unit-item-top"><span class="unit-code">' + esc(u2.code || u2.id) + '</span><span>' + distHtml + phHtml + mobHtml + '<span class="pill ' + pillCls + '">' + pillTxt + '</span></span></div>' +
         '<div class="unit-name">' + esc(u2.name || 'ไม่ระบุชื่อถนน') + '</div>' +
         '<div class="unit-meta">เดิม: ' + esc(u2.oldF2 || '—') + ' · ผิว ' + esc(u2.oldF3 || '—') + ' · จราจร ' + esc(u2.oldF4 !== '' ? u2.oldF4 + ' ม.' : '—') + ' · เขตทาง ' + esc(u2.oldF5 !== '' ? u2.oldF5 + ' ม.' : '—') + '</div>' +
         '</button>'
@@ -789,8 +983,9 @@
 
     $('view-list').hidden = true;
     $('view-form').hidden = false;
+    renderUnitPhotos(u.id);
     window.scrollTo(0, 0);
-    setTimeout(function () { drawMiniMap(u); }, 40);
+    setTimeout(function () { drawMiniMap(u, true); }, 40);
   }
 
   function saveCurrentUnit(goBack) {
@@ -880,30 +1075,65 @@
   }
 
   function exportResultsJson() {
-    var keys = Object.keys(surveys);
-    if (!keys.length) {
-      alert('ยังไม่มีรายการที่บันทึกบนมือถือ');
-      return;
-    }
-    var items = [];
-    for (var i = 0; i < keys.length; i++) items.push(surveys[keys[i]]);
-    var payload = {
-      format: 'road-field-results-v1',
-      exportedAt: new Date().toISOString(),
-      province: pack ? pack.province : '',
-      branch: pack ? pack.branch : '',
-      count: items.length,
-      results: items
-    };
-    var stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    var fname = 'field-survey-results-' + ((pack && pack.branch) || 'branch') + '-' + stamp + '.json';
-    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = fname;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(function () { document.body.removeChild(a); }, 200);
+    getAllPhotos(function (allPhotos) {
+      var photosByUnit = {};
+      var photoUnits = {};
+      for (var p = 0; p < allPhotos.length; p++) {
+        var ph = allPhotos[p];
+        if (!photosByUnit[ph.unitId]) photosByUnit[ph.unitId] = [];
+        photosByUnit[ph.unitId].push({
+          filename: ph.filename,
+          seq: ph.seq,
+          takenAt: ph.takenAt,
+          gpsLat: ph.gpsLat,
+          gpsLng: ph.gpsLng,
+          dataUrl: ph.dataUrl
+        });
+        photoUnits[ph.unitId] = ph;
+      }
+      var keyMap = {};
+      var sKeys = Object.keys(surveys);
+      for (var i = 0; i < sKeys.length; i++) keyMap[sKeys[i]] = true;
+      var pKeys = Object.keys(photosByUnit);
+      for (var j = 0; j < pKeys.length; j++) keyMap[pKeys[j]] = true;
+      var allUnitIds = Object.keys(keyMap);
+      if (!allUnitIds.length) {
+        alert('ยังไม่มีรายการที่บันทึกหรือภาพถ่ายบนมือถือ');
+        return;
+      }
+      var items = [];
+      for (var k = 0; k < allUnitIds.length; k++) {
+        var uid = allUnitIds[k];
+        var base = surveys[uid] ? Object.assign({}, surveys[uid]) : {
+          unitId: uid,
+          code: photoUnits[uid] ? photoUnits[uid].code : '',
+          name: photoUnits[uid] ? photoUnits[uid].name : '',
+          reviewer: (function () { try { return localStorage.getItem(REVIEWER_KEY) || ''; } catch (e) { return ''; } })(),
+          photosOnly: true,
+          surveyedAt: new Date().toISOString()
+        };
+        if (photosByUnit[uid] && photosByUnit[uid].length) base.photos = photosByUnit[uid];
+        items.push(base);
+      }
+      var payload = {
+        format: 'road-field-results-v1',
+        exportedAt: new Date().toISOString(),
+        province: pack ? pack.province : '',
+        branch: pack ? pack.branch : '',
+        count: items.length,
+        photoCount: allPhotos.length,
+        results: items
+      };
+      var stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      var fname = 'field-survey-results-' + ((pack && pack.branch) || 'branch') + '-' + stamp + '.json';
+      var blob = new Blob([JSON.stringify(payload)], { type: 'application/json;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { document.body.removeChild(a); }, 200);
+    });
   }
 
   // Event bindings
@@ -1130,6 +1360,22 @@
   $('in-f5').oninput = updateScoresAndSanity;
   $('btn-save-unit').onclick = function () { saveCurrentUnit(false); };
   $('btn-save-back').onclick = function () { saveCurrentUnit(true); };
+  $('btn-take-photo').onclick = function () { $('in-photo-cam').value = ''; $('in-photo-cam').click(); };
+  $('btn-pick-photo').onclick = function () { $('in-photo-gal').value = ''; $('in-photo-gal').click(); };
+  $('in-photo-cam').onchange = function (ev) { handlePhotoFiles(ev.target.files); };
+  $('in-photo-gal').onchange = function (ev) { handlePhotoFiles(ev.target.files); };
+  $('photo-grid').onclick = function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-del-photo]') : null;
+    if (!btn || !currentUnit) return;
+    var pid = btn.getAttribute('data-del-photo');
+    openPhotoDb().then(function (db) {
+      if (!db) return;
+      var tx = db.transaction('photos', 'readwrite');
+      tx.objectStore('photos').delete(pid);
+      tx.oncomplete = function () { renderUnitPhotos(currentUnit.id); };
+    });
+  };
+  refreshPhotoCounts(function () { if (pack) renderList(); });
 
   // Register Service Worker when served over HTTP/HTTPS (PWA offline shell)
   if (true && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
