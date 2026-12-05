@@ -213,32 +213,14 @@
         </div>
       </div>
 
-      <div class="grid-2">
-        <div>
-          <label for="in-f3">ข้อ 3 · พื้นผิวถนน</label>
-          <select id="in-f3">
-            <option value="">— เลือกพื้นผิว —</option>
-            <option value="คอนกรีต/ลาดยาง">คอนกรีต/ลาดยาง (7 คะแนน)</option>
-            <option value="หินคลุก/ลูกรัง">หินคลุก/ลูกรัง (4 คะแนน)</option>
-            <option value="ดิน/น้ำ/ไม้">ดิน/น้ำ/ไม้ (2 คะแนน)</option>
-            <option value="อื่นๆ">อื่นๆ (0 คะแนน)</option>
-          </select>
-        </div>
-        <div>
-          <label for="in-f6">ข้อ 6 · ผังเมือง</label>
-          <select id="in-f6">
-            <option value="">— เลือกกลุ่มผังเมือง —</option>
-            <option value="พาณิชยกรรม">พาณิชยกรรม (6 คะแนน)</option>
-            <option value="ที่อยู่อาศัยหนาแน่นมาก">ที่อยู่อาศัยหนาแน่นมาก (5 คะแนน)</option>
-            <option value="อุตสาหกรรม">อุตสาหกรรม (4 คะแนน)</option>
-            <option value="ที่อยู่อาศัยหนาแน่นปานกลางหรือหนาแน่นน้อย">ที่อยู่อาศัยหนาแน่นปานกลางหรือหนาแน่นน้อย (3 คะแนน)</option>
-            <option value="ชนบทและเกษตรกรรม">ชนบทและเกษตรกรรม (2 คะแนน)</option>
-            <option value="อื่นๆ">อื่นๆ (1 คะแนน)</option>
-          </select>
-          <p class="muted">ถ้าไม่ได้ตรวจแผนผังเมืองฉบับที่ใช้บังคับ ให้เว้นว่างเพื่อกลับไปตรวจบน PC</p>
-          <input id="in-f6-evidence" placeholder="ชื่อผัง / ฉบับ / วันที่ใช้บังคับ (เมื่อเลือกข้อ 6)" />
-        </div>
-      </div>
+      <label for="in-f3">ข้อ 3 · พื้นผิวถนน</label>
+      <select id="in-f3">
+        <option value="">— เลือกพื้นผิว —</option>
+        <option value="คอนกรีต/ลาดยาง">คอนกรีต/ลาดยาง (7 คะแนน)</option>
+        <option value="หินคลุก/ลูกรัง">หินคลุก/ลูกรัง (4 คะแนน)</option>
+        <option value="ดิน/น้ำ/ไม้">ดิน/น้ำ/ไม้ (2 คะแนน)</option>
+        <option value="อื่นๆ">อื่นๆ (0 คะแนน)</option>
+      </select>
 
       <div class="grid-2">
         <div>
@@ -254,6 +236,19 @@
         </div>
       </div>
       <div id="sanity-warn" class="warn-box" hidden></div>
+
+      <label for="in-f6">ข้อ 6 · ผังเมือง</label>
+      <select id="in-f6">
+        <option value="">— เลือกกลุ่มผังเมือง —</option>
+        <option value="พาณิชยกรรม">พาณิชยกรรม (6 คะแนน)</option>
+        <option value="ที่อยู่อาศัยหนาแน่นมาก">ที่อยู่อาศัยหนาแน่นมาก (5 คะแนน)</option>
+        <option value="อุตสาหกรรม">อุตสาหกรรม (4 คะแนน)</option>
+        <option value="ที่อยู่อาศัยหนาแน่นปานกลางหรือหนาแน่นน้อย">ที่อยู่อาศัยหนาแน่นปานกลางหรือหนาแน่นน้อย (3 คะแนน)</option>
+        <option value="ชนบทและเกษตรกรรม">ชนบทและเกษตรกรรม (2 คะแนน)</option>
+        <option value="อื่นๆ">อื่นๆ (1 คะแนน)</option>
+      </select>
+      <p class="muted">ถ้าไม่ได้ตรวจแผนผังเมืองฉบับที่ใช้บังคับ ให้เว้นว่างเพื่อกลับไปตรวจบน PC</p>
+      <input id="in-f6-evidence" placeholder="ชื่อผัง / ฉบับ / วันที่ใช้บังคับ (เมื่อเลือกข้อ 6)" />
 
       <label for="in-f7">ข้อ 7 · สถานะ POI 2 กม.</label>
       <select id="in-f7">
