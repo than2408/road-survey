@@ -282,7 +282,7 @@
         </div>
         <input type="file" id="in-photo-cam" accept="image/*" capture="environment" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
         <input type="file" id="in-photo-gal" accept="image/*" multiple style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
-        <div id="photo-status" class="muted" style="margin-top:6px;">ระบบย่อภาพอัตโนมัติ (~120 KB/ภาพ) เพื่อความลื่นบนมือถือรุ่นเก่า</div>
+        <div id="photo-status" class="muted" style="margin-top:6px;">ระบบย่อภาพอัตโนมัติ (สูงสุด 2048px JPEG 85%) เพื่อความลื่นบนมือถือและลดโอกาสแอปค้าง</div>
         <div id="photo-grid" class="photo-grid"></div>
       </div>
 
@@ -359,19 +359,29 @@
     var reader = new FileReader();
     reader.onload = function () {
       var rawUrl = String(reader.result || '');
-      // เก็บภาพต้นฉบับเต็มความละเอียด ไม่ย่อ ไม่บีบอัด (รองรับ JPEG/PNG/WebP โดยตรง)
-      if (/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(rawUrl)) {
-        cb(null, rawUrl);
-        return;
-      }
-      // กรณีไฟล์รูปแบบอื่น (เช่น HEIC) แปลงเป็น JPEG ขนาดเต็มโดยไม่ย่อภาพ
       var img = new Image();
       img.onload = function () {
-        var c = document.createElement('canvas');
-        c.width = img.width; c.height = img.height;
-        var ctx = c.getContext('2d');
-        ctx.drawImage(img, 0, 0, img.width, img.height);
-        cb(null, c.toDataURL('image/jpeg', 0.98));
+        try {
+          var maxDim = 2048;
+          var w = img.naturalWidth || img.width || 0;
+          var h = img.naturalHeight || img.height || 0;
+          if (!w || !h) { cb(new Error('ขนาดภาพไม่ถูกต้อง')); return; }
+          var scale = Math.min(1, maxDim / Math.max(w, h));
+          var tw = Math.max(1, Math.round(w * scale));
+          var th = Math.max(1, Math.round(h * scale));
+          var c = document.createElement('canvas');
+          c.width = tw; c.height = th;
+          var ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0, tw, th);
+          var outUrl = c.toDataURL('image/jpeg', 0.85);
+          cb(null, outUrl);
+        } catch (err) {
+          if (/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(rawUrl) && rawUrl.length < 4 * 1024 * 1024) {
+            cb(null, rawUrl);
+          } else {
+            cb(new Error('ย่อขนาดภาพไม่สำเร็จ: ' + (err && err.message ? err.message : 'หน่วยความจำเต็ม')));
+          }
+        }
       };
       img.onerror = function () { cb(new Error('อ่านไฟล์ภาพไม่สำเร็จ')); };
       img.src = rawUrl;
@@ -406,14 +416,39 @@
   }
 
   function refreshPhotoCounts(cb) {
-    getAllPhotos(function (all) {
-      var map = {};
-      for (var i = 0; i < all.length; i++) {
-        var uid = all[i].unitId;
-        map[uid] = (map[uid] || 0) + 1;
-      }
-      photoCountsByUnit = map;
-      if (cb) cb();
+    openPhotoDb().then(function (db) {
+      if (!db) { photoCountsByUnit = {}; if (cb) cb(); return; }
+      try {
+        var tx = db.transaction('photos', 'readonly');
+        var store = tx.objectStore('photos');
+        var idx = store.index ? store.index('by_unit') : null;
+        if (idx && typeof idx.openKeyCursor === 'function') {
+          var map = {};
+          var req = idx.openKeyCursor();
+          req.onsuccess = function (ev) {
+            var cursor = ev && ev.target ? ev.target.result : req.result;
+            if (cursor) {
+              var uid = cursor.key;
+              map[uid] = (map[uid] || 0) + 1;
+              cursor.continue();
+            } else {
+              photoCountsByUnit = map;
+              if (cb) cb();
+            }
+          };
+          req.onerror = function () { photoCountsByUnit = {}; if (cb) cb(); };
+          return;
+        }
+      } catch (e) {}
+      getAllPhotos(function (all) {
+        var map = {};
+        for (var i = 0; i < all.length; i++) {
+          var uid = all[i].unitId;
+          map[uid] = (map[uid] || 0) + 1;
+        }
+        photoCountsByUnit = map;
+        if (cb) cb();
+      });
     });
   }
 
@@ -431,13 +466,15 @@
       var html = [];
       for (var i = 0; i < photos.length; i++) {
         var ph = photos[i];
+        var safeImg = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(String(ph.dataUrl || '')) ? ph.dataUrl : '';
+        if (!safeImg) continue;
         html.push(
           '<div class="photo-card">' +
-            '<img src="' + ph.dataUrl + '" alt="' + esc(ph.filename) + '" />' +
+            '<img src="' + safeImg + '" alt="' + esc(ph.filename) + '" />' +
             '<div class="photo-card-foot">' +
               '<div class="photo-card-name">' + esc(ph.filename) + '</div>' +
               '<div class="photo-card-acts">' +
-                '<a href="' + ph.dataUrl + '" download="' + esc(ph.filename) + '">⬇️ โหลด</a>' +
+                '<a href="' + safeImg + '" download="' + esc(ph.filename) + '">⬇️ โหลด</a>' +
                 '<button type="button" class="del-btn" data-del-photo="' + esc(ph.id) + '">✕ ลบ</button>' +
               '</div>' +
             '</div>' +
@@ -468,7 +505,8 @@
           if (err || !dataUrl) { alert('อ่านหรือย่อรูปไม่สำเร็จ: ' + f.name); nextFile(); return; }
           maxSeq++;
           var seqStr = maxSeq < 10 ? ('0' + maxSeq) : String(maxSeq);
-          var filename = baseName + '_' + seqStr + '.jpg';
+          var ext = /^data:image\/png;/i.test(dataUrl) ? '.png' : (/^data:image\/webp;/i.test(dataUrl) ? '.webp' : '.jpg');
+          var filename = baseName + '_' + seqStr + ext;
           var rec = {
             id: currentUnit.id + '_' + Date.now() + '_' + maxSeq,
             unitId: currentUnit.id,
@@ -826,7 +864,8 @@
         var rings = unitRings(u);
         if (!u.bbox || !rings.length) continue;
         if (u.bbox[3] < viewWest || u.bbox[1] > viewEast || u.bbox[2] < viewSouth || u.bbox[0] > viewNorth) continue;
-        var mapStatus = surveys[u.id] ? (surveys[u.id].surveyStatus === 'ready' ? 'ready' : 'draft') : 'todo';
+        var matchedSurvey = surveyMatchesUnit(surveys[u.id], u) ? surveys[u.id] : null;
+        var mapStatus = matchedSurvey ? (matchedSurvey.surveyStatus === 'ready' ? 'ready' : 'draft') : 'todo';
         var strokeCol = mapStatus === 'ready' ? '#22c55e' : (mapStatus === 'draft' ? '#38bdf8' : '#facc15');
         var fillCol = mapStatus === 'ready' ? 'rgba(34,197,94,0.22)' : (mapStatus === 'draft' ? 'rgba(56,189,248,0.22)' : 'rgba(250,204,21,0.22)');
         for (var ri = 0; ri < rings.length; ri++) {
@@ -1170,8 +1209,10 @@
       $('f-gps-info').textContent = '📍 พิกัดปัจจุบัน: ' + gpsPos.lat.toFixed(6) + ', ' + gpsPos.lng.toFixed(6) + ' (±' + Math.round(gpsPos.acc || 0) + ' ม.; ห่างแนวหน่วยนี้ ~' + distToUnitM(gpsPos.lat, gpsPos.lng, currentUnit) + ' ม.)' + (gpsPos.acc > 50 ? ' ⚠️ ค่าคลาดเคลื่อนสูง ควรรอ GPS นิ่งขึ้น' : '');
       drawMiniMap(currentUnit);
     } else {
-      showLimit = 40;
-      renderList();
+      if (recenter) {
+        showLimit = 40;
+        renderList();
+      }
       drawOverviewMap();
     }
   }
@@ -1345,7 +1386,6 @@
       if (sizeMb > 200) {
         alert('คำเตือน: ไฟล์ส่งออกมีขนาดประมาณ ' + sizeMb.toFixed(1) + ' MB (ใกล้เพดาน 256 MB ของระบบ PC) แนะนำให้ส่งออกบ่อยขึ้นทุกๆ 15–20 ภาพด้วยโหมด “ส่งออกเฉพาะรอบใหม่” เพื่อไม่ให้ไฟล์ใหญ่เกินไปครับ');
       }
-      try { localStorage.setItem(lastExpKey, exportNow); } catch (e) {}
       var stamp = exportNow.slice(0, 10).replace(/-/g, '');
       var fname = 'field-survey-results-' + ((pack && pack.branch) || 'branch') + '-' + stamp + (incrementalMode ? '-round' : '') + '.json';
       var blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
@@ -1354,6 +1394,7 @@
       a.download = fname;
       document.body.appendChild(a);
       a.click();
+      try { localStorage.setItem(lastExpKey, exportNow); } catch (e) {}
       setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(a.href); }, 1000);
     });
   }
@@ -1506,7 +1547,7 @@
     bindCanvasNav($('mini-map'), function () { return miniView; }, function () {
       if (currentUnit) drawMiniMap(currentUnit, false);
     }, function (x, y) {
-      if (!miniView) return;
+      if (!miniView || !pinDropMode) return;
       var canvas = $('mini-map');
       var w = canvas.width || canvas.clientWidth || 340;
       var h = canvas.height || canvas.clientHeight || 240;
@@ -1537,6 +1578,10 @@
       pinDropMode = false;
       $('btn-mini-pin').textContent = '📌 ปักหมุดเอง';
       $('mini-pin-banner').hidden = true;
+      if (currentUnit && currentUnit.lat != null && currentUnit.lng != null) {
+        $('btn-open-gmaps').href = 'https://www.google.com/maps/dir/?api=1&destination=' + currentUnit.lat + ',' + currentUnit.lng + '&travelmode=driving';
+        $('btn-open-sv').href = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + currentUnit.lat + ',' + currentUnit.lng;
+      }
       if (currentUnit) drawMiniMap(currentUnit, false);
     };
     $('btn-mini-center').onclick = function () { if (currentUnit) drawMiniMap(currentUnit, true); };
@@ -1557,6 +1602,14 @@
           return;
         }
         validatePack(parsed);
+        var existingSurveyCount = Object.keys(surveys || {}).length;
+        var existingPhotoTotal = 0;
+        for (var pk in photoCountsByUnit) existingPhotoTotal += (photoCountsByUnit[pk] || 0);
+        if ((existingSurveyCount > 0 || existingPhotoTotal > 0) &&
+            !window.confirm('การโหลดชุดสำรวจใหม่จะล้างผลสำรวจ (' + existingSurveyCount + ' หน่วย) และภาพถ่าย (' + existingPhotoTotal + ' ภาพ) เดิมในเครื่องทั้งหมดโดยไม่สำรอง ยืนยันดำเนินการต่อหรือไม่?')) {
+          ev.target.value = '';
+          return;
+        }
         clearMobileData(function (error) {
           if (error) { alert(error.message); return; }
           surveys = {};
@@ -1572,6 +1625,12 @@
     reader.readAsText(file);
   };
   $('btn-clear-mobile').onclick = function () {
+    var existingSurveyCount = Object.keys(surveys || {}).length;
+    var existingPhotoTotal = 0;
+    for (var pk in photoCountsByUnit) existingPhotoTotal += (photoCountsByUnit[pk] || 0);
+    if (!window.confirm('ยืนยันล้างข้อมูลชุดสำรวจ (' + existingSurveyCount + ' หน่วย) และภาพถ่าย (' + existingPhotoTotal + ' ภาพ) ทั้งหมดในแอปมือถือโดยไม่สำรอง?')) {
+      return;
+    }
     clearMobileData(function (error) {
       if (error) { alert(error.message); return; }
       try {
@@ -1732,6 +1791,13 @@
   if (true && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
     try { navigator.serviceWorker.register("./sw.js"); } catch (e) {}
   }
+
+  // Request persistent storage on supported browsers to reduce ITP/quota eviction risk
+  try {
+    if (navigator.storage && typeof navigator.storage.persist === 'function') {
+      navigator.storage.persist().catch(function () {});
+    }
+  } catch (e) {}
 
   // Boot: respect explicit user state (manual pack or cleared) before falling back to EMBEDDED_PACK
   var bootState = null;

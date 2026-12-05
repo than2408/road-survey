@@ -1,4 +1,4 @@
-const CACHE_NAME = 'road-mobile-survey-v21';
+const CACHE_NAME = 'road-mobile-survey-v22';
 const ASSETS = ["./","./index.html","./manifest.json"];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE_NAME).then(function (c) { return c.addAll(ASSETS); }));
@@ -14,13 +14,24 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
   if (e.request.url.indexOf(self.location.origin) !== 0) return;
-  e.respondWith(
-    fetch(e.request).then(function (resp) {
+  e.respondWith((function () {
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 6000) : null;
+    var reqPromise = ctrl ? fetch(e.request, { signal: ctrl.signal }) : fetch(e.request);
+    return reqPromise.then(function (resp) {
+      if (timer) clearTimeout(timer);
       if (resp && resp.status === 200 && resp.type === 'basic') {
         var copy = resp.clone();
         caches.open(CACHE_NAME).then(function (c) { c.put(e.request, copy); });
       }
       return resp;
-    }).catch(function () { return caches.match(e.request); })
-  );
+    }).catch(function () {
+      if (timer) clearTimeout(timer);
+      return caches.match(e.request, { ignoreSearch: true }).then(function (hit) {
+        if (hit) return hit;
+        if (e.request.mode === 'navigate') return caches.match('./index.html') || caches.match('./');
+        return hit;
+      });
+    });
+  })());
 });
