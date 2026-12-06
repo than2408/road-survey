@@ -529,10 +529,12 @@
     } finally { URL.revokeObjectURL(url); }
   }
   async function saveFiles(fileList) {
+    // Snapshot live FileList synchronously BEFORE any await, because onchange clears input.value immediately.
+    var files=Array.from(fileList || []);
+    if (!files.length) return;
     if(restorePromise)await restorePromise;
     if(busy){alert('กรุณารอให้บันทึกภาพหรือเตรียมชุดส่งออกเสร็จก่อน');return;}
-    if (!currentUnit || !fileList.length) return;
-    var files=Array.from(fileList);
+    if (!currentUnit) return;
     busy = true;
     var unit = Object.assign({},currentUnit), localPack = pack;
     var position=gpsPos ? Object.assign({},gpsPos) : null, pin=customPin ? Object.assign({},customPin) : null;
@@ -2013,8 +2015,8 @@
   $('btn-save-unit').onclick = function () { if (autoSaveTimer) clearTimeout(autoSaveTimer); autoSaveTimer = null; saveCurrentUnit(false, false, false); };
   $('btn-save-back').onclick = function () { if (autoSaveTimer) clearTimeout(autoSaveTimer); autoSaveTimer = null; saveCurrentUnit(true, false, false); };
   $('btn-ready-unit').onclick = function () { if (autoSaveTimer) clearTimeout(autoSaveTimer); autoSaveTimer = null; saveCurrentUnit(true, true, false); };
-  $('in-photo-cam').onchange = function (ev) { handlePhotoFiles(ev.target.files); ev.target.value = ''; };
-  $('in-photo-gal').onchange = function (ev) { handlePhotoFiles(ev.target.files); ev.target.value = ''; };
+  $('in-photo-cam').onchange = function (ev) { var fs = Array.from(ev.target.files || []); ev.target.value = ''; if (fs.length) handlePhotoFiles(fs); };
+  $('in-photo-gal').onchange = function (ev) { var fs = Array.from(ev.target.files || []); ev.target.value = ''; if (fs.length) handlePhotoFiles(fs); };
   $('photo-grid').onclick = function (ev) {
     var btn = ev.target && ev.target.closest ? ev.target.closest('[data-del-photo]') : null;
     if (!btn || !currentUnit) return;
