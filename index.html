@@ -1335,7 +1335,8 @@
     img.onload = function () { entry.loaded = true; if (onReady) onReady(); };
     img.onerror = function () { entry.failed = true; };
     var lyrs = mode === 'road' ? 'm' : 'y';
-    img.src = 'https://mt' + ((x + y) & 3) + '.google.com/vt/lyrs=' + lyrs + '&hl=th&x=' + x + '&y=' + y + '&z=' + z;
+    var scaleParam = mode === 'sat_hd' ? '&scale=2' : '';
+    img.src = 'https://mt' + ((x + y) & 3) + '.google.com/vt/lyrs=' + lyrs + scaleParam + '&hl=th&x=' + x + '&y=' + y + '&z=' + z;
     return entry;
   }
 
@@ -2303,7 +2304,9 @@
       if (!canvas || !canvas.getContext || !currentUnit) return;
       var w = window.innerWidth || canvas.clientWidth || 360;
       var h = window.innerHeight || canvas.clientHeight || 640;
-      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      var dpr = Math.max(2, Math.min(3, window.devicePixelRatio || 2));
+      var pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+      if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
       if (fitUnit || !aerialView) {
         var b = currentUnit.bbox;
         if (b && b.length === 4) {
@@ -2320,6 +2323,7 @@
         }
       }
       var ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       var zoom = Math.max(10, Math.min(20, Math.round(aerialView.zoom)));
       var scale = Math.pow(2, zoom);
       var cx = lngToWorldX(aerialView.lng, zoom);
@@ -2335,7 +2339,7 @@
         for (var ty = ty0; ty <= ty1; ty++) {
           if (ty < 0 || ty >= maxTile) continue;
           var wxTile = ((tx % maxTile) + maxTile) % maxTile;
-          var tile = getMapTile('sat', zoom, wxTile, ty, function () { if ($('aerial-modal') && !$('aerial-modal').hidden) renderAerialNow(false); });
+          var tile = getMapTile('sat_hd', zoom, wxTile, ty, function () { if ($('aerial-modal') && !$('aerial-modal').hidden) renderAerialNow(false); });
           if (tile.loaded) ctx.drawImage(tile.img, Math.round(tx * 256 - topLeftX), Math.round(ty * 256 - topLeftY), 256, 256);
         }
       }
@@ -2447,7 +2451,7 @@
             capBtn.disabled = false; capBtn.textContent = '📸 แคปภาพถ่ายทางอากาศ';
             alert('บันทึกภาพทางอากาศไม่สำเร็จ: ' + err.message);
           });
-        }, 'image/jpeg', 0.92);
+        }, 'image/jpeg', 0.95);
       } catch (e) {
         capBtn.disabled = false; capBtn.textContent = '📸 แคปภาพถ่ายทางอากาศ';
         alert('ไม่สามารถแคปภาพได้: ' + e.message);
