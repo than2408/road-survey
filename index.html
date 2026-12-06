@@ -79,7 +79,11 @@
   .photo-card-acts { display: flex; gap: 4px; }
   .photo-card-acts button, .photo-card-acts a { flex: 1; min-height: 36px; padding: 6px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-size: 12px; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
   .photo-card-acts .del-btn { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
-  .sticky-save { position: sticky; bottom: 0; background: rgba(255,255,255,0.96); border-top: 1px solid #cbd5e1; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); margin: 12px -13px -13px; border-radius: 0 0 12px 12px; display: flex; gap: 8px; }
+  .sticky-save { position: sticky; bottom: 0; background: rgba(255,255,255,0.97); border-top: 1px solid #cbd5e1; padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px)); margin: 12px -13px -13px; border-radius: 0 0 12px 12px; display: flex; flex-direction: column; gap: 5px; z-index: 15; }
+  .sticky-save-row { display: flex; gap: 6px; }
+  .sticky-save-row .btn { flex: 1; min-height: 34px; padding: 6px 6px; font-size: 13px; border-radius: 8px; white-space: nowrap; }
+  .sticky-nav-row { display: flex; gap: 4px; flex-wrap: nowrap; }
+  .sticky-nav-row .btn { flex: 1 1 auto; min-height: 30px; padding: 4px 5px; font-size: 11.5px; border-radius: 7px; white-space: nowrap; }
   [hidden] { display: none !important; }
   @media (min-width: 720px) {
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -257,13 +261,6 @@
   <!-- Single Unit Survey Form View -->
   <section id="view-form" hidden>
     <div class="card">
-      <div class="row" style="margin-bottom:8px;">
-        <button type="button" class="btn btn-sec btn-sm" id="btn-back" style="flex:0 0 auto;">← กลับรายการ</button>
-        <button type="button" class="btn btn-sm" id="btn-form-gps" style="flex:0 0 auto;">📍 GPS ฉัน</button>
-        <a class="btn btn-sec btn-sm" id="btn-open-gmaps" target="_blank" rel="noopener" style="flex:0 0 auto;">🗺️ นำทาง</a>
-        <a class="btn btn-sec btn-sm" id="btn-open-sv" target="_blank" rel="noopener" style="flex:0 0 auto;">🚶 Street View</a>
-        <button type="button" class="btn btn-sec btn-sm" id="btn-open-aerial" style="flex:0 0 auto;">🛰️ ภาพถ่ายทางอากาศ</button>
-      </div>
       <div class="unit-code" id="f-code"></div>
       <div class="unit-name" id="f-name" style="font-size:17px;margin-bottom:6px;"></div>
       <p id="f-work-status" class="muted" role="status"></p>
@@ -273,7 +270,6 @@
         <div class="map-ctrl-left">
           <button type="button" class="map-ctrl-btn" id="btn-mini-center">⌖ กึ่งกลางหน่วย</button>
           <button type="button" class="map-ctrl-btn" id="btn-mini-pin">📌 ปักหมุดเอง</button>
-          <button type="button" class="map-ctrl-btn" id="btn-mini-gps" aria-pressed="true">🔵 จุด GPS</button>
         </div>
         <div class="map-ctrl-bar">
           <button type="button" class="map-ctrl-btn" id="btn-mini-zin">+</button>
@@ -284,6 +280,16 @@
           <button type="button" class="btn btn-sec btn-sm" id="btn-mini-pin-clear" style="flex:0 0 auto;">ล้างหมุด</button>
         </div>
       </div>
+      <fieldset class="map-layer-controls" style="margin-bottom:8px;">
+        <legend>แสดงชั้นข้อมูล</legend>
+        <label><input type="checkbox" id="mini-layer-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
+        <label><input type="checkbox" id="mini-layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #67e8f9;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
+        <label id="mini-layer-grid-wrap" hidden><input type="checkbox" id="mini-layer-grid" checked> <span style="display:inline-block;width:10px;border-top:1.5px solid #94a3b8;vertical-align:middle" aria-hidden="true"></span> ระวาง</label>
+        <label id="mini-layer-ex-a-wrap" hidden><input type="checkbox" id="mini-layer-ex-a"> <span style="display:inline-block;width:11px;border-top:2px dashed #fb923c;vertical-align:middle" aria-hidden="true"></span> ซอยทาง</label>
+        <label id="mini-layer-ex-w-wrap" hidden><input type="checkbox" id="mini-layer-ex-w"> <span style="display:inline-block;width:11px;border-top:2px dashed #38bdf8;vertical-align:middle" aria-hidden="true"></span> แหล่งน้ำ</label>
+        <label id="mini-layer-ex-o-wrap" hidden><input type="checkbox" id="mini-layer-ex-o"> <span style="display:inline-block;width:11px;border-top:2px dashed #c084fc;vertical-align:middle" aria-hidden="true"></span> ยกเว้นอื่น</label>
+        <label><input type="checkbox" id="mini-layer-gps" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff;box-shadow:0 0 0 1px #94a3b8;vertical-align:middle" aria-hidden="true"></span> GPS ฉัน</label>
+      </fieldset>
       <div id="f-context" class="hint-box"></div>
 
       <label for="in-reviewer">ชื่อผู้สำรวจ *</label>
@@ -422,9 +428,18 @@
       <div id="f-save-msg" class="ok-box" hidden></div>
 
       <div class="sticky-save">
-        <button type="button" class="btn btn-sec" id="btn-save-unit" style="flex:1;">บันทึกร่าง</button>
-        <button type="button" class="btn btn-sec" id="btn-save-back" style="flex:1;">ร่าง &amp; กลับ</button>
-        <button type="button" class="btn" id="btn-ready-unit" style="flex:1;">เสร็จหน้างาน</button>
+        <div class="sticky-save-row">
+          <button type="button" class="btn btn-sec" id="btn-save-unit">บันทึกร่าง</button>
+          <button type="button" class="btn btn-sec" id="btn-save-back">ร่าง &amp; กลับ</button>
+          <button type="button" class="btn" id="btn-ready-unit">เสร็จหน้างาน</button>
+        </div>
+        <div class="sticky-nav-row">
+          <button type="button" class="btn btn-sec" id="btn-back">← กลับ</button>
+          <button type="button" class="btn" id="btn-form-gps">📍 GPS</button>
+          <a class="btn btn-sec" id="btn-open-gmaps" target="_blank" rel="noopener">🗺️ นำทาง</a>
+          <a class="btn btn-sec" id="btn-open-sv" target="_blank" rel="noopener">🚶 SV</a>
+          <button type="button" class="btn btn-sec" id="btn-open-aerial">🛰️ ทางอากาศ</button>
+        </div>
       </div>
     </div>
   </section>
@@ -503,9 +518,15 @@
   }
   function syncExcludedCheckboxes() {
     var c = excludedCatCounts();
+    var hasGrid = activeGrid4000().length > 0;
+    if ($('layer-grid-wrap')) $('layer-grid-wrap').hidden = !hasGrid;
+    if ($('mini-layer-grid-wrap')) $('mini-layer-grid-wrap').hidden = !hasGrid;
     if ($('layer-ex-a-wrap')) $('layer-ex-a-wrap').hidden = c.a === 0;
     if ($('layer-ex-w-wrap')) $('layer-ex-w-wrap').hidden = c.w === 0;
     if ($('layer-ex-o-wrap')) $('layer-ex-o-wrap').hidden = c.o === 0;
+    if ($('mini-layer-ex-a-wrap')) $('mini-layer-ex-a-wrap').hidden = c.a === 0;
+    if ($('mini-layer-ex-w-wrap')) $('mini-layer-ex-w-wrap').hidden = c.w === 0;
+    if ($('mini-layer-ex-o-wrap')) $('mini-layer-ex-o-wrap').hidden = c.o === 0;
   }
   function projectedUnitRingsWithBoxes(u) {
     if (!u) return [];
@@ -2971,32 +2992,36 @@
       }
     };
   })();
-  $('layer-roads').onchange = function() { showRoadLayer = this.checked; ovPickedUnit = null; $('map-pick-banner').hidden = true; drawOverviewMap(); };
-  $('layer-sales').onchange = function() { showSalesLayer = this.checked; ovPickedUnit = null; $('map-pick-banner').hidden = true; drawOverviewMap(); };
-  if ($('layer-grid')) $('layer-grid').onchange = function() { showGridLayer = this.checked; drawOverviewMap(); if (currentUnit && !$('view-form').hidden) drawMiniMap(currentUnit, false); };
-  ['a', 'w', 'o'].forEach(function (cat) {
-    var el = $('layer-ex-' + cat);
-    if (el) el.onchange = function () { showExcludedCats[cat] = this.checked; drawOverviewMap(); if (currentUnit && !$('view-form').hidden) drawMiniMap(currentUnit, false); };
-  });
-  function syncGpsDotUi() {
+  function syncLayerControlsUi() {
+    if ($('layer-roads')) $('layer-roads').checked = showRoadLayer;
+    if ($('mini-layer-roads')) $('mini-layer-roads').checked = showRoadLayer;
+    if ($('layer-sales')) $('layer-sales').checked = showSalesLayer;
+    if ($('mini-layer-sales')) $('mini-layer-sales').checked = showSalesLayer;
+    if ($('layer-grid')) $('layer-grid').checked = showGridLayer;
+    if ($('mini-layer-grid')) $('mini-layer-grid').checked = showGridLayer;
     if ($('layer-gps')) $('layer-gps').checked = showGpsLayer;
-    if ($('btn-mini-gps')) {
-      $('btn-mini-gps').textContent = showGpsLayer ? '🔵 จุด GPS' : '⚪ ซ่อน GPS';
-      $('btn-mini-gps').setAttribute('aria-pressed', String(showGpsLayer));
-    }
+    if ($('mini-layer-gps')) $('mini-layer-gps').checked = showGpsLayer;
+    ['a', 'w', 'o'].forEach(function (cat) {
+      if ($('layer-ex-' + cat)) $('layer-ex-' + cat).checked = Boolean(showExcludedCats[cat]);
+      if ($('mini-layer-ex-' + cat)) $('mini-layer-ex-' + cat).checked = Boolean(showExcludedCats[cat]);
+    });
   }
-  if ($('layer-gps')) $('layer-gps').onchange = function () {
-    showGpsLayer = this.checked;
-    syncGpsDotUi();
+  function redrawBothMaps() {
     drawOverviewMap();
     if (currentUnit && !$('view-form').hidden) drawMiniMap(currentUnit, false);
-  };
-  if ($('btn-mini-gps')) $('btn-mini-gps').onclick = function () {
-    showGpsLayer = !showGpsLayer;
-    syncGpsDotUi();
-    drawOverviewMap();
-    if (currentUnit && !$('view-form').hidden) drawMiniMap(currentUnit, false);
-  };
+  }
+  function bindLayerPair(mainId, miniId, setter) {
+    var onToggle = function () { setter(this.checked); syncLayerControlsUi(); redrawBothMaps(); };
+    if ($(mainId)) $(mainId).onchange = onToggle;
+    if ($(miniId)) $(miniId).onchange = onToggle;
+  }
+  bindLayerPair('layer-roads', 'mini-layer-roads', function (v) { showRoadLayer = v; ovPickedUnit = null; $('map-pick-banner').hidden = true; });
+  bindLayerPair('layer-sales', 'mini-layer-sales', function (v) { showSalesLayer = v; ovPickedUnit = null; $('map-pick-banner').hidden = true; });
+  bindLayerPair('layer-grid', 'mini-layer-grid', function (v) { showGridLayer = v; });
+  bindLayerPair('layer-gps', 'mini-layer-gps', function (v) { showGpsLayer = v; });
+  ['a', 'w', 'o'].forEach(function (cat) {
+    bindLayerPair('layer-ex-' + cat, 'mini-layer-ex-' + cat, function (v) { showExcludedCats[cat] = v; });
+  });
   $('switch-survey-kind').onclick = function() { if (companionPack) { try { setPack(companionPack, true); } catch(e) { alert(e.message); return; } localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'manual', packId: pack.packId || '' })); refreshPhotoCounts(function() { renderList(); }); } };
   function closeToolsMenu() { $('mobile-tools-menu').removeAttribute('open'); }
   $('mobile-tools-menu').onclick = function(ev) { if(ev.target === this) closeToolsMenu(); };
