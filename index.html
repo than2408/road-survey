@@ -1580,10 +1580,15 @@
     }
     if (saveToStorage) {
       // Offload large optional overlays (grid4000, excludedUnits) to IndexedDB so localStorage never hits 5MB quota
-      var nextGrid = (Array.isArray(nextPack.grid4000) && nextPack.grid4000.length) ? nextPack.grid4000
-        : (candidateCompanion && Array.isArray(candidateCompanion.grid4000) && candidateCompanion.grid4000.length ? candidateCompanion.grid4000 : null);
-      var nextExcl = (Array.isArray(nextPack.excludedUnits) && nextPack.excludedUnits.length) ? nextPack.excludedUnits
-        : (candidateCompanion && Array.isArray(candidateCompanion.excludedUnits) && candidateCompanion.excludedUnits.length ? candidateCompanion.excludedUnits : null);
+      var pickBestOverlay = function (a, b, prev) {
+        var cands = [a, b, prev].filter(function (x) { return Array.isArray(x) && x.length > 0; });
+        if (!cands.length) return null;
+        cands.sort(function (x, y) { return y.length - x.length; });
+        return cands[0];
+      };
+      var sameBranchPrev = pack && sameScope(pack, nextPack);
+      var nextGrid = pickBestOverlay(nextPack.grid4000, candidateCompanion && candidateCompanion.grid4000, sameBranchPrev ? overlayGrid4000 : null);
+      var nextExcl = pickBestOverlay(nextPack.excludedUnits, candidateCompanion && candidateCompanion.excludedUnits, sameBranchPrev ? overlayExcludedUnits : null);
       var stripOverlays = function (p) {
         if (!p || (!p.grid4000 && !p.excludedUnits)) return p;
         var copy = Object.assign({}, p);
