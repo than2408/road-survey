@@ -1789,6 +1789,10 @@
     pending={view:view,selected:highlightUnit,redraw:redrawFn};pendingMapFrames.set(canvas,pending);
     window.requestAnimationFrame(function(){pendingMapFrames.delete(canvas);renderMercatorMapNow(canvas,pending.view,pending.selected,pending.redraw);});
   }
+  function clampZoom(z) {
+    var n = Number(z);
+    return Math.max(10, Math.min(20, Number.isFinite(n) ? n : 14));
+  }
   function renderMercatorMapNow(canvas, view, highlightUnit, redrawFn) {
     if (!canvas || !canvas.getContext) return;
     var ctx = canvas.getContext('2d');
@@ -1798,7 +1802,7 @@
       canvas.width = w;
       canvas.height = h;
     }
-    var zoom = Math.max(10, Math.min(20, Math.round(view.zoom)));
+    var zoom = clampZoom(view.zoom);
     var scale = Math.pow(2,zoom);
     var cx = lngToWorldX(view.lng, zoom);
     var cy = latToWorldY(view.lat, zoom);
@@ -1808,33 +1812,36 @@
     ctx.fillStyle = mapBgMode === 'plain' ? '#e8f1ee' : '#1e293b';
     ctx.fillRect(0, 0, w, h);
 
-    // 1. Satellite / Road Tiles (with parent-tile fallback while zooming/loading)
+    // 1. Satellite / Road Tiles (crisp supersampled fractional zoom + parent-tile fallback)
     if (mapBgMode !== 'plain') {
-      var maxTile = Math.pow(2, zoom);
-      var tx0 = Math.floor(topLeftX / 256);
-      var tx1 = Math.floor((topLeftX + w) / 256);
-      var ty0 = Math.floor(topLeftY / 256);
-      var ty1 = Math.floor((topLeftY + h) / 256);
+      var tileZ = Math.max(10, Math.min(20, mapInteracting ? Math.round(zoom) : Math.ceil(zoom)));
+      var tilePx = 256 * Math.pow(2, zoom - tileZ);
+      var drawSz = Math.ceil(tilePx) + 1;
+      var maxTile = Math.pow(2, tileZ);
+      var tx0 = Math.floor(topLeftX / tilePx);
+      var tx1 = Math.floor((topLeftX + w) / tilePx);
+      var ty0 = Math.floor(topLeftY / tilePx);
+      var ty1 = Math.floor((topLeftY + h) / tilePx);
       for (var tx = tx0; tx <= tx1; tx++) {
         for (var ty = ty0; ty <= ty1; ty++) {
           if (ty < 0 || ty >= maxTile) continue;
           var wxTile = ((tx % maxTile) + maxTile) % maxTile;
-          var dxTile = Math.round(tx * 256 - topLeftX);
-          var dyTile = Math.round(ty * 256 - topLeftY);
-          var tile = getMapTile(mapBgMode, zoom, wxTile, ty, redrawFn);
+          var dxTile = Math.floor(tx * tilePx - topLeftX);
+          var dyTile = Math.floor(ty * tilePx - topLeftY);
+          var tile = getMapTile(mapBgMode, tileZ, wxTile, ty, redrawFn);
           if (tile.loaded) {
-            ctx.drawImage(tile.img, dxTile, dyTile, 256, 256);
+            ctx.drawImage(tile.img, dxTile, dyTile, drawSz, drawSz);
           } else {
             // Instant parent-tile fallback from memory cache so zooming never flashes blank dark tiles
-            for (var d = 1; d <= 3 && zoom - d >= 10; d++) {
+            for (var d = 1; d <= 3 && tileZ - d >= 10; d++) {
               var sub = 1 << d;
-              var pz = zoom - d;
+              var pz = tileZ - d;
               var pTile = tileCache[mapBgMode + '/' + pz + '/' + Math.floor(wxTile / sub) + '/' + Math.floor(ty / sub)];
               if (pTile && pTile.loaded) {
                 var iw = pTile.img.naturalWidth || pTile.img.width || 256;
                 var ih = pTile.img.naturalHeight || pTile.img.height || 256;
                 var sw = iw / sub, sh = ih / sub;
-                ctx.drawImage(pTile.img, (wxTile % sub) * sw, (ty % sub) * sh, sw, sh, dxTile, dyTile, 256, 256);
+                ctx.drawImage(pTile.img, (wxTile % sub) * sw, (ty % sub) * sh, sw, sh, dxTile, dyTile, drawSz, drawSz);
                 break;
               }
             }
@@ -1849,7 +1856,7 @@
 
     // Offscreen Vector Layer Cache: when 12-16 satellite tiles finish loading one-by-one,
     // reuse the already-rendered vector overlay in <1ms instead of re-drawing all polygons every time
-    var vKey = w + '|' + h + '|' + view.lng.toFixed(7) + '|' + view.lat.toFixed(7) + '|' + zoom +
+    var vKey = w + '|' + h + '|' + view.lng.toFixed(7) + '|' + view.lat.toFixed(7) + '|' + zoom.toFixed(3) +
       '|' + (mapBgMode === 'plain' ? 1 : 0) +
       '|' + (showRoadLayer ? 1 : 0) + (showSalesLayer ? 1 : 0) + (showGridLayer ? 1 : 0) +
       (showExcludedCats.a ? 1 : 0) + (showExcludedCats.w ? 1 : 0) + (showExcludedCats.o ? 1 : 0) +
@@ -2132,7 +2139,7 @@
     if (!canvas || !pack || !pack.units) return null;
     var w = canvas.width || canvas.clientWidth || 340;
     var h = canvas.height || canvas.clientHeight || 320;
-    var zoom = Math.max(10, Math.min(20, Math.round(ovView.zoom)));
+    var zoom = clampZoom(ovView.zoom);
     var topLeftX = lngToWorldX(ovView.lng, zoom) - w / 2;
     var topLeftY = latToWorldY(ovView.lat, zoom) - h / 2;
     var best = null, bestDist = 22;
@@ -2611,8 +2618,8 @@
   };
   $('btn-map-center').onclick = function(){setGpsFollow(false);centerOverviewSelection();};
   $('btn-map-fit').onclick = function(){setGpsFollow(false);fitOverviewToBranch();};
-  $('btn-map-zin').onclick = function () { ovView.zoom = Math.min(20, ovView.zoom + 1); drawOverviewMap(); };
-  $('btn-map-zout').onclick = function () { ovView.zoom = Math.max(10, ovView.zoom - 1); drawOverviewMap(); };
+  $('btn-map-zin').onclick = function () { ovView.zoom = Math.min(20, Math.round((clampZoom(ovView.zoom) + 0.5) * 2) / 2); drawOverviewMap(); };
+  $('btn-map-zout').onclick = function () { ovView.zoom = Math.max(10, Math.round((clampZoom(ovView.zoom) - 0.5) * 2) / 2); drawOverviewMap(); };
   $('btn-map-pick-open').onclick = function () { if (ovPickedUnit) { try { activateMapUnit(ovPickedUnit); } catch(e) { alert(e.message); } } };
 
   // Touch & Mouse Pan + 2-Finger Pinch-to-Zoom + Tap-to-pick road on Overview Map
@@ -2629,7 +2636,7 @@
       function cancelPendingTap(){if(tapTimer)clearTimeout(tapTimer);tapTimer=null;pendingTap=null;}
       function zoomAt(p,step){
         var view=getView();if(!view)return;
-        var oldZ=Math.max(10,Math.min(20,Math.round(view.zoom))),newZ=Math.max(10,Math.min(20,oldZ+step));
+        var oldZ=clampZoom(view.zoom),newZ=clampZoom(oldZ+step);
         if(newZ===oldZ)return;
         var w=canvas.clientWidth || canvas.width || 340,h=canvas.clientHeight || canvas.height || 240;
         var dx=p.x-w/2,dy=p.y-h/2,factor=Math.pow(2,newZ-oldZ);
@@ -2668,7 +2675,17 @@
           cancelPendingTap();
           if(canvas.id==='overview-map')setGpsFollow(false);
           drag = null;
-          pinch = { dist: touchDist(ev.touches[0], ev.touches[1]), startZoom: view.zoom };
+          var rect = canvas.getBoundingClientRect();
+          var mx = ((ev.touches[0].clientX + ev.touches[1].clientX) / 2) - rect.left;
+          var my = ((ev.touches[0].clientY + ev.touches[1].clientY) / 2) - rect.top;
+          var w = canvas.clientWidth || canvas.width || 340, h = canvas.clientHeight || canvas.height || 240;
+          var sz = clampZoom(view.zoom);
+          pinch = {
+            dist: touchDist(ev.touches[0], ev.touches[1]),
+            startZoom: sz,
+            anchorLng: worldXToLng(lngToWorldX(view.lng, sz) + (mx - w / 2), sz),
+            anchorLat: worldYToLat(latToWorldY(view.lat, sz) + (my - h / 2), sz)
+          };
           return;
         }
         if (ev.touches.length === 1) {
@@ -2686,11 +2703,15 @@
           var d = touchDist(ev.touches[0], ev.touches[1]);
           if (pinch.dist > 10 && d > 10) {
             var deltaZ = Math.log(d / pinch.dist) / Math.LN2;
-            var nextZ = Math.max(10, Math.min(20, Math.round(pinch.startZoom + deltaZ)));
-            if (nextZ !== view.zoom) {
-              view.zoom = nextZ;
-              onRedraw();
-            }
+            var nextZ = clampZoom(pinch.startZoom + deltaZ);
+            var rect = canvas.getBoundingClientRect();
+            var mx = ((ev.touches[0].clientX + ev.touches[1].clientX) / 2) - rect.left;
+            var my = ((ev.touches[0].clientY + ev.touches[1].clientY) / 2) - rect.top;
+            var w = canvas.clientWidth || canvas.width || 340, h = canvas.clientHeight || canvas.height || 240;
+            view.zoom = nextZ;
+            view.lng = worldXToLng(lngToWorldX(pinch.anchorLng, nextZ) - (mx - w / 2), nextZ);
+            view.lat = worldYToLat(latToWorldY(pinch.anchorLat, nextZ) - (my - h / 2), nextZ);
+            onRedraw();
           }
           return;
         }
@@ -2702,7 +2723,7 @@
           if (Math.abs(p.x - drag.startX) > 6 || Math.abs(p.y - drag.startY) > 6) {drag.moved = true;mapInteracting = true;cancelPendingTap();if(canvas.id==='overview-map')setGpsFollow(false);}
           drag.x = p.x;
           drag.y = p.y;
-          var zoom = Math.max(10, Math.min(20, Math.round(view.zoom)));
+          var zoom = clampZoom(view.zoom);
           view.lng = worldXToLng(lngToWorldX(view.lng, zoom) - dx, zoom);
           view.lat = worldYToLat(latToWorldY(view.lat, zoom) - dy, zoom);
           onRedraw();
@@ -2741,7 +2762,7 @@
         if (Math.abs(p.x - drag.startX) > 6 || Math.abs(p.y - drag.startY) > 6) { drag.moved = true; mapInteracting = true; }
         drag.x = p.x;
         drag.y = p.y;
-        var zoom = Math.max(10, Math.min(20, Math.round(view.zoom)));
+        var zoom = clampZoom(view.zoom);
         view.lng = worldXToLng(lngToWorldX(view.lng, zoom) - dx, zoom);
         view.lat = worldYToLat(latToWorldY(view.lat, zoom) - dy, zoom);
         onRedraw();
@@ -2774,7 +2795,7 @@
       var canvas = $('mini-map');
       var w = canvas.width || canvas.clientWidth || 340;
       var h = canvas.height || canvas.clientHeight || 240;
-      var zoom = Math.max(10, Math.min(20, Math.round(miniView.zoom)));
+      var zoom = clampZoom(miniView.zoom);
       var topLeftX = lngToWorldX(miniView.lng, zoom) - w / 2;
       var topLeftY = latToWorldY(miniView.lat, zoom) - h / 2;
       var lng = Number(worldXToLng(topLeftX + x, zoom).toFixed(6));
@@ -2808,8 +2829,8 @@
       if (currentUnit) drawMiniMap(currentUnit, false);
     };
     $('btn-mini-center').onclick = function () { if (currentUnit) drawMiniMap(currentUnit, true); };
-    $('btn-mini-zin').onclick = function () { if (miniView) { miniView.zoom = Math.min(20, miniView.zoom + 1); if (currentUnit) drawMiniMap(currentUnit, false); } };
-    $('btn-mini-zout').onclick = function () { if (miniView) { miniView.zoom = Math.max(10, miniView.zoom - 1); if (currentUnit) drawMiniMap(currentUnit, false); } };
+    $('btn-mini-zin').onclick = function () { if (miniView) { miniView.zoom = Math.min(20, Math.round((clampZoom(miniView.zoom) + 0.5) * 2) / 2); if (currentUnit) drawMiniMap(currentUnit, false); } };
+    $('btn-mini-zout').onclick = function () { if (miniView) { miniView.zoom = Math.max(10, Math.round((clampZoom(miniView.zoom) - 0.5) * 2) / 2); if (currentUnit) drawMiniMap(currentUnit, false); } };
 
     // Full-screen clean aerial capture (Google Earth style, 100% free)
     var aerialView = null;
@@ -2843,7 +2864,7 @@
       }
       var ctx = canvas.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      var zoom = Math.max(10, Math.min(20, Math.round(aerialView.zoom)));
+      var zoom = clampZoom(aerialView.zoom);
       var scale = Math.pow(2, zoom);
       var cx = lngToWorldX(aerialView.lng, zoom);
       var cy = latToWorldY(aerialView.lat, zoom);
@@ -2851,15 +2872,35 @@
       var topLeftY = cy - h / 2;
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(0, 0, w, h);
-      var maxTile = Math.pow(2, zoom);
-      var tx0 = Math.floor(topLeftX / 256), tx1 = Math.floor((topLeftX + w) / 256);
-      var ty0 = Math.floor(topLeftY / 256), ty1 = Math.floor((topLeftY + h) / 256);
+      var tileZ = Math.max(10, Math.min(20, mapInteracting ? Math.round(zoom) : Math.ceil(zoom)));
+      var tilePx = 256 * Math.pow(2, zoom - tileZ);
+      var drawSz = Math.ceil(tilePx) + 1;
+      var maxTile = Math.pow(2, tileZ);
+      var tx0 = Math.floor(topLeftX / tilePx), tx1 = Math.floor((topLeftX + w) / tilePx);
+      var ty0 = Math.floor(topLeftY / tilePx), ty1 = Math.floor((topLeftY + h) / tilePx);
       for (var tx = tx0; tx <= tx1; tx++) {
         for (var ty = ty0; ty <= ty1; ty++) {
           if (ty < 0 || ty >= maxTile) continue;
           var wxTile = ((tx % maxTile) + maxTile) % maxTile;
-          var tile = getMapTile('sat_hd', zoom, wxTile, ty, function () { if ($('aerial-modal') && !$('aerial-modal').hidden) renderAerialNow(false); });
-          if (tile.loaded) ctx.drawImage(tile.img, Math.round(tx * 256 - topLeftX), Math.round(ty * 256 - topLeftY), 256, 256);
+          var dxTile = Math.floor(tx * tilePx - topLeftX);
+          var dyTile = Math.floor(ty * tilePx - topLeftY);
+          var tile = getMapTile('sat_hd', tileZ, wxTile, ty, function () { if ($('aerial-modal') && !$('aerial-modal').hidden) renderAerialNow(false); });
+          if (tile.loaded) {
+            ctx.drawImage(tile.img, dxTile, dyTile, drawSz, drawSz);
+          } else {
+            for (var d = 1; d <= 3 && tileZ - d >= 10; d++) {
+              var sub = 1 << d;
+              var pz = tileZ - d;
+              var pTile = tileCache['sat_hd/' + pz + '/' + Math.floor(wxTile / sub) + '/' + Math.floor(ty / sub)];
+              if (pTile && pTile.loaded) {
+                var iw = pTile.img.naturalWidth || pTile.img.width || 256;
+                var ih = pTile.img.naturalHeight || pTile.img.height || 256;
+                var sw = iw / sub, sh = ih / sub;
+                ctx.drawImage(pTile.img, (wxTile % sub) * sw, (ty % sub) * sh, sw, sh, dxTile, dyTile, drawSz, drawSz);
+                break;
+              }
+            }
+          }
         }
       }
       // Surrounding context layers (roads & other parcels, batched for speed)
@@ -3001,8 +3042,8 @@
         if ($('aerial-toast')) { $('aerial-toast').textContent = 'กำลังจับสัญญาณ GPS… กด 🎯 อีกครั้งเมื่อพบตำแหน่ง'; $('aerial-toast').hidden = false; }
       }
     };
-    if ($('btn-aerial-zin')) $('btn-aerial-zin').onclick = function () { if (aerialView) { aerialView.zoom = Math.min(20, aerialView.zoom + 1); renderAerialNow(false); } };
-    if ($('btn-aerial-zout')) $('btn-aerial-zout').onclick = function () { if (aerialView) { aerialView.zoom = Math.max(10, aerialView.zoom - 1); renderAerialNow(false); } };
+    if ($('btn-aerial-zin')) $('btn-aerial-zin').onclick = function () { if (aerialView) { aerialView.zoom = Math.min(20, Math.round((clampZoom(aerialView.zoom) + 0.5) * 2) / 2); renderAerialNow(false); } };
+    if ($('btn-aerial-zout')) $('btn-aerial-zout').onclick = function () { if (aerialView) { aerialView.zoom = Math.max(10, Math.round((clampZoom(aerialView.zoom) - 0.5) * 2) / 2); renderAerialNow(false); } };
     if ($('btn-aerial-capture')) $('btn-aerial-capture').onclick = function () {
       var canvas = $('aerial-canvas');
       var capBtn = $('btn-aerial-capture');
