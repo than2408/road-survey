@@ -294,10 +294,12 @@
           <button type="button" class="btn btn-sec btn-sm" id="btn-mini-pin-clear" style="flex:0 0 auto;">ล้างหมุด</button>
         </div>
       </div>
-      <div class="unit-code" id="f-code" style="font-size:11.5px;line-height:1.25;"></div>
-      <div class="unit-name" id="f-name" style="font-size:13.5px;line-height:1.3;margin-bottom:2px;"></div>
-      <p id="f-work-status" class="muted" role="status" style="font-size:11px;margin:0 0 6px;"></p>
-      <fieldset class="map-layer-controls" style="margin-bottom:8px;">
+      <div id="mini-title-block">
+        <div class="unit-code" id="f-code" style="font-size:11.5px;line-height:1.25;"></div>
+        <div class="unit-name" id="f-name" style="font-size:13.5px;line-height:1.3;margin-bottom:2px;"></div>
+        <p id="f-work-status" class="muted" role="status" style="font-size:11px;margin:0 0 6px;"></p>
+      </div>
+      <fieldset class="map-layer-controls" id="mini-layer-box" style="margin-bottom:8px;">
         <legend>แสดงชั้นข้อมูล</legend>
         <label><input type="checkbox" id="mini-layer-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
         <label><input type="checkbox" id="mini-layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #67e8f9;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
@@ -2116,6 +2118,24 @@
     renderMercatorMap(canvas, ovView, ovPickedUnit, drawOverviewMap);
   }
 
+  function fitMiniMapToViewport() {
+    var canvas = $('mini-map');
+    if (!canvas || !canvas.style || !$('view-form') || $('view-form').hidden) return;
+    if (typeof window === 'undefined' || typeof canvas.getBoundingClientRect !== 'function') return;
+    var vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 0;
+    if (!vh) return;
+    var headerEl = document.querySelector ? document.querySelector('header') : null;
+    var stickyEl = document.querySelector ? document.querySelector('#view-form .sticky-save') : null;
+    var titleEl = $('mini-title-block');
+    var layerEl = $('mini-layer-box');
+    var headerH = headerEl && headerEl.getBoundingClientRect ? headerEl.getBoundingClientRect().height : 56;
+    var stickyH = stickyEl && stickyEl.getBoundingClientRect ? stickyEl.getBoundingClientRect().height : 96;
+    var titleH = titleEl && titleEl.getBoundingClientRect ? titleEl.getBoundingClientRect().height : 46;
+    var layerH = layerEl && layerEl.getBoundingClientRect ? layerEl.getBoundingClientRect().height : 64;
+    var avail = Math.floor(vh - headerH - titleH - layerH - stickyH - 34);
+    var targetH = Math.max(180, Math.min(520, avail));
+    canvas.style.height = targetH + 'px';
+  }
   function drawMiniMap(u, resetView) {
     var canvas = $('mini-map');
     if (!canvas || !u || !u.bbox) return;
@@ -2297,7 +2317,7 @@
     renderUnitPhotos(u.id);
     updateFormProgress(u);
     window.scrollTo(0, 0);
-    setTimeout(function () { drawMiniMap(u, true); }, 40);
+    setTimeout(function () { fitMiniMapToViewport(); drawMiniMap(u, true); }, 40);
   }
 
   function saveCurrentUnit(goBack, ready, quiet) {
@@ -3337,6 +3357,12 @@
 
   try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch(e) {}
   window.addEventListener('pageshow', function() { if (!$('view-list').hidden) window.scrollTo(0,0); });
+  window.addEventListener('resize', function () {
+    if (currentUnit && $('view-form') && !$('view-form').hidden) {
+      fitMiniMapToViewport();
+      drawMiniMap(currentUnit, false);
+    }
+  });
 
   // Boot: respect explicit user state (manual pack or cleared) before falling back to EMBEDDED_PACK
   var bootState = null;
