@@ -476,8 +476,43 @@
   var companionPack = null;
   var COMPANION_KEY = 'road_mobile_companion_v1';
   var showRoadLayer = true, showSalesLayer = true, showGridLayer = true, showExcludedLayer = true;
+  var overlayGrid4000 = [];
+  var overlayExcludedUnits = [];
   var gridMercatorCache = new WeakMap();
+  function saveOverlaysToIdb(grid, excluded) {
+    openPhotoDb().then(function (db) {
+      if (!db || !db.objectStoreNames || !db.objectStoreNames.contains('exports')) return;
+      try {
+        var tx = db.transaction('exports', 'readwrite');
+        var st = tx.objectStore('exports');
+        if (Array.isArray(grid) && grid.length) st.put({ id: 'overlay:grid4000', data: grid });
+        if (Array.isArray(excluded) && excluded.length) st.put({ id: 'overlay:excludedUnits', data: excluded });
+      } catch (e) {}
+    });
+  }
+  function loadOverlaysFromIdb() {
+    openPhotoDb().then(function (db) {
+      if (!db || !db.objectStoreNames || !db.objectStoreNames.contains('exports')) return;
+      try {
+        var tx = db.transaction('exports', 'readonly');
+        var st = tx.objectStore('exports');
+        var r1 = st.get('overlay:grid4000');
+        var r2 = st.get('overlay:excludedUnits');
+        tx.oncomplete = function () {
+          var changed = false;
+          if (!overlayGrid4000.length && r1 && r1.result && Array.isArray(r1.result.data)) { overlayGrid4000 = r1.result.data; changed = true; }
+          if (!overlayExcludedUnits.length && r2 && r2.result && Array.isArray(r2.result.data)) { overlayExcludedUnits = r2.result.data; changed = true; }
+          if (changed) {
+            if ($('layer-grid-wrap')) $('layer-grid-wrap').hidden = activeGrid4000().length === 0;
+            if ($('layer-excluded-wrap')) $('layer-excluded-wrap').hidden = activeExcludedUnits().length === 0;
+            drawOverviewMap();
+          }
+        };
+      } catch (e) {}
+    });
+  }
   function activeExcludedUnits() {
+    if (overlayExcludedUnits.length) return overlayExcludedUnits;
     if (pack && Array.isArray(pack.excludedUnits) && pack.excludedUnits.length) return pack.excludedUnits;
     if (companionPack && Array.isArray(companionPack.excludedUnits) && companionPack.excludedUnits.length) return companionPack.excludedUnits;
     return [];
@@ -517,6 +552,7 @@
     ctx.restore();
   }
   function activeGrid4000() {
+    if (overlayGrid4000.length) return overlayGrid4000;
     if (pack && Array.isArray(pack.grid4000) && pack.grid4000.length) return pack.grid4000;
     if (companionPack && Array.isArray(companionPack.grid4000) && companionPack.grid4000.length) return companionPack.grid4000;
     return [];
@@ -841,7 +877,7 @@
   async function showHistory(){
     var box=$('photo-export-history');if(!box)return;var token=++historyToken;
     var db=await openPhotoDb();if(!db)return;
-    var history=await new Promise(function(resolve,reject){var items=[];var tx=db.transaction('exports','readonly'),req=tx.objectStore('exports').openCursor();req.onsuccess=function(){var c=req.result;if(!c)return;var p=c.value;if(p.id!=='current')items.push({id:p.id,date:p.createdAt,count:p.parts.length});c.continue();};tx.oncomplete=function(){resolve(items);};tx.onerror=tx.onabort=reject;});
+    var history=await new Promise(function(resolve,reject){var items=[];var tx=db.transaction('exports','readonly'),req=tx.objectStore('exports').openCursor();req.onsuccess=function(){var c=req.result;if(!c)return;var p=c.value;if(p.id!=='current' && String(p.id||'').indexOf('overlay:')!==0)items.push({id:p.id,date:p.createdAt,count:p.parts.length});c.continue();};tx.oncomplete=function(){resolve(items);};tx.onerror=tx.onabort=reject;});
     if(token!==historyToken)return;box.innerHTML='';
     history.sort(function(a,b){return String(b.date).localeCompare(String(a.date));});
     for(var item of history){var b=document.createElement('button');b.type='button';b.className='btn btn-sec btn-sm export-part-btn';var dtLbl=item.date;try{dtLbl=new Date(item.date).toLocaleString('th-TH');}catch(e){}b.textContent='ทำต่อรอบ '+dtLbl+' · '+item.count+' ชุด';b.onclick=(function(id){return function(){selectPlan(id).catch(function(e){alert(e.message);});};})(item.id);box.appendChild(b);}
@@ -1386,17 +1422,38 @@
       if (candidateCompanion.units.some(function(u) { return ids.has(u.id); })) throw new Error('รหัสหน่วยและแปลงซ้ำกัน กรุณาสร้างชุดข้อมูลใหม่ก่อนใช้งานร่วมกัน');
     }
     if (saveToStorage) {
+      // Offload large optional overlays (grid4000, excludedUnits) to IndexedDB so localStorage never hits 5MB quota
+      var nextGrid = (Array.isArray(nextPack.grid4000) && nextPack.grid4000.length) ? nextPack.grid4000
+        : (candidateCompanion && Array.isArray(candidateCompanion.grid4000) && candidateCompanion.grid4000.length ? candidateCompanion.grid4000 : null);
+      var nextExcl = (Array.isArray(nextPack.excludedUnits) && nextPack.excludedUnits.length) ? nextPack.excludedUnits
+        : (candidateCompanion && Array.isArray(candidateCompanion.excludedUnits) && candidateCompanion.excludedUnits.length ? candidateCompanion.excludedUnits : null);
+      var stripOverlays = function (p) {
+        if (!p || (!p.grid4000 && !p.excludedUnits)) return p;
+        var copy = Object.assign({}, p);
+        delete copy.grid4000;
+        delete copy.excludedUnits;
+        return copy;
+      };
+      var slimNext = stripOverlays(nextPack);
+      var slimComp = stripOverlays(candidateCompanion);
       var keys = [PACK_KEY, COMPANION_KEY, PACK_STATE_KEY];
       var oldValues = keys.map(function(k) { return localStorage.getItem(k); });
       try {
-        localStorage.setItem(PACK_KEY, JSON.stringify(nextPack));
-        if (candidateCompanion) localStorage.setItem(COMPANION_KEY, JSON.stringify(candidateCompanion));
+        localStorage.setItem(PACK_KEY, JSON.stringify(slimNext));
+        if (slimComp) localStorage.setItem(COMPANION_KEY, JSON.stringify(slimComp));
         else if (localStorage.getItem(COMPANION_KEY)) localStorage.removeItem(COMPANION_KEY);
         localStorage.setItem(PACK_STATE_KEY, JSON.stringify({mode:'manual',packId:nextPack.packId || ''}));
       } catch(e) {
         keys.forEach(function(k,i) { try { if(oldValues[i] === null) localStorage.removeItem(k); else localStorage.setItem(k,oldValues[i]); } catch(ignore) {} });
         throw new Error('เก็บชุดข้อมูลไม่สำเร็จ อาจมีพื้นที่ไม่พอ ชุดเดิมยังเปิดอยู่: ' + e.message);
       }
+      if (nextGrid) overlayGrid4000 = nextGrid;
+      if (nextExcl) overlayExcludedUnits = nextExcl;
+      if (nextGrid || nextExcl) saveOverlaysToIdb(nextGrid, nextExcl);
+    } else {
+      if (Array.isArray(nextPack.grid4000) && nextPack.grid4000.length) overlayGrid4000 = nextPack.grid4000;
+      if (Array.isArray(nextPack.excludedUnits) && nextPack.excludedUnits.length) overlayExcludedUnits = nextPack.excludedUnits;
+      if (!overlayGrid4000.length || !overlayExcludedUnits.length) loadOverlaysFromIdb();
     }
     pack = nextPack;
     companionPack = candidateCompanion;
@@ -2751,6 +2808,8 @@
       } catch (e) {}
       pack = null;
       companionPack = null;
+      overlayGrid4000 = [];
+      overlayExcludedUnits = [];
       surveys = {};
       currentUnit = null;
       photoCountsByUnit = {};
