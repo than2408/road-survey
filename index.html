@@ -219,6 +219,7 @@
         <label id="layer-ex-a-wrap" hidden><input type="checkbox" id="layer-ex-a"> <span style="display:inline-block;width:11px;border-top:2px dashed #fb923c;vertical-align:middle" aria-hidden="true"></span> ซอยทาง</label>
         <label id="layer-ex-w-wrap" hidden><input type="checkbox" id="layer-ex-w"> <span style="display:inline-block;width:11px;border-top:2px dashed #38bdf8;vertical-align:middle" aria-hidden="true"></span> แหล่งน้ำ</label>
         <label id="layer-ex-o-wrap" hidden><input type="checkbox" id="layer-ex-o"> <span style="display:inline-block;width:11px;border-top:2px dashed #c084fc;vertical-align:middle" aria-hidden="true"></span> ยกเว้นอื่น</label>
+        <label><input type="checkbox" id="layer-gps" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff;box-shadow:0 0 0 1px #94a3b8;vertical-align:middle" aria-hidden="true"></span> GPS ฉัน</label>
         <button type="button" class="btn btn-sm" id="switch-survey-kind">สลับรายการ</button>
       </fieldset>
       <p class="muted" id="joint-pack-status" role="status"></p>
@@ -272,6 +273,7 @@
         <div class="map-ctrl-left">
           <button type="button" class="map-ctrl-btn" id="btn-mini-center">⌖ กึ่งกลางหน่วย</button>
           <button type="button" class="map-ctrl-btn" id="btn-mini-pin">📌 ปักหมุดเอง</button>
+          <button type="button" class="map-ctrl-btn" id="btn-mini-gps" aria-pressed="true">🔵 จุด GPS</button>
         </div>
         <div class="map-ctrl-bar">
           <button type="button" class="map-ctrl-btn" id="btn-mini-zin">+</button>
@@ -479,7 +481,8 @@
   var pack = null;
   var companionPack = null;
   var COMPANION_KEY = 'road_mobile_companion_v1';
-  var showRoadLayer = true, showSalesLayer = true, showGridLayer = true;
+  var showRoadLayer = true, showSalesLayer = true, showGridLayer = true, showGpsLayer = true;
+  var redrawAerialIfOpen = function () {};
   var showExcludedCats = { a: false, w: false, o: false };
   var overlayGrid4000 = [];
   var overlayExcludedUnits = [];
@@ -1933,7 +1936,7 @@
     }
 
     // 4. Officer live GPS beacon ("📍 คุณอยู่ที่นี่")
-    if (gpsPos) {
+    if (showGpsLayer && gpsPos) {
       var gp = proj(gpsPos.lng, gpsPos.lat);
       var gx = gp[0], gy = gp[1];
       if (gx >= -24 && gx <= w + 24 && gy >= -24 && gy <= h + 24) {
@@ -2340,6 +2343,7 @@
       }
       drawOverviewMap();
     }
+    redrawAerialIfOpen();
   }
 
   function requestGps(recenterOnFirst) {
@@ -2892,7 +2896,7 @@
       aerialShowSales = isSalesTarget;
       aerialShowGrid = activeGrid4000().length > 0;
       aerialShowExcludedCats = Object.assign({}, showExcludedCats);
-      aerialShowGps = true;
+      aerialShowGps = showGpsLayer;
       var exC = excludedCatCounts();
       if ($('aerial-layer-roads')) $('aerial-layer-roads').checked = aerialShowRoads;
       if ($('aerial-layer-sales')) $('aerial-layer-sales').checked = aerialShowSales;
@@ -2912,6 +2916,9 @@
     function closeAerialModal() {
       if ($('aerial-modal')) $('aerial-modal').hidden = true;
     }
+    redrawAerialIfOpen = function () {
+      if ($('aerial-modal') && !$('aerial-modal').hidden) renderAerialNow(false);
+    };
     if ($('aerial-layer-roads')) $('aerial-layer-roads').onchange = function () { aerialShowRoads = this.checked; renderAerialNow(false); };
     if ($('aerial-layer-sales')) $('aerial-layer-sales').onchange = function () { aerialShowSales = this.checked; renderAerialNow(false); };
     if ($('aerial-layer-grid')) $('aerial-layer-grid').onchange = function () { aerialShowGrid = this.checked; renderAerialNow(false); };
@@ -2971,6 +2978,25 @@
     var el = $('layer-ex-' + cat);
     if (el) el.onchange = function () { showExcludedCats[cat] = this.checked; drawOverviewMap(); if (currentUnit && !$('view-form').hidden) drawMiniMap(currentUnit, false); };
   });
+  function syncGpsDotUi() {
+    if ($('layer-gps')) $('layer-gps').checked = showGpsLayer;
+    if ($('btn-mini-gps')) {
+      $('btn-mini-gps').textContent = showGpsLayer ? '🔵 จุด GPS' : '⚪ ซ่อน GPS';
+      $('btn-mini-gps').setAttribute('aria-pressed', String(showGpsLayer));
+    }
+  }
+  if ($('layer-gps')) $('layer-gps').onchange = function () {
+    showGpsLayer = this.checked;
+    syncGpsDotUi();
+    drawOverviewMap();
+    if (currentUnit && !$('view-form').hidden) drawMiniMap(currentUnit, false);
+  };
+  if ($('btn-mini-gps')) $('btn-mini-gps').onclick = function () {
+    showGpsLayer = !showGpsLayer;
+    syncGpsDotUi();
+    drawOverviewMap();
+    if (currentUnit && !$('view-form').hidden) drawMiniMap(currentUnit, false);
+  };
   $('switch-survey-kind').onclick = function() { if (companionPack) { try { setPack(companionPack, true); } catch(e) { alert(e.message); return; } localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'manual', packId: pack.packId || '' })); refreshPhotoCounts(function() { renderList(); }); } };
   function closeToolsMenu() { $('mobile-tools-menu').removeAttribute('open'); }
   $('mobile-tools-menu').onclick = function(ev) { if(ev.target === this) closeToolsMenu(); };
