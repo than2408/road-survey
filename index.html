@@ -307,7 +307,7 @@
         <label id="mini-layer-ex-o-wrap" hidden><input type="checkbox" id="mini-layer-ex-o"> <span style="display:inline-block;width:11px;border-top:2px dashed #c084fc;vertical-align:middle" aria-hidden="true"></span> ยกเว้นอื่น</label>
         <label><input type="checkbox" id="mini-layer-gps" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff;box-shadow:0 0 0 1px #94a3b8;vertical-align:middle" aria-hidden="true"></span> GPS ฉัน</label>
       </fieldset>
-      <div id="f-context" class="hint-box"></div>
+      <div id="f-context" class="hint-box" hidden></div>
 
       <div id="sales-parcel-block" hidden>
         <div id="sales-info-card" class="hint-box" style="margin-top:8px;white-space:pre-line;line-height:1.5;"></div>
@@ -2226,9 +2226,9 @@
           (sInfo.constrAmt ? (' · มูลค่า ' + fmtNum(sInfo.constrAmt) + ' บาท') : '')
       ];
       if ($('sales-info-card')) $('sales-info-card').textContent = lines.join('\n');
-      $('f-context').textContent = 'งานสำรวจแปลงข้อมูลซื้อขาย (ข) · ชื่อไฟล์ภาพจะตั้งอัตโนมัติเป็น ' + (u.photoBase || u.id) + '_001.jpg';
+      if ($('f-context')) { $('f-context').textContent = ''; $('f-context').hidden = true; }
     } else {
-      $('f-context').textContent = 'สาขา ' + (u.br || '—') + ' · แนวเขตรุ่น ' + u.gv + ' · กรอกตามสิ่งที่ตรวจพบหน้างาน ค่าใน PC จะนำมาเปรียบเทียบภายหลัง';
+      if ($('f-context')) { $('f-context').textContent = ''; $('f-context').hidden = true; }
     }
 
     var defRev = '';
