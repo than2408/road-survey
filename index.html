@@ -279,11 +279,7 @@
   <!-- Single Unit Survey Form View -->
   <section id="view-form" hidden>
     <div class="card">
-      <div class="unit-code" id="f-code" style="font-size:11.5px;line-height:1.25;"></div>
-      <div class="unit-name" id="f-name" style="font-size:13.5px;line-height:1.3;margin-bottom:2px;"></div>
-      <p id="f-work-status" class="muted" role="status" style="font-size:11px;margin:0 0 6px;"></p>
-
-      <div class="mini-map-wrap">
+      <div class="mini-map-wrap" style="margin-bottom:6px;">
         <canvas id="mini-map" width="600" height="320"></canvas>
         <div class="map-ctrl-left">
           <button type="button" class="map-ctrl-btn" id="btn-mini-center">⌖ กึ่งกลางหน่วย</button>
@@ -298,6 +294,9 @@
           <button type="button" class="btn btn-sec btn-sm" id="btn-mini-pin-clear" style="flex:0 0 auto;">ล้างหมุด</button>
         </div>
       </div>
+      <div class="unit-code" id="f-code" style="font-size:11.5px;line-height:1.25;"></div>
+      <div class="unit-name" id="f-name" style="font-size:13.5px;line-height:1.3;margin-bottom:2px;"></div>
+      <p id="f-work-status" class="muted" role="status" style="font-size:11px;margin:0 0 6px;"></p>
       <fieldset class="map-layer-controls" style="margin-bottom:8px;">
         <legend>แสดงชั้นข้อมูล</legend>
         <label><input type="checkbox" id="mini-layer-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
