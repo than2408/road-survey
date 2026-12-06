@@ -101,6 +101,13 @@
   .map-layer-controls legend { font-size: 12px; }
   .map-layer-controls label { min-height: 40px; font-size: 12px; }
   .map-layer-controls .btn { margin-left: auto; }
+  #switch-survey-kind { min-height: 30px; padding: 3px 9px; font-size: 11.5px; border-radius: 7px; }
+  .aerial-modal { position: fixed; inset: 0; z-index: 200; background: #0f172a; touch-action: none; }
+  #aerial-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .aerial-ctrl-top { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 6px; z-index: 201; }
+  .aerial-ctrl-bottom { position: fixed; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; justify-content: center; gap: 8px; z-index: 201; pointer-events: none; }
+  .aerial-ctrl-bottom button { pointer-events: auto; box-shadow: 0 4px 16px rgba(0,0,0,0.45); }
+  .aerial-toast { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: 12px; max-width: calc(100vw - 84px); background: rgba(15,23,42,0.82); color: #fff; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; z-index: 201; pointer-events: none; }
   #joint-pack-status { font-size: 11px; line-height: 1.35; margin: 4px 2px; }
   .map-pick-banner { flex-wrap: wrap; background: #fff1f2; color: #881337; border-top: 3px solid #ff3b30; }
   #map-pick-text { flex: 1 1 150px; overflow-wrap: anywhere; }
@@ -236,6 +243,7 @@
         <button type="button" class="btn btn-sm" id="btn-form-gps" style="flex:0 0 auto;">📍 GPS ฉัน</button>
         <a class="btn btn-sec btn-sm" id="btn-open-gmaps" target="_blank" rel="noopener" style="flex:0 0 auto;">🗺️ นำทาง</a>
         <a class="btn btn-sec btn-sm" id="btn-open-sv" target="_blank" rel="noopener" style="flex:0 0 auto;">🚶 Street View</a>
+        <button type="button" class="btn btn-sec btn-sm" id="btn-open-aerial" style="flex:0 0 auto;">🛰️ ภาพถ่ายทางอากาศ</button>
       </div>
       <div class="unit-code" id="f-code"></div>
       <div class="unit-name" id="f-name" style="font-size:17px;margin-bottom:6px;"></div>
@@ -382,6 +390,7 @@
         <div class="row">
           <label class="btn btn-sm" for="in-photo-cam" style="margin:0;color:#fff;cursor:pointer;">📷 ถ่ายภาพจากกล้อง</label>
           <label class="btn btn-sec btn-sm" for="in-photo-gal" style="margin:0;color:#0f4c3a;cursor:pointer;">🖼️ เลือกจากคลังภาพ</label>
+          <button type="button" class="btn btn-sec btn-sm" id="btn-open-aerial-2" style="margin:0;">🛰️ แคปทางอากาศ</button>
         </div>
         <input type="file" id="in-photo-cam" accept="image/jpeg,image/png,image/webp" capture="environment" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
         <input type="file" id="in-photo-gal" accept="image/jpeg,image/png,image/webp" multiple style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
@@ -400,6 +409,20 @@
     </div>
   </section>
   <section id="photo-export-parts" class="card" hidden></section>
+</div>
+
+<div id="aerial-modal" class="aerial-modal" hidden>
+  <canvas id="aerial-canvas"></canvas>
+  <div id="aerial-toast" class="aerial-toast" hidden></div>
+  <div class="aerial-ctrl-top">
+    <button type="button" class="map-ctrl-btn" id="btn-aerial-close" aria-label="ปิดภาพถ่ายทางอากาศ">✕ ปิด</button>
+    <button type="button" class="map-ctrl-btn" id="btn-aerial-zin" aria-label="ซูมเข้า">+</button>
+    <button type="button" class="map-ctrl-btn" id="btn-aerial-zout" aria-label="ซูมออก">−</button>
+    <button type="button" class="map-ctrl-btn" id="btn-aerial-center" aria-label="จัดกึ่งกลาง">⌖</button>
+  </div>
+  <div class="aerial-ctrl-bottom">
+    <button type="button" class="btn" id="btn-aerial-capture">📸 แคปภาพทางอากาศ (_แคป)</button>
+  </div>
 </div>
 
 <script>
@@ -712,6 +735,50 @@
     } catch (e) { alert('บันทึกสำเร็จ '+succeeded+' ภาพ · หยุด: '+e.message+' · ภาพที่เหลือยังไม่ได้บันทึก'); }
     finally { busy = false; refreshPhotoCounts();updateStorage(); if(currentUnit && currentUnit.id===unit.id)renderUnitPhotos(unit.id); }
   }
+  async function saveCapturedBlob(blob, opts) {
+    if (!blob || !blob.size) throw Error('ไม่พบข้อมูลภาพที่แคป');
+    if (restorePromise) await restorePromise;
+    if (busy) throw Error('กรุณารอให้บันทึกภาพหรือเตรียมชุดส่งออกเสร็จก่อน');
+    if (!currentUnit) throw Error('ยังไม่ได้เลือกหน่วยหรือแปลง');
+    busy = true;
+    var unit = Object.assign({}, currentUnit), localPack = pack;
+    var position = gpsPos ? Object.assign({}, gpsPos) : null, pin = customPin ? Object.assign({}, customPin) : null;
+    try {
+      var db = await openPhotoDb(); if (!db) throw Error('เปิดที่เก็บภาพไม่ได้');
+      var existing = await new Promise(function (resolve) { getUnitPhotos(unit.id, resolve); });
+      var seq = existing.reduce(function (n, p) { return Math.max(n, p.seq || 0); }, 0) + 1;
+      var mime = await tools.imageType(blob);
+      await capacity(blob.size + 1048576);
+      var cleanBlob = blob.slice(0, blob.size, mime);
+      var originalHash = await tools.sha(cleanBlob);
+      var preview = await thumbnail(cleanBlob);
+      var baseName = unit.photoBase ? tools.component(unit.photoBase) : tools.component([unit.code || unit.id, unit.name || ''].filter(Boolean).join('_'));
+      var suffixTag = (opts && opts.suffixTag) ? ('_' + tools.component(opts.suffixTag)) : '_แคป';
+      var suffix = mime === 'image/png' ? '.png' : mime === 'image/webp' ? '.webp' : '.jpg';
+      var filename = baseName + suffixTag + '_' + String(seq).padStart(3, '0') + suffix;
+      var id = unit.id + '_' + Date.now() + '_' + Math.random().toString(36).slice(2) + '_' + seq;
+      var fresh = position && Date.now() - Date.parse(position.at) < 300000;
+      var rec = {
+        id: id, unitId: unit.id, geometryVersion: unit.gv, geometryHash: unit.gh || '', packId: localPack.packId || '',
+        code: unit.code || '', name: unit.name || '', photoBase: unit.photoBase || '', branch: unit.br || localPack.branch || '',
+        seq: seq, captureKind: (opts && opts.captureKind) || 'aerial',
+        filename: filename, bytes: cleanBlob.size, mime: mime, originalSha256: originalHash, thumbnailBlob: preview,
+        takenAt: new Date().toISOString(), gpsLat: fresh ? position.lat : null, gpsLng: fresh ? position.lng : null,
+        gpsAccuracyM: fresh ? position.acc : null, locationSource: pin ? 'manual_pin' : fresh ? 'device_gps' : 'none',
+        pinLat: pin ? pin.lat : null, pinLng: pin ? pin.lng : null
+      };
+      await new Promise(function (resolve, reject) {
+        var tx = db.transaction(['photos', 'originals'], 'readwrite');
+        tx.objectStore('photos').add(rec); tx.objectStore('originals').add({ id: id, blob: cleanBlob });
+        tx.oncomplete = resolve; tx.onerror = tx.onabort = function () { reject(tx.error || Error('พื้นที่เก็บภาพไม่พอ')); };
+      });
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+      return rec;
+    } finally {
+      busy = false; refreshPhotoCounts(); updateStorage();
+      if (currentUnit && currentUnit.id === unit.id) renderUnitPhotos(unit.id);
+    }
+  }
   var renderToken = 0;
   function render(unitId) {
     updateStorage();
@@ -827,7 +894,8 @@
         var blob=await original(photoId);var mime=await tools.imageType(blob);var hash=await tools.sha(blob);
         if(ph.originalSha256 && hash!==ph.originalSha256)throw Error('ภาพในมือถือเสียหรือเปลี่ยนหลังบันทึก: '+ph.filename);
         var ext=mime==='image/png'?'.png':mime==='image/webp'?'.webp':'.jpg';
-        var name=tools.component(base+'_'+String(ph.seq || count+1).padStart(3,'0')+'_'+hash.slice(0,12)+ext);
+        var capTag=(ph.captureKind==='aerial' || String(ph.filename || '').indexOf('_แคป')>=0)?'_แคป':'';
+        var name=tools.component(base+capTag+'_'+String(ph.seq || count+1).padStart(3,'0')+'_'+hash.slice(0,12)+ext);
         var path=tools.safePath('photos/'+base+'__'+unitTag+'/'+name);
         ph.filename=name;ph.path=path;ph.sha256=hash;ph.bytes=blob.size;ph.mime=mime;delete ph._photoId;
         entries.push({path:path,blob:blob});count++;
@@ -869,7 +937,7 @@
     finally{busy=false;button.disabled=false;}
   }
   function restore(){if(restorePromise)return restorePromise;busy=true;restorePromise=dbRequest('exports','readonly',function(s){return s.get('current');}).then(async function(p){if(p){plan=p;await savePlan(p);showPlan();}else await showHistory();await updateStorage();}).catch(function(e){alert('อ่านแผนส่งออกไม่ได้: '+e.message);}).finally(function(){busy=false;});return restorePromise;}
-  return {saveFiles:saveFiles,render:render,catalog:catalog,makePlan:makePlan,selectPlan:selectPlan,preparePart:buildPart,restore:restore,thumbnail:thumbnail,original:original,isBusy:function(){return busy;},reset:function(){plan=null;historyToken++;renderToken++;var h=$('photo-export-history');if(h)h.innerHTML='';var status=$('photo-storage-status');if(status)status.textContent='';urls.forEach(function(u){URL.revokeObjectURL(u);});urls=[];if(archiveLink){URL.revokeObjectURL(archiveLink.href);archiveLink.remove();archiveLink=null;}var box=$('photo-export-parts');if(box){box.innerHTML='';box.hidden=true;}}};
+  return {saveFiles:saveFiles,saveCapturedBlob:saveCapturedBlob,render:render,catalog:catalog,makePlan:makePlan,selectPlan:selectPlan,preparePart:buildPart,restore:restore,thumbnail:thumbnail,original:original,isBusy:function(){return busy;},reset:function(){plan=null;historyToken++;renderToken++;var h=$('photo-export-history');if(h)h.innerHTML='';var status=$('photo-storage-status');if(status)status.textContent='';urls.forEach(function(u){URL.revokeObjectURL(u);});urls=[];if(archiveLink){URL.revokeObjectURL(archiveLink.href);archiveLink.remove();archiveLink=null;}var box=$('photo-export-parts');if(box){box.innerHTML='';box.hidden=true;}}};
 })();
   var photoDbPromise = null;
   var photoCountsByUnit = {};
@@ -1251,7 +1319,7 @@
     entry = { img: img, loaded: false, failed: false };
     tileCache[key] = entry;
     tileKeys.push(key);
-    if (tileKeys.length > 64) {
+    if (tileKeys.length > 128) {
       var oldKey = tileKeys.shift();
       delete tileCache[oldKey];
     }
@@ -1329,39 +1397,55 @@
     var viewNorth = worldYToLat(topLeftY - 32, zoom);
     var viewSouth = worldYToLat(topLeftY + h + 32, zoom);
 
-    // 2. Road layer only (color-coded by confirmation status, all MultiPolygon parts)
+    // 2. Batched Road & Parcel layers (grouped by fill/stroke style for 60fps mobile panning)
     if (pack && pack.units) {
       var companionSurveys = companionSurveyCache;
       var visibleMapUnits = mapUnits();
+      var buckets = Object.create(null);
+      var bucketOrder = [];
       for (var i = 0; i < visibleMapUnits.length; i++) {
         var u = visibleMapUnits[i];
         if (highlightUnit && u.id === highlightUnit.id) continue;
         if (!u.bbox || u.bbox[3] < viewWest || u.bbox[1] > viewEast || u.bbox[2] < viewSouth || u.bbox[0] > viewNorth) continue;
         var rings = projectedUnitRings(u);
-        if(!rings.length)continue;
+        if (!rings.length) continue;
         var savedMapSurvey = (companionUnitSet.has(u)) ? companionSurveys[u.id] : surveys[u.id];
-        var progress=cachedUnitProgress(u,savedMapSurvey,photoCountsByUnit[u.id]||0);
-        var strokeCol=progress.stroke, fillCol=progress.fill;
+        var progress = cachedUnitProgress(u, savedMapSurvey, photoCountsByUnit[u.id] || 0);
+        var bKey = progress.fill + '|' + progress.stroke;
+        var bucket = buckets[bKey];
+        if (!bucket) {
+          bucket = { fill: progress.fill, stroke: progress.stroke, rings: [] };
+          buckets[bKey] = bucket;
+          bucketOrder.push(bucket);
+        }
         for (var ri = 0; ri < rings.length; ri++) {
-          var ring = rings[ri];
-          if (ring.length < 2) continue;
-          ctx.beginPath();
-          for (var k = 0; k < ring.length; k++) {
-            var p0 = [ring[k][0]*scale-topLeftX,ring[k][1]*scale-topLeftY];
-            if (k === 0) ctx.moveTo(p0[0], p0[1]); else ctx.lineTo(p0[0], p0[1]);
+          if (rings[ri].length >= 2) bucket.rings.push(rings[ri]);
+        }
+      }
+      var drawHalo = zoom >= 14;
+      for (var bi = 0; bi < bucketOrder.length; bi++) {
+        var b = bucketOrder[bi];
+        ctx.beginPath();
+        for (var rIdx = 0; rIdx < b.rings.length; rIdx++) {
+          var ring = b.rings[rIdx];
+          var x0 = ring[0][0] * scale - topLeftX;
+          var y0 = ring[0][1] * scale - topLeftY;
+          ctx.moveTo(x0, y0);
+          for (var k = 1; k < ring.length; k++) {
+            ctx.lineTo(ring[k][0] * scale - topLeftX, ring[k][1] * scale - topLeftY);
           }
           ctx.closePath();
-          ctx.fillStyle = fillCol;
-          ctx.fill();
+        }
+        ctx.fillStyle = b.fill;
+        ctx.fill();
+        if (drawHalo) {
           ctx.lineWidth = 3.5;
           ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
           ctx.stroke();
-          ctx.lineWidth = 2;
-          ctx.setLineDash([]);
-          ctx.strokeStyle = strokeCol;
-          ctx.stroke();
-          ctx.setLineDash([]);
         }
+        ctx.lineWidth = drawHalo ? 2 : 1.6;
+        ctx.strokeStyle = b.stroke;
+        ctx.stroke();
       }
     }
 
@@ -1865,6 +1949,7 @@
           geometryHash: ph.geometryHash || '',
           packId: ph.packId || '',
           seq: ph.seq,
+          captureKind: ph.captureKind || '',
           takenAt: ph.takenAt,
           gpsLat: ph.gpsLat,
           gpsLng: ph.gpsLng,
@@ -2199,6 +2284,112 @@
     $('btn-mini-center').onclick = function () { if (currentUnit) drawMiniMap(currentUnit, true); };
     $('btn-mini-zin').onclick = function () { if (miniView) { miniView.zoom = Math.min(20, miniView.zoom + 1); if (currentUnit) drawMiniMap(currentUnit, false); } };
     $('btn-mini-zout').onclick = function () { if (miniView) { miniView.zoom = Math.max(10, miniView.zoom - 1); if (currentUnit) drawMiniMap(currentUnit, false); } };
+
+    // Full-screen clean aerial capture (Google Earth style, 100% free)
+    var aerialView = null;
+    function renderAerialNow(fitUnit) {
+      var canvas = $('aerial-canvas');
+      if (!canvas || !canvas.getContext || !currentUnit) return;
+      var w = window.innerWidth || canvas.clientWidth || 360;
+      var h = window.innerHeight || canvas.clientHeight || 640;
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      if (fitUnit || !aerialView) {
+        var b = currentUnit.bbox;
+        if (b && b.length === 4) {
+          var latSpan = Math.max(0.0005, b[2] - b[0]);
+          var lngSpan = Math.max(0.0005, b[3] - b[1]);
+          var zLat = Math.log(h / (latSpan * 256 / 180)) / Math.LN2;
+          var zLng = Math.log(w / (lngSpan * 256 / 360)) / Math.LN2;
+          var z = Math.max(14, Math.min(19, Math.floor(Math.min(zLat, zLng)) - 1));
+          aerialView = { lat: (b[0] + b[2]) / 2, lng: (b[1] + b[3]) / 2, zoom: z };
+        } else if (currentUnit.c && currentUnit.c.length === 2) {
+          aerialView = { lat: currentUnit.c[1], lng: currentUnit.c[0], zoom: 18 };
+        } else {
+          aerialView = { lat: ovView.lat, lng: ovView.lng, zoom: 17 };
+        }
+      }
+      var ctx = canvas.getContext('2d');
+      var zoom = Math.max(10, Math.min(20, Math.round(aerialView.zoom)));
+      var scale = Math.pow(2, zoom);
+      var cx = lngToWorldX(aerialView.lng, zoom);
+      var cy = latToWorldY(aerialView.lat, zoom);
+      var topLeftX = cx - w / 2;
+      var topLeftY = cy - h / 2;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, w, h);
+      var maxTile = Math.pow(2, zoom);
+      var tx0 = Math.floor(topLeftX / 256), tx1 = Math.floor((topLeftX + w) / 256);
+      var ty0 = Math.floor(topLeftY / 256), ty1 = Math.floor((topLeftY + h) / 256);
+      for (var tx = tx0; tx <= tx1; tx++) {
+        for (var ty = ty0; ty <= ty1; ty++) {
+          if (ty < 0 || ty >= maxTile) continue;
+          var wxTile = ((tx % maxTile) + maxTile) % maxTile;
+          var tile = getMapTile('sat', zoom, wxTile, ty, function () { if ($('aerial-modal') && !$('aerial-modal').hidden) renderAerialNow(false); });
+          if (tile.loaded) ctx.drawImage(tile.img, Math.round(tx * 256 - topLeftX), Math.round(ty * 256 - topLeftY), 256, 256);
+        }
+      }
+      var hRings = projectedUnitRings(currentUnit);
+      for (var ri = 0; ri < hRings.length; ri++) {
+        var r = hRings[ri];
+        if (r.length < 2) continue;
+        ctx.beginPath();
+        ctx.moveTo(r[0][0] * scale - topLeftX, r[0][1] * scale - topLeftY);
+        for (var k = 1; k < r.length; k++) ctx.lineTo(r[k][0] * scale - topLeftX, r[k][1] * scale - topLeftY);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(255, 59, 48, 0.16)';
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.stroke();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#ff3b30';
+        ctx.stroke();
+      }
+    }
+    function openAerialModal() {
+      if (!currentUnit || !$('aerial-modal')) return;
+      $('aerial-modal').hidden = false;
+      if ($('aerial-toast')) { $('aerial-toast').textContent = (currentUnit.code || currentUnit.id) + ' · เลื่อน/ซูมจัดมุมแล้วกดแคป'; $('aerial-toast').hidden = false; }
+      renderAerialNow(true);
+    }
+    function closeAerialModal() {
+      if ($('aerial-modal')) $('aerial-modal').hidden = true;
+    }
+    bindCanvasNav($('aerial-canvas'), function () { return aerialView; }, function () { renderAerialNow(false); }, null);
+    if ($('btn-open-aerial')) $('btn-open-aerial').onclick = openAerialModal;
+    if ($('btn-open-aerial-2')) $('btn-open-aerial-2').onclick = openAerialModal;
+    if ($('btn-aerial-close')) $('btn-aerial-close').onclick = closeAerialModal;
+    if ($('btn-aerial-center')) $('btn-aerial-center').onclick = function () { renderAerialNow(true); };
+    if ($('btn-aerial-zin')) $('btn-aerial-zin').onclick = function () { if (aerialView) { aerialView.zoom = Math.min(20, aerialView.zoom + 1); renderAerialNow(false); } };
+    if ($('btn-aerial-zout')) $('btn-aerial-zout').onclick = function () { if (aerialView) { aerialView.zoom = Math.max(10, aerialView.zoom - 1); renderAerialNow(false); } };
+    if ($('btn-aerial-capture')) $('btn-aerial-capture').onclick = function () {
+      var canvas = $('aerial-canvas');
+      var capBtn = $('btn-aerial-capture');
+      if (!canvas || !currentUnit) return;
+      capBtn.disabled = true;
+      capBtn.textContent = 'กำลังบันทึกภาพทางอากาศ…';
+      renderAerialNow(false);
+      try {
+        canvas.toBlob(function (blob) {
+          if (!blob) {
+            capBtn.disabled = false; capBtn.textContent = '📸 แคปภาพทางอากาศ (_แคป)';
+            alert('สร้างไฟล์ภาพไม่สำเร็จ กรุณารอให้ภาพดาวเทียมโหลดครบแล้วลองใหม่');
+            return;
+          }
+          mobilePhotos.saveCapturedBlob(blob, { suffixTag: 'แคป', captureKind: 'aerial' }).then(function (rec) {
+            capBtn.disabled = false; capBtn.textContent = '📸 แคปภาพทางอากาศ (_แคป)';
+            if ($('aerial-toast')) { $('aerial-toast').textContent = '✓ บันทึกแล้ว: ' + rec.filename; $('aerial-toast').hidden = false; }
+            setTimeout(closeAerialModal, 700);
+          }).catch(function (err) {
+            capBtn.disabled = false; capBtn.textContent = '📸 แคปภาพทางอากาศ (_แคป)';
+            alert('บันทึกภาพทางอากาศไม่สำเร็จ: ' + err.message);
+          });
+        }, 'image/jpeg', 0.92);
+      } catch (e) {
+        capBtn.disabled = false; capBtn.textContent = '📸 แคปภาพทางอากาศ (_แคป)';
+        alert('ไม่สามารถแคปภาพได้: ' + e.message);
+      }
+    };
   })();
   $('layer-roads').onchange = function() { showRoadLayer = this.checked; ovPickedUnit = null; $('map-pick-banner').hidden = true; drawOverviewMap(); };
   $('layer-sales').onchange = function() { showSalesLayer = this.checked; ovPickedUnit = null; $('map-pick-banner').hidden = true; drawOverviewMap(); };
