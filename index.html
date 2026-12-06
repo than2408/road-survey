@@ -102,7 +102,7 @@
   .map-layer-controls label { min-height: 40px; font-size: 12px; }
   .map-layer-controls .btn { margin-left: auto; }
   #joint-pack-status { font-size: 11px; line-height: 1.35; margin: 4px 2px; }
-  .map-pick-banner { flex-wrap: wrap; }
+  .map-pick-banner { flex-wrap: wrap; background: #fff1f2; color: #881337; border-top: 3px solid #ff3b30; }
   #map-pick-text { flex: 1 1 150px; overflow-wrap: anywhere; }
   #map-pick-choice { min-width: 0; flex: 1 1 160px; width: auto; }
   .map-ctrl-left { right: 52px; }
@@ -199,6 +199,7 @@
       </fieldset>
       <p class="muted" id="joint-pack-status" role="status"></p>
       <div class="map-legend">
+        <span><i class="lg-dot" style="background:#ff3b30;border-color:#fff;"></i>กำลังเลือก (ขอบแดง)</span>
         <span><i class="lg-dot" style="background:#facc15;"></i>หน่วยยังไม่เริ่ม</span><span><i class="lg-dot" style="background:#67e8f9;"></i>แปลงยังไม่เริ่ม</span>
         <span><i class="lg-dot" style="background:#60a5fa;"></i>เฉพาะภาพ</span>
         <span><i class="lg-dot" style="background:#fb923c;"></i>ร่าง</span>
@@ -1377,14 +1378,17 @@
           if (j === 0) ctx.moveTo(hp[0], hp[1]); else ctx.lineTo(hp[0], hp[1]);
         }
         ctx.closePath();
-        ctx.fillStyle = progressForUnit(highlightUnit).fill;
+        ctx.fillStyle = 'rgba(255,59,48,0.18)';
         ctx.fill();
-        ctx.lineWidth = 5;
+        ctx.lineWidth = 9;
+        ctx.strokeStyle = 'rgba(15,23,42,0.85)';
+        ctx.stroke();
+        ctx.lineWidth = 6;
         ctx.strokeStyle = '#ffffff';
         ctx.stroke();
-        ctx.lineWidth = 2.8;
+        ctx.lineWidth = 3.5;
         ctx.setLineDash([]);
-        ctx.strokeStyle = progressForUnit(highlightUnit).stroke;
+        ctx.strokeStyle = '#ff3b30';
         ctx.stroke();
         ctx.setLineDash([]);
       }
@@ -1499,7 +1503,7 @@
   }
   function drawOverviewMap() {
     $('btn-map-center').disabled = !selectedOverviewUnit();
-    if(ovPickedUnit){var p=progressForUnit(ovPickedUnit);$('map-pick-text').textContent=(ovPickedUnit.sales?'แปลง · ':'หน่วย · ')+(ovPickedUnit.code||ovPickedUnit.id)+' · '+p.label+' '+p.count+'/'+p.total+' · ภาพ '+p.photos;}
+    if(ovPickedUnit){var p=progressForUnit(ovPickedUnit);$('map-pick-text').textContent='เลือกอยู่: '+(ovPickedUnit.sales?'แปลง · ':'หน่วย · ')+(ovPickedUnit.code||ovPickedUnit.id)+' · '+p.label+' '+p.count+'/'+p.total+' · ภาพ '+p.photos;}
     var canvas = $('overview-map');
     if (!canvas || $('view-list').hidden || $('overview-map-card').hidden) return;
     renderMercatorMap(canvas, ovView, ovPickedUnit, drawOverviewMap);
