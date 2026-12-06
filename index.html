@@ -85,16 +85,77 @@
     #overview-map { height: 420px; }
     #mini-map { height: 300px; }
   }
+
+  /* Map first on phones and tablets; use svh to avoid browser toolbar jumps. */
+  header { padding: calc(8px + env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 8px max(10px, env(safe-area-inset-left, 0px)); }
+  .head-row { flex-wrap: nowrap; align-items: center; }
+  .head-row > div { min-width: 0; flex: 1; }
+  header h1 { font-size: clamp(13px, 2.2vw, 17px); }
+  .head-sub { overflow-wrap: anywhere; font-size: 11px; }
+  #btn-export-top { flex: 0 0 auto; min-height: 40px; padding: 6px 9px; font-size: 13px; }
+  .wrap { max-width: 1200px; padding: 8px max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
+  #overview-map-card { padding: 6px; }
+  #overview-map { height: clamp(280px, 58vh, 620px); height: clamp(280px, 58svh, 620px); }
+  .map-layer-controls { gap: 2px 12px; padding: 2px 8px; margin-top: 6px; }
+  .map-layer-controls legend { font-size: 12px; }
+  .map-layer-controls label { min-height: 40px; font-size: 12px; }
+  .map-layer-controls .btn { margin-left: auto; }
+  #joint-pack-status { font-size: 11px; line-height: 1.35; margin: 4px 2px; }
+  .map-pick-banner { flex-wrap: wrap; }
+  #map-pick-text { flex: 1 1 150px; overflow-wrap: anywhere; }
+  #map-pick-choice { min-width: 0; flex: 1 1 160px; width: auto; }
+  .map-ctrl-left { right: 52px; }
+  .map-ctrl-btn { min-height: 40px; font-size: 12px; padding: 4px 7px; }
+  @media (min-width: 768px) { #overview-map { height: clamp(380px, 64vh, 720px); height: clamp(380px, 64svh, 720px); } }
+  @media (max-height: 500px) and (orientation: landscape) {
+    header { position: relative; }
+    #overview-map { height: 70vh; height: 70svh; min-height: 210px; }
+  }
+
+
+  .mobile-tools-menu { flex: 0 0 auto; }
+  .mobile-tools-menu > summary { list-style: none; display: flex; align-items: center; min-height: 44px; padding: 6px 10px; border: 1px solid #8bc9b5; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 700; }
+  .mobile-tools-menu > summary::-webkit-details-marker { display: none; }
+  .menu-close-label { display: none; }
+  .mobile-tools-menu[open] > summary { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); right: 12px; z-index: 102; background: #0f4c3a; }
+  .mobile-tools-menu[open] .menu-open-label { display: none; }
+  .mobile-tools-menu[open] .menu-close-label { display: inline; }
+  .mobile-tools-menu[open]::before { content: ''; position: fixed; inset: 0; background: rgba(15,23,42,.4); z-index: 100; }
+  .mobile-tools-panel { position: fixed; top: 0; bottom: 0; right: 0; z-index: 101; width: min(340px, 88vw); padding: calc(64px + env(safe-area-inset-top, 0px)) 14px max(16px, env(safe-area-inset-bottom, 0px)); background: #fff; color: #0f172a; overflow-y: auto; overscroll-behavior: contain; box-shadow: -6px 0 24px rgba(0,0,0,.2); animation: tools-slide-in .18s ease-out; }
+  .mobile-tools-panel h2 { font-size: 17px; margin: 0 0 14px; }
+  .mobile-tools-panel .card { margin-top: 12px; padding: 10px; }
+  .mobile-tools-panel #btn-export-top { width: 100%; min-height: 44px; }
+  .mobile-tools-panel .row { display: grid; }
+  .mobile-tools-panel summary { cursor: pointer; min-height: 44px; }
+  @keyframes tools-slide-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+  @media (prefers-reduced-motion: reduce) { .mobile-tools-panel { animation: none; } }
+
 </style>
 </head>
 <body>
 <header>
   <div class="head-row">
     <div>
-      <h1>📱 ชุดสำรวจภาคสนาม (7 ปัจจัย)</h1>
+      <h1>📱 สำรวจภาคสนาม · 7 ปัจจัย</h1>
       <div class="head-sub" id="head-sub">พร้อมใช้งานออฟไลน์บนมือถือและแท็บเล็ต</div>
     </div>
-    <button type="button" class="btn btn-amber btn-sm" id="btn-export-top">📤 ส่งออกผลสำรวจ</button>
+    <details id="mobile-tools-menu" class="mobile-tools-menu">
+      <summary aria-label="เปิดหรือปิดเมนูเครื่องมือ"><span class="menu-open-label">☰ เมนู</span><span class="menu-close-label">✕ ปิด</span></summary>
+      <nav class="mobile-tools-panel" aria-label="เครื่องมือสำรวจ">
+        <h2>เครื่องมือสำรวจ</h2>
+        <button type="button" class="btn btn-amber btn-sm" id="btn-export-top">📤 ส่งออก</button>
+            <div class="card">
+      <div class="row">
+        <button type="button" class="btn" id="btn-gps-find">📍 เปิด GPS ติดตามตำแหน่ง</button>
+        <button type="button" class="btn btn-sec" id="btn-load-pack-toggle" style="flex:0 0 auto;">📦 เปลี่ยนไฟล์สาขา</button>
+      </div>
+      <div id="gps-status" class="muted" style="margin-top:8px;">กดปุ่ม GPS เพื่อแสดงตำแหน่งคุณบนแผนที่และเรียงถนนใกล้ตัว</div>
+    </div>
+
+
+        <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
+      </nav>
+    </details>
   </div>
 </header>
 
@@ -109,27 +170,9 @@
   </section>
 
   <!-- Main List View -->
-  <div id="photo-storage-status" class="muted" role="status"></div>
-  <section id="photo-export-parts" class="card" hidden></section>
-  <details class="card"><summary>ประวัติชุดส่งออก — เลือกรอบเดิมเพื่อทำต่อ</summary><div id="photo-export-history"></div></details>
   <section id="view-list">
-    <div class="card">
-      <div class="row">
-        <button type="button" class="btn" id="btn-gps-find">📍 เปิด GPS ติดตามตำแหน่ง</button>
-        <button type="button" class="btn btn-sec" id="btn-load-pack-toggle" style="flex:0 0 auto;">📦 เปลี่ยนไฟล์สาขา</button>
-      </div>
-      <div id="gps-status" class="muted" style="margin-top:8px;">กดปุ่ม GPS เพื่อแสดงตำแหน่งคุณบนแผนที่และเรียงถนนใกล้ตัว</div>
-    </div>
-
     <!-- Interactive Satellite + Road Overview Map -->
     <div class="card" id="overview-map-card" hidden>
-      <fieldset class="map-layer-controls">
-        <legend>ชั้นข้อมูลบนแผนที่ · แตะแนวเพื่อเลือกงาน</legend>
-        <label><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;width:18px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน (เส้นทึบ · เหลือง/ฟ้า/เขียวตามสถานะ)</label>
-        <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;width:18px;border-top:3px solid #67e8f9;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย (สีฟ้าอ่อน · เส้นทึบ)</label>
-        <button type="button" class="btn btn-sm" id="switch-survey-kind">สลับรายการหน่วย / แปลง</button>
-      </fieldset>
-      <p class="muted" id="joint-pack-status" role="status"></p>
       <div class="mini-map-wrap" style="margin-bottom:4px;">
         <canvas id="overview-map" width="600" height="320"></canvas>
         <div class="map-ctrl-left">
@@ -147,10 +190,19 @@
           <button type="button" class="btn btn-sm" id="btn-map-pick-open" style="flex:0 0 auto;">เปิดกรอก 7 ข้อ</button>
         </div>
       </div>
+      <fieldset class="map-layer-controls">
+        <legend>แสดงชั้นข้อมูล</legend>
+        <label><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;width:18px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
+        <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;width:18px;border-top:3px solid #67e8f9;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย · ฟ้าอ่อน</label>
+        <button type="button" class="btn btn-sm" id="switch-survey-kind">สลับรายการ</button>
+      </fieldset>
+      <p class="muted" id="joint-pack-status" role="status"></p>
       <div class="map-legend">
-        <span><i class="lg-dot" style="background:#facc15;"></i>ยังไม่สำรวจ</span>
-        <span><i class="lg-dot" style="background:#38bdf8;"></i>ร่าง</span>
-        <span><i class="lg-dot" style="background:#4ade80;"></i>เสร็จหน้างาน</span>
+        <span><i class="lg-dot" style="background:#facc15;"></i>หน่วยยังไม่เริ่ม</span><span><i class="lg-dot" style="background:#67e8f9;"></i>แปลงยังไม่เริ่ม</span>
+        <span><i class="lg-dot" style="background:#60a5fa;"></i>เฉพาะภาพ</span>
+        <span><i class="lg-dot" style="background:#fb923c;"></i>ร่าง</span>
+        <span><i class="lg-dot" style="background:#f472b6;"></i>เสร็จหน้างานบางส่วน</span>
+        <span><i class="lg-dot" style="background:#22c55e;"></i>เสร็จครบ</span>
         <span><i class="lg-dot" style="background:#2563eb;border-color:#fff;"></i>ตำแหน่งคุณ (GPS)</span>
       </div>
       <p class="muted">แนวหน่วยและ GPS ใช้ออฟไลน์ได้ ภาพดาวเทียมและแผนที่ถนนต้องใช้อินเทอร์เน็ต</p>
@@ -163,6 +215,7 @@
       <div class="filter-tabs" id="filter-tabs">
         <button type="button" class="tab-btn active" data-tab="all">ทั้งหมด</button>
         <button type="button" class="tab-btn" data-tab="todo">ยังไม่สำรวจ</button>
+        <button type="button" class="tab-btn" data-tab="photo">เฉพาะภาพ</button>
         <button type="button" class="tab-btn" data-tab="draft">ร่าง</button>
         <button type="button" class="tab-btn" data-tab="ready">เสร็จหน้างาน</button>
       </div>
@@ -184,6 +237,7 @@
       </div>
       <div class="unit-code" id="f-code"></div>
       <div class="unit-name" id="f-name" style="font-size:17px;margin-bottom:6px;"></div>
+      <p id="f-work-status" class="muted" role="status"></p>
 
       <div class="mini-map-wrap">
         <canvas id="mini-map" width="600" height="240"></canvas>
@@ -343,6 +397,7 @@
       </div>
     </div>
   </section>
+  <section id="photo-export-parts" class="card" hidden></section>
 </div>
 
 <script>
@@ -563,7 +618,7 @@
   }
   async function selectPlan(id){
     if(busy)throw Error('กรุณารอให้งานปัจจุบันเสร็จ');busy=true;
-    try{var selected=await dbRequest('exports','readonly',function(s){return s.get(id);});if(!selected)throw Error('ไม่พบแผนส่งออก');if(archiveLink){URL.revokeObjectURL(archiveLink.href);archiveLink.remove();archiveLink=null;}await savePlan(selected);plan=selected;showPlan();}finally{busy=false;}
+    try{var selected=await dbRequest('exports','readonly',function(s){return s.get(id);});if(!selected)throw Error('ไม่พบแผนส่งออก');if(archiveLink){URL.revokeObjectURL(archiveLink.href);archiveLink.remove();archiveLink=null;}await savePlan(selected);plan=selected;showPlan(true);}finally{busy=false;}
   }
   async function showHistory(){
     var box=$('photo-export-history');if(!box)return;var token=++historyToken;
@@ -658,7 +713,7 @@
     var grid = $('photo-grid'); grid.innerHTML = '';
     getUnitPhotos(unitId, async function (photos) {
       if (token !== renderToken) return;
-      photoCountsByUnit[unitId] = photos.length;
+      if(currentUnit && currentUnit.id===unitId){photoCountsByUnit[unitId]=photos.filter(function(ph){return photoMatchesUnit(ph,currentUnit);}).length;updateFormProgress(currentUnit);}
       $('photo-status').textContent = photos.length+' ภาพ · แสดงภาพย่อ แตะเพื่อดูต้นฉบับ · ภาพจากรุ่นเก่ายังคงคุณภาพเดิม';
       // DOM pagination avoids decoding thousands of thumbnails at once.
       var shown = 0;
@@ -744,14 +799,15 @@
     var session=(crypto.randomUUID ? crypto.randomUUID() : Date.now()+'-'+Math.random().toString(36).slice(2));
     var nextPlan={id:'current',sessionId:session,createdAt:payload.exportedAt,province:payload.province||'',branch:payload.branch||'',exportedAt:payload.exportedAt||new Date().toISOString(),parts:parts,requested:{}};
     if(plan)await savePlan(plan);
-    await savePlan(nextPlan);plan=nextPlan;showPlan();
+    await savePlan(nextPlan);plan=nextPlan;showPlan(true);
     }finally{busy=false;}
   }
-  function showPlan(){
+  function showPlan(scrollToPlan){
     var box=$('photo-export-parts');if(!box || !plan)return;box.hidden=false;box.innerHTML='';
     var title=document.createElement('p');title.textContent='ชุดส่งออก '+plan.parts.length+' ชุด · ดาวน์โหลดให้ครบทุกชุด กดซ้ำได้ · การกดดาวน์โหลดไม่ได้ยืนยันว่าไฟล์บันทึกสำเร็จ ตรวจไฟล์ใน Downloads/Files ก่อนลบข้อมูลมือถือ';box.appendChild(title);
     plan.parts.forEach(function(p,i){var b=document.createElement('button');b.type='button';b.className='btn btn-sec btn-sm export-part-btn';b.textContent='เตรียมชุด '+(i+1)+'/'+plan.parts.length+(plan.requested[i]?' (เคยกดดาวน์โหลดแล้ว)':'');b.onclick=function(){downloadPart(i,b);};box.appendChild(b);});
     showHistory().catch(function(e){alert('อ่านประวัติส่งออกไม่ได้: '+e.message);});
+    if (scrollToPlan && typeof box.scrollIntoView === 'function') box.scrollIntoView({block:'start',behavior:'smooth'});
   }
   async function buildPart(index){
     var payload=JSON.parse(JSON.stringify(plan.parts[index])), entries=[];
@@ -842,40 +898,19 @@
 
   function getAllPhotos(cb) { mobilePhotos.catalog().then(function(p){cb(p,false);},function(){cb([],true);}); }
 
+  var photoCountToken = 0;
+  function photoMatchesUnit(photo,u) {
+    return Boolean(u && Number(photo.geometryVersion) === Number(u.gv) && (!u.gh || photo.geometryHash === u.gh) && (!photo.branch || String(photo.branch) === String(u.br || pack.branch)));
+  }
   function refreshPhotoCounts(cb) {
-    openPhotoDb().then(function (db) {
-      if (!db) { photoCountsByUnit = {}; if (cb) cb(); return; }
-      try {
-        var tx = db.transaction('photos', 'readonly');
-        var store = tx.objectStore('photos');
-        var idx = store.index ? store.index('by_unit') : null;
-        if (idx && typeof idx.openKeyCursor === 'function') {
-          var map = {};
-          var req = idx.openKeyCursor();
-          req.onsuccess = function (ev) {
-            var cursor = ev && ev.target ? ev.target.result : req.result;
-            if (cursor) {
-              var uid = cursor.key;
-              map[uid] = (map[uid] || 0) + 1;
-              cursor.continue();
-            } else {
-              photoCountsByUnit = map;
-              if (cb) cb();
-            }
-          };
-          req.onerror = function () { photoCountsByUnit = {}; if (cb) cb(); };
-          return;
-        }
-      } catch (e) {}
-      getAllPhotos(function (all) {
-        var map = {};
-        for (var i = 0; i < all.length; i++) {
-          var uid = all[i].unitId;
-          map[uid] = (map[uid] || 0) + 1;
-        }
-        photoCountsByUnit = map;
-        if (cb) cb();
-      });
+    var token=++photoCountToken, units={};
+    [pack,companionPack].forEach(function(p){if(p)p.units.forEach(function(u){units[u.id]=u;});});
+    getAllPhotos(function(all,failed) {
+      if(token !== photoCountToken)return;
+      var counts={};
+      all.forEach(function(ph){if(photoMatchesUnit(ph,units[ph.unitId]))counts[ph.unitId]=(counts[ph.unitId]||0)+1;});
+      if(!failed)photoCountsByUnit=counts;
+      if(cb)cb();else {renderList();drawOverviewMap();}
     });
   }
 
@@ -996,6 +1031,25 @@
     if (rec.f7) c++;
     return c;
   }
+  function unitProgress(u, saved, photos) {
+    var rec=surveyMatchesUnit(saved,u)?saved:null, count=0, total=u.sales?2:7;
+    if(rec) {
+      if(u.sales){if(rec.landCondition)count++;if(rec.constrStatus)count++;}
+      else {['f1','f2','f3','f6','f7'].forEach(function(k){if(rec[k])count++;});['f4','f5'].forEach(function(k){if(rec[k]!=='' && rec[k]!=null && Number.isFinite(Number(rec[k])))count++;});}
+    }
+    var other=Boolean(rec && (rec.note || (u.sales && rec.marketPricePWah!=='' && rec.marketPricePWah!=null)));
+    var kind= count===0 && !other ? (photos>0?'photo':'todo') : (rec && rec.surveyStatus==='ready' ? (count===total?'ready':'partial') : 'draft');
+    var colors={todo:u.sales?'#67e8f9':'#facc15',photo:'#60a5fa',draft:'#fb923c',partial:'#f472b6',ready:'#22c55e'};
+    var fills={todo:u.sales?'rgba(103,232,249,.10)':'rgba(250,204,21,.10)',photo:'rgba(96,165,250,.15)',draft:'rgba(251,146,60,.15)',partial:'rgba(244,114,182,.15)',ready:'rgba(34,197,94,.17)'};
+    var label=kind==='todo'?'ยังไม่เริ่ม':kind==='photo'?'มีเฉพาะภาพ':kind==='draft'?'ร่าง':kind==='partial'?'เสร็จหน้างาน · ข้อมูลบางส่วน':'เสร็จครบ';
+    return {kind:kind,group:kind==='partial'?'ready':kind,label:label,stroke:colors[kind],fill:fills[kind],count:count,total:total,photos:photos||0};
+  }
+  function updateFormProgress(u) { var p=progressForUnit(u);$('f-work-status').textContent=p.label+' · ข้อมูล '+p.count+'/'+p.total+' · ภาพ '+p.photos+(u.sales?' (ราคาตลาดเป็นข้อมูลเสริม)':''); }
+  function progressForUnit(u) {
+    var saved=surveys[u.id];
+    if(companionPack && companionPack.units.indexOf(u)>=0)saved=readPackSurveys(companionPack)[u.id];
+    return unitProgress(u,saved,photoCountsByUnit[u.id]||0);
+  }
   function effectiveCount(u) {
     var s = surveys[u.id];
     return surveyMatchesUnit(s, u) ? countFilled(s) : 0;
@@ -1096,6 +1150,7 @@
     $('pack-loader-card').hidden = true;
     fitOverviewToBranch();
     renderList();
+    refreshPhotoCounts(function(){renderList();drawOverviewMap();});
   }
 
   function renderList() {
@@ -1109,11 +1164,14 @@
     var total = pack.units.length;
     var doneCount = 0;
     var draftCount = 0;
+    var progressCounts={todo:0,photo:0,draft:0,partial:0,ready:0};
     var list = [];
     for (var i = 0; i < total; i++) {
       var u = pack.units[i];
       var saved = surveyMatchesUnit(surveys[u.id], u) ? surveys[u.id] : null;
-      var status = saved ? (saved.surveyStatus === 'ready' ? 'ready' : 'draft') : 'todo';
+      var progress = unitProgress(u,saved,photoCountsByUnit[u.id]||0);
+      progressCounts[progress.kind]++;
+      var status = progress.group;
       if (status === 'ready') doneCount++;
       if (status === 'draft') draftCount++;
       var cnt = effectiveCount(u);
@@ -1123,14 +1181,14 @@
         if (hay.indexOf(q) === -1) continue;
       }
       var dist = gpsPos ? distToUnitM(gpsPos.lat, gpsPos.lng, u) : null;
-      list.push({ u: u, cnt: cnt, status: status, dist: dist });
+      list.push({ u: u, cnt: cnt, status: status, progress:progress, dist: dist });
     }
     if (gpsPos) {
       list.sort(function (a, b) { return a.dist - b.dist; });
     }
     var salesMode = isSalesPack();
     var itemWord = salesMode ? 'แปลง' : 'หน่วย';
-    $('progress-text').textContent = 'ทั้งหมด ' + total + ' ' + itemWord + ' · เสร็จหน้างาน ' + doneCount + ' ' + itemWord + ' · ร่าง ' + draftCount + ' ' + itemWord;
+    $('progress-text').textContent = 'ทั้งหมด ' + total + ' ' + itemWord + ' · ยังไม่เริ่ม ' + progressCounts.todo + ' · เฉพาะภาพ ' + progressCounts.photo + ' · ร่าง ' + progressCounts.draft + ' · เสร็จบางส่วน ' + progressCounts.partial + ' · เสร็จครบ ' + progressCounts.ready;
 
     var visible = list.slice(0, showLimit);
     var html = [];
@@ -1139,7 +1197,7 @@
       var u2 = item.u;
       var cls = item.status === 'ready' ? 'is-done' : (item.status === 'draft' ? 'is-part' : '');
       var pillCls = item.status === 'ready' ? 'p-done' : (item.status === 'draft' ? 'p-part' : 'p-none');
-      var pillTxt = item.status === 'ready' ? '✓ เสร็จหน้างาน' : (item.status === 'draft' ? (salesMode ? 'ร่าง' : ('ร่าง ' + item.cnt + '/7')) : 'ยังไม่สำรวจ');
+      var pillTxt = item.progress.label + ' · ' + item.progress.count + '/' + item.progress.total + (item.progress.photos ? ' · 📷 ' + item.progress.photos : '');
       var distHtml = item.dist != null ? '<span class="pill p-gps">📍 ' + (item.dist < 1000 ? (item.dist + ' ม.') : ((item.dist / 1000).toFixed(2) + ' กม.')) + '</span> ' : '';
       var phCount = photoCountsByUnit[u2.id] || 0;
       var phHtml = phCount > 0 ? '<span class="pill p-part">📷 ' + phCount + '</span> ' : '';
@@ -1148,8 +1206,8 @@
         ? ('วันจด ' + (u2.sales.regDate || '—') + (u2.sales.regAmtPWah != null ? (' · ' + Number(u2.sales.regAmtPWah).toLocaleString('th-TH') + ' บ./ตร.ว.') : ''))
         : ('สาขา ' + (u2.br || '—') + ' · แนวเขตรุ่น ' + u2.gv);
       html.push(
-        '<button type="button" class="unit-item ' + cls + '" data-uid="' + esc(u2.id) + '">' +
-        '<div class="unit-item-top"><span class="unit-code">' + esc(u2.code || u2.id) + '</span><span>' + distHtml + phHtml + mobHtml + '<span class="pill ' + pillCls + '">' + pillTxt + '</span></span></div>' +
+        '<button type="button" class="unit-item ' + cls + '" style="border-left-color:' + item.progress.stroke + '" data-uid="' + esc(u2.id) + '">' +
+        '<div class="unit-item-top"><span class="unit-code">' + esc(u2.code || u2.id) + '</span><span>' + distHtml + phHtml + mobHtml + '<span class="pill ' + pillCls + '" style="background:' + item.progress.fill + ';color:#0f172a">' + pillTxt + '</span></span></div>' +
         '<div class="unit-name">' + esc(u2.name || (salesMode ? 'แปลงข้อมูลซื้อขาย' : 'ไม่ระบุชื่อถนน')) + '</div>' +
         '<div class="unit-meta">' + esc(metaLine) + '</div>' +
         '</button>'
@@ -1255,11 +1313,8 @@
         if (!u.bbox || !rings.length) continue;
         if (u.bbox[3] < viewWest || u.bbox[1] > viewEast || u.bbox[2] < viewSouth || u.bbox[0] > viewNorth) continue;
         var savedMapSurvey = (companionPack && companionPack.units.indexOf(u) >= 0) ? companionSurveys[u.id] : surveys[u.id];
-        var matchedSurvey = surveyMatchesUnit(savedMapSurvey, u) ? savedMapSurvey : null;
-        var mapStatus = matchedSurvey ? (matchedSurvey.surveyStatus === 'ready' ? 'ready' : 'draft') : 'todo';
-        var strokeCol = mapStatus === 'ready' ? '#22c55e' : (mapStatus === 'draft' ? '#38bdf8' : '#facc15');
-        var fillCol = mapStatus === 'ready' ? 'rgba(34,197,94,0.22)' : (mapStatus === 'draft' ? 'rgba(56,189,248,0.22)' : 'rgba(250,204,21,0.22)');
-        if (u.sales) { strokeCol = '#67e8f9'; fillCol = 'rgba(103,232,249,0.12)'; }
+        var progress=unitProgress(u,savedMapSurvey,photoCountsByUnit[u.id]||0);
+        var strokeCol=progress.stroke, fillCol=progress.fill;
         for (var ri = 0; ri < rings.length; ri++) {
           var ring = rings[ri];
           if (ring.length < 2) continue;
@@ -1295,14 +1350,14 @@
           if (j === 0) ctx.moveTo(hp[0], hp[1]); else ctx.lineTo(hp[0], hp[1]);
         }
         ctx.closePath();
-        ctx.fillStyle = highlightUnit.sales ? 'rgba(103,232,249,0.24)' : 'rgba(249,115,22,0.34)';
+        ctx.fillStyle = progressForUnit(highlightUnit).fill;
         ctx.fill();
         ctx.lineWidth = 5;
         ctx.strokeStyle = '#ffffff';
         ctx.stroke();
         ctx.lineWidth = 2.8;
         ctx.setLineDash([]);
-        ctx.strokeStyle = highlightUnit.sales ? '#a5f3fc' : '#fb923c';
+        ctx.strokeStyle = progressForUnit(highlightUnit).stroke;
         ctx.stroke();
         ctx.setLineDash([]);
       }
@@ -1400,8 +1455,9 @@
     setTimeout(drawOverviewMap, 30);
   }
 
+  function clearOverviewSelection() { ovPickedUnit=null;ovHitChoices=[];$('map-pick-banner').hidden=true;drawOverviewMap(); }
   function selectedOverviewUnit() {
-    var selected = ovPickedUnit || currentUnit;
+    var selected = ovPickedUnit;
     return selected && mapUnits().indexOf(selected) >= 0 ? selected : null;
   }
   function centerOverviewSelection() {
@@ -1415,6 +1471,7 @@
   }
   function drawOverviewMap() {
     $('btn-map-center').disabled = !selectedOverviewUnit();
+    if(ovPickedUnit){var p=progressForUnit(ovPickedUnit);$('map-pick-text').textContent=(ovPickedUnit.sales?'แปลง · ':'หน่วย · ')+(ovPickedUnit.code||ovPickedUnit.id)+' · '+p.label+' '+p.count+'/'+p.total+' · ภาพ '+p.photos;}
     var canvas = $('overview-map');
     if (!canvas || $('view-list').hidden || $('overview-map-card').hidden) return;
     renderMercatorMap(canvas, ovView, ovPickedUnit, drawOverviewMap);
@@ -1597,6 +1654,7 @@
     $('view-list').hidden = true;
     $('view-form').hidden = false;
     renderUnitPhotos(u.id);
+    updateFormProgress(u);
     window.scrollTo(0, 0);
     setTimeout(function () { drawMiniMap(u, true); }, 40);
   }
@@ -1677,15 +1735,19 @@
       return;
     }
     draftNeedsSave = false;
+    updateFormProgress(currentUnit);
+    drawMiniMap(currentUnit,false);
     $('f-save-msg').className = 'ok-box';
     $('f-save-msg').textContent = quiet ? '✓ บันทึกร่างอัตโนมัติแล้ว' : (salesMode
       ? ('✓ ' + (ready ? 'เสร็จหน้างาน' : 'บันทึกร่าง') + 'แปลง ' + (currentUnit.code || currentUnit.id) + ' ลงเครื่องแล้ว')
       : ('✓ ' + (ready ? 'เสร็จหน้างาน' : 'บันทึกร่าง') + 'หน่วย ' + (currentUnit.code || currentUnit.id) + ' ลงเครื่องแล้ว (' + countFilled(rec) + '/7 ข้อ)'));
     $('f-save-msg').hidden = false;
     if (goBack) {
+      ovPickedUnit=currentUnit;
       $('view-form').hidden = true;
       $('view-list').hidden = false;
       renderList();
+      drawOverviewMap();
     }
     return true;
   }
@@ -1889,7 +1951,7 @@
   mobilePhotos.restore();
 
   // Event bindings
-  $('btn-gps-find').onclick = function () { requestGps(true); };
+  $('btn-gps-find').onclick = function () { closeToolsMenu(); requestGps(true); };
   $('btn-form-gps').onclick = function () { requestGps(false); };
   $('btn-map-bg').onclick = function () {
     mapBgMode = mapBgMode === 'sat' ? 'road' : (mapBgMode === 'road' ? 'plain' : 'sat');
@@ -2033,9 +2095,7 @@
         $('map-pick-banner').hidden = false;
         drawOverviewMap();
       } else {
-        ovPickedUnit = null;
-        $('map-pick-banner').hidden = true;
-        drawOverviewMap();
+        clearOverviewSelection();
       }
     });
     bindCanvasNav($('mini-map'), function () { return miniView; }, function () {
@@ -2086,8 +2146,11 @@
   $('layer-roads').onchange = function() { showRoadLayer = this.checked; ovPickedUnit = null; $('map-pick-banner').hidden = true; drawOverviewMap(); };
   $('layer-sales').onchange = function() { showSalesLayer = this.checked; ovPickedUnit = null; $('map-pick-banner').hidden = true; drawOverviewMap(); };
   $('switch-survey-kind').onclick = function() { if (companionPack) { try { setPack(companionPack, true); } catch(e) { alert(e.message); return; } localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'manual', packId: pack.packId || '' })); refreshPhotoCounts(function() { renderList(); }); } };
-  $('btn-export-top').onclick = exportResultsJson;
-  $('btn-load-pack-toggle').onclick = function () { $('pack-loader-card').hidden = !$('pack-loader-card').hidden; };
+  function closeToolsMenu() { $('mobile-tools-menu').removeAttribute('open'); }
+  $('mobile-tools-menu').onclick = function(ev) { if(ev.target === this) closeToolsMenu(); };
+  window.addEventListener('keydown',function(ev){ if(ev.key === 'Escape') closeToolsMenu(); });
+  $('btn-export-top').onclick = function() { closeToolsMenu(); exportResultsJson(); };
+  $('btn-load-pack-toggle').onclick = function () { closeToolsMenu(); $('pack-loader-card').hidden = !$('pack-loader-card').hidden; if (!$('pack-loader-card').hidden) window.scrollTo(0,0); };
   var packImportBusy = false;
   $('pack-file-input').onchange = function (ev) {
     var input = ev.target, files = Array.from(input.files || []);
@@ -2156,6 +2219,7 @@
   $('btn-show-more').onclick = function () { showLimit += 40; renderList(); };
   $('btn-back').onclick = function () {
     if (!flushAutoSave()) { alert('ยังบันทึกฟอร์มไม่สำเร็จ กรุณาตรวจข้อมูลก่อนกลับ'); return; }
+    ovPickedUnit=currentUnit;
     $('view-form').hidden = true;
     $('view-list').hidden = false;
     renderList();
@@ -2277,6 +2341,9 @@
       navigator.storage.persist().catch(function () {});
     }
   } catch (e) {}
+
+  try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch(e) {}
+  window.addEventListener('pageshow', function() { if (!$('view-list').hidden) window.scrollTo(0,0); });
 
   // Boot: respect explicit user state (manual pack or cleared) before falling back to EMBEDDED_PACK
   var bootState = null;
