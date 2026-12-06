@@ -102,7 +102,7 @@
   #btn-export-top { flex: 0 0 auto; min-height: 40px; padding: 6px 9px; font-size: 13px; }
   .wrap { max-width: 1200px; padding: 8px max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
   #overview-map-card { padding: 6px; }
-  #overview-map { height: clamp(280px, 58vh, 620px); height: clamp(280px, 58svh, 620px); }
+  #overview-map, #mini-map { height: clamp(280px, 58vh, 620px); height: clamp(280px, 58svh, 620px); }
   .map-layer-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 2px 6px; margin-top: 6px; }
   .map-layer-controls legend { font-size: 11.5px; }
   .map-layer-controls label { min-height: 30px; font-size: 11px; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; margin: 0; }
@@ -133,10 +133,10 @@
   #map-pick-text { flex: 1 1 150px; overflow-wrap: anywhere; }
   .map-ctrl-left { right: 52px; }
   .map-ctrl-btn { min-height: 40px; font-size: 12px; padding: 4px 7px; }
-  @media (min-width: 768px) { #overview-map { height: clamp(380px, 64vh, 720px); height: clamp(380px, 64svh, 720px); } }
+  @media (min-width: 768px) { #overview-map, #mini-map { height: clamp(380px, 64vh, 720px); height: clamp(380px, 64svh, 720px); } }
   @media (max-height: 500px) and (orientation: landscape) {
     header { position: relative; }
-    #overview-map { height: 70vh; height: 70svh; min-height: 210px; }
+    #overview-map, #mini-map { height: 70vh; height: 70svh; min-height: 210px; }
   }
 
 
@@ -2284,7 +2284,7 @@
     }
     $('f-gps-info').textContent = gpsPos
       ? ('📍 พิกัดปัจจุบัน: ' + gpsPos.lat.toFixed(6) + ', ' + gpsPos.lng.toFixed(6) + ' (±' + Math.round(gpsPos.acc || 0) + ' ม.; ห่างแนวหน่วยนี้ ~' + distToUnitM(gpsPos.lat, gpsPos.lng, u) + ' ม.)')
-      : 'ยังไม่ได้จับพิกัด GPS (กดปุ่ม “📍 GPS ฉัน” ด้านบนได้)';
+      : 'ยังไม่ได้จับพิกัด GPS (กดปุ่ม “📍 GPS” ด้านล่างได้)';
 
     $('view-list').hidden = true;
     $('view-form').hidden = false;
