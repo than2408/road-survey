@@ -11,7 +11,7 @@
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: rgba(15,118,110,0.18); }
   html, body { margin: 0; padding: 0; background: #f1f5f4; color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, "Sarabun", "Leelawadee UI", "Tahoma", sans-serif; font-size: 16px; line-height: 1.45; }
-  header { position: sticky; top: 0; z-index: 20; background: #0f4c3a; color: #fff; padding: 12px 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.16); }
+  header { position: sticky; top: 0; z-index: 20; background: #0f4c3a; color: #fff; padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.16); }
   .head-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
   header h1 { margin: 0; font-size: 17px; font-weight: 700; }
   .head-sub { font-size: 12px; color: #d1fae5; margin-top: 2px; }
@@ -20,8 +20,9 @@
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 10px 14px; border-radius: 10px; border: 1px solid #0f766e; background: #0f766e; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; text-decoration: none; }
   .btn:active { opacity: 0.85; }
   .btn-sec { background: #fff; color: #0f4c3a; border-color: #94a3b8; }
-  .btn-amber { background: #d97706; border-color: #b45309; color: #fff; }
-  .btn-sm { min-height: 38px; padding: 6px 11px; font-size: 14px; }
+  .btn-amber { background: #b45309; border-color: #92400e; color: #fff; }
+  .btn-sm { min-height: 40px; padding: 7px 12px; font-size: 14px; }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #0f766e; outline-offset: 2px; }
   .btn-block { width: 100%; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .row > * { flex: 1 1 auto; }
@@ -41,15 +42,15 @@
   .unit-name { font-weight: 700; color: #0f172a; font-size: 15px; margin-top: 2px; }
   .unit-meta { font-size: 12.5px; color: #64748b; margin-top: 4px; }
   .filter-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-top: 8px; }
-  .tab-btn { flex: 0 0 auto; min-height: 36px; padding: 6px 12px; border-radius: 999px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+  .tab-btn { flex: 0 0 auto; min-height: 40px; padding: 7px 13px; border-radius: 999px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
   .tab-btn.active { background: #0f4c3a; color: #fff; border-color: #0f4c3a; }
   .mini-map-wrap { position: relative; border: 1px solid #94a3b8; border-radius: 10px; overflow: hidden; background: #1e293b; margin-bottom: 10px; }
   #overview-map { display: block; width: 100%; height: 320px; touch-action: none; }
   #mini-map { display: block; width: 100%; height: 240px; touch-action: none; }
   .map-ctrl-bar { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 5px; z-index: 5; }
-  .map-ctrl-btn { min-width: 38px; min-height: 36px; padding: 4px 8px; border-radius: 8px; border: 1px solid rgba(15,23,42,0.35); background: rgba(255,255,255,0.92); color: #0f172a; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.22); }
+  .map-ctrl-btn { min-width: 40px; min-height: 40px; padding: 5px 9px; border-radius: 8px; border: 1px solid rgba(15,23,42,0.35); background: rgba(255,255,255,0.92); color: #0f172a; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.22); }
   .map-ctrl-btn:active { background: #e2e8f0; }
-  .map-ctrl-left { position: absolute; top: 8px; left: 8px; display: flex; gap: 5px; flex-wrap: wrap; z-index: 5; }
+  .map-ctrl-left { position: absolute; top: 8px; left: 8px; right: 56px; display: flex; gap: 5px; flex-wrap: wrap; z-index: 5; }
   .map-pick-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; background: #0f172a; color: #f8fafc; font-size: 13px; }
   .map-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: #475569; padding: 6px 2px 2px; }
   .map-legend span { display: inline-flex; align-items: center; gap: 4px; }
@@ -61,13 +62,17 @@
   .photo-box { margin-top: 12px; padding: 10px; border: 1px dashed #94a3b8; border-radius: 10px; background: #f8fafc; }
   .photo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
   .photo-card { border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; overflow: hidden; }
+  .photo-thumb-btn { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+  .photo-thumb-missing { padding: 14px 8px; font: inherit; font-size: 13px; color: #0f766e; font-weight: 700; }
+  .photo-more-btn { grid-column: 1 / -1; }
+  .export-part-btn { margin: 4px 6px 4px 0; }
   .photo-card img { display: block; width: 100%; height: 110px; object-fit: cover; background: #e2e8f0; }
   .photo-card-foot { padding: 5px 6px; font-size: 11px; color: #334155; }
   .photo-card-name { word-break: break-all; font-weight: 700; margin-bottom: 4px; }
   .photo-card-acts { display: flex; gap: 4px; }
-  .photo-card-acts button, .photo-card-acts a { flex: 1; padding: 4px 6px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-size: 11.5px; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
+  .photo-card-acts button, .photo-card-acts a { flex: 1; min-height: 36px; padding: 6px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-size: 12px; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
   .photo-card-acts .del-btn { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
-  .sticky-save { position: sticky; bottom: 0; background: rgba(255,255,255,0.96); border-top: 1px solid #cbd5e1; padding: 10px 12px; margin: 12px -13px -13px; border-radius: 0 0 12px 12px; display: flex; gap: 8px; }
+  .sticky-save { position: sticky; bottom: 0; background: rgba(255,255,255,0.96); border-top: 1px solid #cbd5e1; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); margin: 12px -13px -13px; border-radius: 0 0 12px 12px; display: flex; gap: 8px; }
   [hidden] { display: none !important; }
   @media (min-width: 720px) {
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -493,7 +498,7 @@
     var history=await new Promise(function(resolve,reject){var items=[];var tx=db.transaction('exports','readonly'),req=tx.objectStore('exports').openCursor();req.onsuccess=function(){var c=req.result;if(!c)return;var p=c.value;if(p.id!=='current')items.push({id:p.id,date:p.createdAt,count:p.parts.length});c.continue();};tx.oncomplete=function(){resolve(items);};tx.onerror=tx.onabort=reject;});
     if(token!==historyToken)return;box.innerHTML='';
     history.sort(function(a,b){return String(b.date).localeCompare(String(a.date));});
-    for(var item of history){var b=document.createElement('button');b.type='button';b.textContent='ทำต่อรอบ '+item.date+' · '+item.count+' ชุด';b.onclick=(function(id){return function(){selectPlan(id).catch(function(e){alert(e.message);});};})(item.id);box.appendChild(b);}
+    for(var item of history){var b=document.createElement('button');b.type='button';b.className='btn btn-sec btn-sm export-part-btn';var dtLbl=item.date;try{dtLbl=new Date(item.date).toLocaleString('th-TH');}catch(e){}b.textContent='ทำต่อรอบ '+dtLbl+' · '+item.count+' ชุด';b.onclick=(function(id){return function(){selectPlan(id).catch(function(e){alert(e.message);});};})(item.id);box.appendChild(b);}
   }
   function dbRequest(store, mode, work) {
     return openPhotoDb().then(function (db) {
@@ -602,25 +607,31 @@
           }
           if (token !== renderToken) return;
           var card = document.createElement('div'); card.className='photo-card';
-          var button=document.createElement('button'); button.type='button';
+          var button=document.createElement('button'); button.type='button'; button.className='photo-thumb-btn';
           if (thumb) { var img=document.createElement('img'); img.src=URL.createObjectURL(thumb); urls.push(img.src); img.loading='lazy'; img.alt=ph.filename; button.appendChild(img); }
-          else button.textContent='เปิดภาพต้นฉบับ';
+          else { button.textContent='เปิดภาพต้นฉบับ'; button.className='photo-thumb-btn photo-thumb-missing'; }
           button.onclick=(function (p) { return async function () {
             try { var b=await original(p.id); var u=URL.createObjectURL(b); var a=document.createElement('a'); a.href=u; a.target='_blank'; a.rel='noopener'; a.click(); setTimeout(function(){URL.revokeObjectURL(u);},60000); }
             catch(e) { alert(e.message); }
           }; })(ph);
+          var foot=document.createElement('div'); foot.className='photo-card-foot';
           var label=document.createElement('div'); label.textContent=ph.filename; label.className='photo-card-name';
-          var download=document.createElement('button'); download.textContent='ดาวน์โหลดต้นฉบับ'; download.type='button';
+          var acts=document.createElement('div'); acts.className='photo-card-acts';
+          var download=document.createElement('button'); download.textContent='ดาวน์โหลด'; download.type='button';
           download.onclick=(function(p) { return async function () { try { var b=await original(p.id); var u=URL.createObjectURL(b); var a=document.createElement('a'); a.href=u; a.download=p.filename; a.click(); setTimeout(function(){URL.revokeObjectURL(u);},60000); } catch(e) { alert(e.message); } }; })(ph);
-          var del=document.createElement('button'); del.textContent='ลบภาพ'; del.type='button';
-          del.onclick=(function(p) { return async function () {
+          var del=document.createElement('button'); del.textContent='ลบ'; del.type='button'; del.className='del-btn';
+          del.onclick=(function(p,delBtn) { return async function () {
             if (busy || !confirm('ลบภาพ '+p.filename+' ใช่หรือไม่?')) return;
-            var db=await openPhotoDb(); var tx=db.transaction(['photos','originals'],'readwrite'); tx.objectStore('photos').delete(p.id); tx.objectStore('originals').delete(p.id);
-            tx.oncomplete=function(){render(unitId);}; tx.onerror=tx.onabort=function(){alert('ลบภาพไม่สำเร็จ');};
-          }; })(ph);
-          card.appendChild(button); card.appendChild(label); card.appendChild(download); card.appendChild(del); grid.appendChild(card);
+            delBtn.disabled=true;
+            try {
+              var db=await openPhotoDb(); var tx=db.transaction(['photos','originals'],'readwrite'); tx.objectStore('photos').delete(p.id); tx.objectStore('originals').delete(p.id);
+              tx.oncomplete=function(){render(unitId);}; tx.onerror=tx.onabort=function(){delBtn.disabled=false;alert('ลบภาพไม่สำเร็จ');};
+            } catch(e) { delBtn.disabled=false; alert('ลบภาพไม่สำเร็จ'); }
+          }; })(ph,del);
+          acts.appendChild(download); acts.appendChild(del); foot.appendChild(label); foot.appendChild(acts);
+          card.appendChild(button); card.appendChild(foot); grid.appendChild(card);
         }
-        if (shown<photos.length) { var more=document.createElement('button'); more.type='button'; more.textContent='แสดงภาพถัดไป'; more.onclick=function(){more.remove();page();}; grid.appendChild(more); }
+        if (shown<photos.length) { var more=document.createElement('button'); more.type='button'; more.className='btn btn-sec btn-sm btn-block photo-more-btn'; more.textContent='แสดงภาพถัดไป ('+(photos.length-shown)+' ภาพ)'; more.onclick=function(){more.remove();page();}; grid.appendChild(more); }
       }
       await page();
     });
@@ -658,7 +669,7 @@
     }
     flush();
     var session=(crypto.randomUUID ? crypto.randomUUID() : Date.now()+'-'+Math.random().toString(36).slice(2));
-    var nextPlan={id:'current',sessionId:session,createdAt:payload.exportedAt,parts:parts,requested:{}};
+    var nextPlan={id:'current',sessionId:session,createdAt:payload.exportedAt,province:payload.province||'',branch:payload.branch||'',exportedAt:payload.exportedAt||new Date().toISOString(),parts:parts,requested:{}};
     if(plan)await savePlan(plan);
     await savePlan(nextPlan);plan=nextPlan;showPlan();
     }finally{busy=false;}
@@ -666,7 +677,7 @@
   function showPlan(){
     var box=$('photo-export-parts');if(!box || !plan)return;box.hidden=false;box.innerHTML='';
     var title=document.createElement('p');title.textContent='ชุดส่งออก '+plan.parts.length+' ชุด · ดาวน์โหลดให้ครบทุกชุด กดซ้ำได้ · การกดดาวน์โหลดไม่ได้ยืนยันว่าไฟล์บันทึกสำเร็จ ตรวจไฟล์ใน Downloads/Files ก่อนลบข้อมูลมือถือ';box.appendChild(title);
-    plan.parts.forEach(function(p,i){var b=document.createElement('button');b.type='button';b.textContent='เตรียมชุด '+(i+1)+'/'+plan.parts.length+(plan.requested[i]?' (เคยกดดาวน์โหลดแล้ว)':'');b.onclick=function(){downloadPart(i,b);};box.appendChild(b);});
+    plan.parts.forEach(function(p,i){var b=document.createElement('button');b.type='button';b.className='btn btn-sec btn-sm export-part-btn';b.textContent='เตรียมชุด '+(i+1)+'/'+plan.parts.length+(plan.requested[i]?' (เคยกดดาวน์โหลดแล้ว)':'');b.onclick=function(){downloadPart(i,b);};box.appendChild(b);});
     showHistory().catch(function(e){alert('อ่านประวัติส่งออกไม่ได้: '+e.message);});
   }
   async function buildPart(index){
@@ -698,7 +709,7 @@
     if(busy)return;busy=true;button.disabled=true;button.textContent='กำลังตรวจภาพและเตรียมชุด '+(i+1);
     try{
       if(archiveLink){URL.revokeObjectURL(archiveLink.href);archiveLink.remove();archiveLink=null;}
-      var blob=await buildPart(i);var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ผลสำรวจ_'+plan.sessionId+'_ชุด'+String(i+1).padStart(3,'0')+'.zip';a.textContent='บันทึก ZIP ชุด '+(i+1)+' ('+(blob.size/1048576).toFixed(1)+' MB)';
+      var blob=await buildPart(i);var a=document.createElement('a');a.className='btn btn-amber btn-sm export-part-btn';a.href=URL.createObjectURL(blob);a.download='ผลสำรวจ_'+plan.sessionId+'_ชุด'+String(i+1).padStart(3,'0')+'.zip';a.textContent='บันทึก ZIP ชุด '+(i+1)+' ('+(blob.size/1048576).toFixed(1)+' MB)';
       archiveLink=a;
       // Separate explicit tap preserves the iOS download gesture after async work.
       var downloadPlan=plan;
@@ -707,9 +718,11 @@
         savePlan(downloadPlan).catch(function(){alert('บันทึกสถานะไม่สำเร็จ ดาวน์โหลดซ้ำได้');});
         try {
           if (downloadPlan.parts && downloadPlan.parts.every(function(_,idx){return downloadPlan.requested[idx];})) {
-            var pInfo = downloadPlan.payload || {};
-            var expKey = 'road_mobile_last_export_v1_' + (pInfo.province || 'p') + '_' + (pInfo.branch || 'b');
-            localStorage.setItem(expKey, pInfo.exportedAt || new Date().toISOString());
+            var p0 = downloadPlan.parts[0] || {};
+            var prov = downloadPlan.province || p0.province || 'p';
+            var br = downloadPlan.branch || p0.branch || 'b';
+            var expKey = 'road_mobile_last_export_v1_' + prov + '_' + br;
+            localStorage.setItem(expKey, downloadPlan.exportedAt || downloadPlan.createdAt || new Date().toISOString());
           }
         } catch (e) {}
       };
@@ -885,8 +898,8 @@
     if (rec.f1) c++;
     if (rec.f2) c++;
     if (rec.f3) c++;
-    if (rec.f4 !== '' && rec.f4 != null) c++;
-    if (rec.f5 !== '' && rec.f5 != null) c++;
+    if (rec.f4 !== '' && rec.f4 != null && isFinite(Number(rec.f4))) c++;
+    if (rec.f5 !== '' && rec.f5 != null && isFinite(Number(rec.f5))) c++;
     if (rec.f6) c++;
     if (rec.f7) c++;
     return c;
@@ -1269,6 +1282,13 @@
     renderMercatorMap(canvas, miniView, u, function () { if (currentUnit && currentUnit.id === u.id) drawMiniMap(u, false); });
   }
 
+  function pointToSegDist(px, py, ax, ay, bx, by) {
+    var dx = bx - ax, dy = by - ay;
+    var len2 = dx * dx + dy * dy;
+    var t = len2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  }
+
   function findUnitAtOverviewTap(px, py) {
     var canvas = $('overview-map');
     if (!canvas || !pack || !pack.units) return null;
@@ -1284,9 +1304,14 @@
       for (var ri = 0; ri < rings.length; ri++) {
         var ring = rings[ri];
         for (var k = 0; k < ring.length; k++) {
-          var ux = lngToWorldX(ring[k][0], zoom) - topLeftX;
-          var uy = latToWorldY(ring[k][1], zoom) - topLeftY;
-          var d = Math.sqrt((ux - px) * (ux - px) + (uy - py) * (uy - py));
+          var ax = lngToWorldX(ring[k][0], zoom) - topLeftX;
+          var ay = latToWorldY(ring[k][1], zoom) - topLeftY;
+          var d = Math.hypot(ax - px, ay - py);
+          if (k + 1 < ring.length) {
+            var bx = lngToWorldX(ring[k + 1][0], zoom) - topLeftX;
+            var by = latToWorldY(ring[k + 1][1], zoom) - topLeftY;
+            d = Math.min(d, pointToSegDist(px, py, ax, ay, bx, by));
+          }
           if (d < bestDist) { bestDist = d; best = u; }
         }
       }
@@ -1369,15 +1394,21 @@
         $('btn-open-sv').hidden = true;
       }
     }
-    customPin = null;
+    customPin = (saved && saved.pinLat != null && saved.pinLng != null) ? { lat: saved.pinLat, lng: saved.pinLng } : null;
     pinDropMode = false;
     $('btn-mini-pin').textContent = '📌 ปักหมุดเอง';
-    $('mini-pin-banner').hidden = true;
-    if (pinPt) updateNavLinks(pinPt[1], pinPt[0]);
-    else updateNavLinks(null, null);
+    if (customPin) {
+      $('mini-pin-text').textContent = '📌 หมุดปักเอง: ' + Number(customPin.lat).toFixed(5) + ', ' + Number(customPin.lng).toFixed(5);
+      $('mini-pin-banner').hidden = false;
+      updateNavLinks(customPin.lat, customPin.lng);
+    } else {
+      $('mini-pin-banner').hidden = true;
+      if (pinPt) updateNavLinks(pinPt[1], pinPt[0]);
+      else updateNavLinks(null, null);
+    }
     $('f-gps-info').textContent = gpsPos
       ? ('📍 พิกัดปัจจุบัน: ' + gpsPos.lat.toFixed(6) + ', ' + gpsPos.lng.toFixed(6) + ' (±' + Math.round(gpsPos.acc || 0) + ' ม.; ห่างแนวหน่วยนี้ ~' + distToUnitM(gpsPos.lat, gpsPos.lng, u) + ' ม.)')
-      : 'ยังไม่ได้จับพิกัด GPS (กดปุ่ม “อัปเดต GPS” ด้านบนได้)';
+      : 'ยังไม่ได้จับพิกัด GPS (กดปุ่ม “📍 GPS ฉัน” ด้านบนได้)';
 
     $('view-list').hidden = true;
     $('view-form').hidden = false;
@@ -1393,6 +1424,18 @@
     var gpsFresh = gpsPos && Date.now() - Date.parse(gpsPos.at) < 5 * 60 * 1000;
     var previous = surveys[currentUnit.id];
     var now = new Date().toISOString();
+    var rawF4 = ($('in-f4').value || '').trim();
+    var rawF5 = ($('in-f5').value || '').trim();
+    var numF4 = rawF4 !== '' ? Number(rawF4) : '';
+    var numF5 = rawF5 !== '' ? Number(rawF5) : '';
+    if (numF4 !== '' && (!isFinite(numF4) || numF4 < 0 || numF4 > 500)) {
+      if (!quiet) alert('ความกว้างผิวจราจร (ข้อ 4) ต้องอยู่ระหว่าง 0 ถึง 500 เมตร');
+      return;
+    }
+    if (numF5 !== '' && (!isFinite(numF5) || numF5 <= 0 || numF5 > 500)) {
+      if (!quiet) alert('ความกว้างเขตทาง (ข้อ 5) ต้องมากกว่า 0 และไม่เกิน 500 เมตร');
+      return;
+    }
     var rec = {
       unitId: currentUnit.id,
       geometryVersion: currentUnit.gv,
@@ -1406,17 +1449,19 @@
       f1: $('in-f1').value,
       f2: $('in-f2').value,
       f3: $('in-f3').value,
-      f4: $('in-f4').value !== '' ? Number($('in-f4').value) : '',
-      f5: $('in-f5').value !== '' ? Number($('in-f5').value) : '',
+      f4: numF4,
+      f5: numF5,
       f6: $('in-f6').value,
       f7: $('in-f7').value,
       f6Evidence: ($('in-f6-evidence').value || '').trim(),
       f7Evidence: ($('in-f7-evidence').value || '').trim(),
       note: ($('in-note').value || '').trim(),
-      gpsLat: gpsFresh ? Number(gpsPos.lat.toFixed(6)) : null,
-      gpsLng: gpsFresh ? Number(gpsPos.lng.toFixed(6)) : null,
-      gpsAccuracyM: gpsFresh && Number.isFinite(gpsPos.acc) ? Math.round(gpsPos.acc) : null,
-      gpsCapturedAt: gpsFresh ? gpsPos.at : null,
+      gpsLat: gpsFresh ? Number(gpsPos.lat.toFixed(6)) : (previous && previous.gpsLat != null ? previous.gpsLat : null),
+      gpsLng: gpsFresh ? Number(gpsPos.lng.toFixed(6)) : (previous && previous.gpsLng != null ? previous.gpsLng : null),
+      gpsAccuracyM: gpsFresh && Number.isFinite(gpsPos.acc) ? Math.round(gpsPos.acc) : (previous && previous.gpsAccuracyM != null ? previous.gpsAccuracyM : null),
+      gpsCapturedAt: gpsFresh ? gpsPos.at : (previous && previous.gpsCapturedAt ? previous.gpsCapturedAt : null),
+      pinLat: customPin ? Number(customPin.lat.toFixed(6)) : null,
+      pinLng: customPin ? Number(customPin.lng.toFixed(6)) : null,
       startedAt: previous && previous.startedAt ? previous.startedAt : (previous && previous.surveyedAt ? previous.surveyedAt : now),
       completedAt: ready ? now : (previous && previous.completedAt ? previous.completedAt : ''),
       updatedAt: now,
@@ -2017,17 +2062,6 @@
   $('btn-ready-unit').onclick = function () { if (autoSaveTimer) clearTimeout(autoSaveTimer); autoSaveTimer = null; saveCurrentUnit(true, true, false); };
   $('in-photo-cam').onchange = function (ev) { var fs = Array.from(ev.target.files || []); ev.target.value = ''; if (fs.length) handlePhotoFiles(fs); };
   $('in-photo-gal').onchange = function (ev) { var fs = Array.from(ev.target.files || []); ev.target.value = ''; if (fs.length) handlePhotoFiles(fs); };
-  $('photo-grid').onclick = function (ev) {
-    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-del-photo]') : null;
-    if (!btn || !currentUnit) return;
-    var pid = btn.getAttribute('data-del-photo');
-    openPhotoDb().then(function (db) {
-      if (!db) return;
-      var tx = db.transaction('photos', 'readwrite');
-      tx.objectStore('photos').delete(pid);
-      tx.oncomplete = function () { renderUnitPhotos(currentUnit.id); };
-    });
-  };
   refreshPhotoCounts(function () { if (pack) renderList(); });
 
   // Register Service Worker when served over HTTP/HTTPS (PWA offline shell)
@@ -2059,7 +2093,10 @@
       validatePack(EMBEDDED_PACK);
       if (storedPack && storedPack.packId !== EMBEDDED_PACK.packId) {
         var existingCount = 0;
-        try { existingCount = Object.keys(JSON.parse(localStorage.getItem(SURVEYS_KEY) || '{}') || {}).length; } catch (e) {}
+        try {
+          var oldKey = SURVEY_PREFIX + (storedPack.province || 'p') + '_' + (storedPack.branch || 'b');
+          existingCount = Object.keys(JSON.parse(localStorage.getItem(oldKey) || '{}') || {}).length;
+        } catch (e) {}
         var proceedWipe = !existingCount || window.confirm(
           'พบชุดสำรวจใหม่ (' + (EMBEDDED_PACK.branch || EMBEDDED_PACK.packId) + ') ต่างจากชุดเดิมในเครื่อง (' + (storedPack.branch || storedPack.packId) + ') ซึ่งมีผลบันทึกค้างอยู่ ' + existingCount + ' หน่วย\n\n' +
           '• กด “ตกลง (OK)” = ล้างข้อมูลชุดเดิมทั้งหมดแล้วเริ่มชุดใหม่\n' +

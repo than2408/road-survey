@@ -1,4 +1,4 @@
-const CACHE_NAME = 'road-mobile-survey-v28';
+const CACHE_NAME = 'road-mobile-survey-v29';
 const ASSETS = ["./","./index.html","./manifest.json"];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE_NAME).then(function (c) { return c.addAll(ASSETS); }));
@@ -22,7 +22,7 @@ self.addEventListener('fetch', function (e) {
       if (timer) clearTimeout(timer);
       if (resp && resp.status === 200 && resp.type === 'basic') {
         var copy = resp.clone();
-        caches.open(CACHE_NAME).then(function (c) { c.put(e.request, copy); });
+        e.waitUntil(caches.open(CACHE_NAME).then(function (c) { return c.put(e.request, copy); }));
       }
       return resp;
     }).catch(function () {
@@ -34,7 +34,7 @@ self.addEventListener('fetch', function (e) {
             return r || caches.match('./').then(function (r2) { return r2 || caches.match(ASSETS[0]); });
           });
         }
-        return hit;
+        return new Response('', { status: 503, statusText: 'Offline' });
       });
     });
   })());
