@@ -108,6 +108,9 @@
   .aerial-ctrl-bottom { position: fixed; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; justify-content: center; gap: 8px; z-index: 201; pointer-events: none; }
   .aerial-ctrl-bottom button { pointer-events: auto; box-shadow: 0 4px 16px rgba(0,0,0,0.45); }
   .aerial-toast { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: 12px; max-width: calc(100vw - 84px); background: rgba(15,23,42,0.82); color: #fff; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; z-index: 201; pointer-events: none; }
+  .aerial-layers { position: fixed; top: calc(48px + env(safe-area-inset-top, 0px)); left: 12px; display: flex; align-items: center; gap: 10px; background: rgba(15,23,42,0.82); color: #fff; padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; z-index: 201; }
+  .aerial-layers label { display: inline-flex; align-items: center; gap: 4px; margin: 0; color: #fff; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+  .aerial-layers input { width: auto; min-height: auto; margin: 0; accent-color: #22c55e; }
   #joint-pack-status { font-size: 11px; line-height: 1.35; margin: 4px 2px; }
   .map-pick-banner { flex-wrap: wrap; background: #fff1f2; color: #881337; border-top: 3px solid #ff3b30; }
   #map-pick-text { flex: 1 1 150px; overflow-wrap: anywhere; }
@@ -414,6 +417,10 @@
 <div id="aerial-modal" class="aerial-modal" hidden>
   <canvas id="aerial-canvas"></canvas>
   <div id="aerial-toast" class="aerial-toast" hidden></div>
+  <div class="aerial-layers" id="aerial-layers">
+    <label><input type="checkbox" id="aerial-layer-roads" checked> <span style="display:inline-block;width:12px;border-top:3px solid #facc15" aria-hidden="true"></span> หน่วยที่ดิน</label>
+    <label><input type="checkbox" id="aerial-layer-sales" checked> <span style="display:inline-block;width:12px;border-top:3px solid #67e8f9" aria-hidden="true"></span> แปลงซื้อขาย</label>
+  </div>
   <div class="aerial-ctrl-top">
     <button type="button" class="map-ctrl-btn" id="btn-aerial-close" aria-label="ปิดภาพถ่ายทางอากาศ">✕ ปิด</button>
     <button type="button" class="map-ctrl-btn" id="btn-aerial-zin" aria-label="ซูมเข้า">+</button>
@@ -2289,6 +2296,8 @@
 
     // Full-screen clean aerial capture (Google Earth style, 100% free)
     var aerialView = null;
+    var aerialShowRoads = true;
+    var aerialShowSales = true;
     function renderAerialNow(fitUnit) {
       var canvas = $('aerial-canvas');
       if (!canvas || !canvas.getContext || !currentUnit) return;
@@ -2330,6 +2339,48 @@
           if (tile.loaded) ctx.drawImage(tile.img, Math.round(tx * 256 - topLeftX), Math.round(ty * 256 - topLeftY), 256, 256);
         }
       }
+      // Surrounding context layers (roads & other parcels, batched for speed)
+      var viewWest = worldXToLng(topLeftX - 32, zoom);
+      var viewEast = worldXToLng(topLeftX + w + 32, zoom);
+      var viewNorth = worldYToLat(topLeftY - 32, zoom);
+      var viewSouth = worldYToLat(topLeftY + h + 32, zoom);
+      var ctxPacks = [pack, companionPack].filter(function (p) { return p && Array.isArray(p.units); });
+      var drawHalo = zoom >= 14;
+      for (var pi = 0; pi < ctxPacks.length; pi++) {
+        var cp = ctxPacks[pi];
+        var isSalesLayer = salesPack(cp);
+        if (isSalesLayer && !aerialShowSales) continue;
+        if (!isSalesLayer && !aerialShowRoads) continue;
+        ctx.beginPath();
+        var hasAny = false;
+        for (var ui = 0; ui < cp.units.length; ui++) {
+          var u = cp.units[ui];
+          if (u.id === currentUnit.id) continue;
+          if (!u.bbox || u.bbox[3] < viewWest || u.bbox[1] > viewEast || u.bbox[2] < viewSouth || u.bbox[0] > viewNorth) continue;
+          var uRings = projectedUnitRings(u);
+          for (var uri = 0; uri < uRings.length; uri++) {
+            var ur = uRings[uri];
+            if (ur.length < 2) continue;
+            hasAny = true;
+            ctx.moveTo(ur[0][0] * scale - topLeftX, ur[0][1] * scale - topLeftY);
+            for (var uk = 1; uk < ur.length; uk++) ctx.lineTo(ur[uk][0] * scale - topLeftX, ur[uk][1] * scale - topLeftY);
+            ctx.closePath();
+          }
+        }
+        if (hasAny) {
+          ctx.fillStyle = isSalesLayer ? 'rgba(103, 232, 249, 0.16)' : 'rgba(250, 204, 21, 0.15)';
+          ctx.fill();
+          if (drawHalo) {
+            ctx.lineWidth = 3.2;
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+            ctx.stroke();
+          }
+          ctx.lineWidth = drawHalo ? 2 : 1.5;
+          ctx.strokeStyle = isSalesLayer ? '#67e8f9' : '#facc15';
+          ctx.stroke();
+        }
+      }
+      // Highlight selected unit/parcel in bright red + white halo so it stands out from all neighbors
       var hRings = projectedUnitRings(currentUnit);
       for (var ri = 0; ri < hRings.length; ri++) {
         var r = hRings[ri];
@@ -2338,10 +2389,13 @@
         ctx.moveTo(r[0][0] * scale - topLeftX, r[0][1] * scale - topLeftY);
         for (var k = 1; k < r.length; k++) ctx.lineTo(r[k][0] * scale - topLeftX, r[k][1] * scale - topLeftY);
         ctx.closePath();
-        ctx.fillStyle = 'rgba(255, 59, 48, 0.16)';
+        ctx.fillStyle = 'rgba(255, 59, 48, 0.24)';
         ctx.fill();
-        ctx.lineWidth = 6;
+        ctx.lineWidth = 8;
         ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.stroke();
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#ffffff';
         ctx.stroke();
         ctx.lineWidth = 3;
         ctx.strokeStyle = '#ff3b30';
@@ -2350,6 +2404,11 @@
     }
     function openAerialModal() {
       if (!currentUnit || !$('aerial-modal')) return;
+      var isSalesTarget = Boolean(currentUnit.sales || salesPack(pack));
+      aerialShowRoads = true;
+      aerialShowSales = isSalesTarget;
+      if ($('aerial-layer-roads')) $('aerial-layer-roads').checked = aerialShowRoads;
+      if ($('aerial-layer-sales')) $('aerial-layer-sales').checked = aerialShowSales;
       $('aerial-modal').hidden = false;
       if ($('aerial-toast')) { $('aerial-toast').textContent = (currentUnit.code || currentUnit.id) + ' · เลื่อน/ซูมจัดมุมแล้วกดแคป'; $('aerial-toast').hidden = false; }
       renderAerialNow(true);
@@ -2357,6 +2416,8 @@
     function closeAerialModal() {
       if ($('aerial-modal')) $('aerial-modal').hidden = true;
     }
+    if ($('aerial-layer-roads')) $('aerial-layer-roads').onchange = function () { aerialShowRoads = this.checked; renderAerialNow(false); };
+    if ($('aerial-layer-sales')) $('aerial-layer-sales').onchange = function () { aerialShowSales = this.checked; renderAerialNow(false); };
     bindCanvasNav($('aerial-canvas'), function () { return aerialView; }, function () { renderAerialNow(false); }, null);
     if ($('btn-open-aerial')) $('btn-open-aerial').onclick = openAerialModal;
     if ($('btn-open-aerial-2')) $('btn-open-aerial-2').onclick = openAerialModal;
