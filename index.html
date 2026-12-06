@@ -1793,7 +1793,7 @@
   }
   function clampZoom(z) {
     var n = Number(z);
-    return Math.max(10, Math.min(20, Number.isFinite(n) ? n : 14));
+    return Math.max(7, Math.min(20, Number.isFinite(n) ? n : 14));
   }
   function renderMercatorMapNow(canvas, view, highlightUnit, redrawFn) {
     if (!canvas || !canvas.getContext) return;
@@ -1816,7 +1816,7 @@
 
     // 1. Satellite / Road Tiles (crisp supersampled fractional zoom + parent-tile fallback)
     if (mapBgMode !== 'plain') {
-      var tileZ = Math.max(10, Math.min(20, mapInteracting ? Math.round(zoom) : Math.ceil(zoom)));
+      var tileZ = Math.max(7, Math.min(20, mapInteracting ? Math.round(zoom) : Math.ceil(zoom)));
       var tilePx = 256 * Math.pow(2, zoom - tileZ);
       var drawSz = Math.ceil(tilePx) + 1;
       var maxTile = Math.pow(2, tileZ);
@@ -1835,7 +1835,7 @@
             ctx.drawImage(tile.img, dxTile, dyTile, drawSz, drawSz);
           } else {
             // Instant parent-tile fallback from memory cache so zooming never flashes blank dark tiles
-            for (var d = 1; d <= 3 && tileZ - d >= 10; d++) {
+            for (var d = 1; d <= 3 && tileZ - d >= 7; d++) {
               var sub = 1 << d;
               var pz = tileZ - d;
               var pTile = tileCache[mapBgMode + '/' + pz + '/' + Math.floor(wxTile / sub) + '/' + Math.floor(ty / sub)];
@@ -2070,7 +2070,7 @@
     var fitY = Math.log(availH / (256 * dyFrac)) / Math.LN2;
     var raw = Math.min(fitX, fitY);
     var snapped = Math.floor(raw * 10) / 10;
-    return Math.max(10, Math.min(maxZ || 18, snapped));
+    return Math.max(7, Math.min(maxZ || 18, snapped));
   }
 
   function fitOverviewToBranch() {
@@ -2644,7 +2644,7 @@
   $('btn-map-center').onclick = function(){setGpsFollow(false);centerOverviewSelection();};
   $('btn-map-fit').onclick = function(){setGpsFollow(false);fitOverviewToBranch();};
   $('btn-map-zin').onclick = function () { ovView.zoom = Math.min(20, Math.round((clampZoom(ovView.zoom) + 0.5) * 2) / 2); drawOverviewMap(); };
-  $('btn-map-zout').onclick = function () { ovView.zoom = Math.max(10, Math.round((clampZoom(ovView.zoom) - 0.5) * 2) / 2); drawOverviewMap(); };
+  $('btn-map-zout').onclick = function () { ovView.zoom = Math.max(7, Math.round((clampZoom(ovView.zoom) - 0.5) * 2) / 2); drawOverviewMap(); };
   $('btn-map-pick-open').onclick = function () { if (ovPickedUnit) { try { activateMapUnit(ovPickedUnit); } catch(e) { alert(e.message); } } };
 
   // Touch & Mouse Pan + 2-Finger Pinch-to-Zoom + Tap-to-pick road on Overview Map
@@ -2855,7 +2855,7 @@
     };
     $('btn-mini-center').onclick = function () { if (currentUnit) drawMiniMap(currentUnit, true); };
     $('btn-mini-zin').onclick = function () { if (miniView) { miniView.zoom = Math.min(20, Math.round((clampZoom(miniView.zoom) + 0.5) * 2) / 2); if (currentUnit) drawMiniMap(currentUnit, false); } };
-    $('btn-mini-zout').onclick = function () { if (miniView) { miniView.zoom = Math.max(10, Math.round((clampZoom(miniView.zoom) - 0.5) * 2) / 2); if (currentUnit) drawMiniMap(currentUnit, false); } };
+    $('btn-mini-zout').onclick = function () { if (miniView) { miniView.zoom = Math.max(7, Math.round((clampZoom(miniView.zoom) - 0.5) * 2) / 2); if (currentUnit) drawMiniMap(currentUnit, false); } };
 
     // Full-screen clean aerial capture (Google Earth style, 100% free)
     var aerialView = null;
@@ -2893,7 +2893,7 @@
       var topLeftY = cy - h / 2;
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(0, 0, w, h);
-      var tileZ = Math.max(10, Math.min(20, mapInteracting ? Math.round(zoom) : Math.ceil(zoom)));
+      var tileZ = Math.max(7, Math.min(20, mapInteracting ? Math.round(zoom) : Math.ceil(zoom)));
       var tilePx = 256 * Math.pow(2, zoom - tileZ);
       var drawSz = Math.ceil(tilePx) + 1;
       var maxTile = Math.pow(2, tileZ);
@@ -2909,7 +2909,7 @@
           if (tile.loaded) {
             ctx.drawImage(tile.img, dxTile, dyTile, drawSz, drawSz);
           } else {
-            for (var d = 1; d <= 3 && tileZ - d >= 10; d++) {
+            for (var d = 1; d <= 3 && tileZ - d >= 7; d++) {
               var sub = 1 << d;
               var pz = tileZ - d;
               var pTile = tileCache['sat_hd/' + pz + '/' + Math.floor(wxTile / sub) + '/' + Math.floor(ty / sub)];
@@ -3064,7 +3064,7 @@
       }
     };
     if ($('btn-aerial-zin')) $('btn-aerial-zin').onclick = function () { if (aerialView) { aerialView.zoom = Math.min(20, Math.round((clampZoom(aerialView.zoom) + 0.5) * 2) / 2); renderAerialNow(false); } };
-    if ($('btn-aerial-zout')) $('btn-aerial-zout').onclick = function () { if (aerialView) { aerialView.zoom = Math.max(10, Math.round((clampZoom(aerialView.zoom) - 0.5) * 2) / 2); renderAerialNow(false); } };
+    if ($('btn-aerial-zout')) $('btn-aerial-zout').onclick = function () { if (aerialView) { aerialView.zoom = Math.max(7, Math.round((clampZoom(aerialView.zoom) - 0.5) * 2) / 2); renderAerialNow(false); } };
     if ($('btn-aerial-capture')) $('btn-aerial-capture').onclick = function () {
       var canvas = $('aerial-canvas');
       var capBtn = $('btn-aerial-capture');
