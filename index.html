@@ -539,7 +539,7 @@
     if (!hasAny) return;
     ctx.save();
     ctx.fillStyle = 'rgba(251, 146, 60, 0.12)';
-    ctx.fill();
+    ctx.fill('evenodd');
     ctx.setLineDash([5, 4]);
     if (zoom >= 14) {
       ctx.lineWidth = 3;
@@ -1697,7 +1697,7 @@
           ctx.closePath();
         }
         ctx.fillStyle = b.fill;
-        ctx.fill();
+        ctx.fill('evenodd');
         if (drawHalo) {
           ctx.lineWidth = 3.5;
           ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
@@ -2632,7 +2632,7 @@
         }
         if (hasAny) {
           ctx.fillStyle = isSalesLayer ? 'rgba(103, 232, 249, 0.16)' : 'rgba(250, 204, 21, 0.15)';
-          ctx.fill();
+          ctx.fill('evenodd');
           if (drawHalo) {
             ctx.lineWidth = 3.2;
             ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
