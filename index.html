@@ -81,7 +81,7 @@
   .photo-card-acts { display: flex; gap: 4px; }
   .photo-card-acts button, .photo-card-acts a { flex: 1; min-height: 36px; padding: 6px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-size: 12px; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
   .photo-card-acts .del-btn { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
-  .sticky-save { position: sticky; bottom: 0; background: rgba(255,255,255,0.97); border-top: 1px solid #cbd5e1; padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px)); margin: 12px -13px -13px; border-radius: 0 0 12px 12px; display: flex; flex-direction: column; gap: 5px; z-index: 15; }
+  .sticky-save { position: sticky; bottom: 0; background: rgba(255,255,255,0.97); border-top: 1px solid #cbd5e1; padding: 8px 10px calc(22px + env(safe-area-inset-bottom, 0px)); margin: 12px -13px -13px; border-radius: 0 0 12px 12px; display: flex; flex-direction: column; gap: 6px; z-index: 15; }
   .sticky-save-row { display: flex; gap: 6px; }
   .sticky-save-row .btn { flex: 1; min-height: 34px; padding: 6px 6px; font-size: 13px; border-radius: 8px; white-space: nowrap; }
   .sticky-nav-row { display: flex; gap: 4px; flex-wrap: nowrap; }
@@ -441,10 +441,10 @@
         </div>
         <div class="sticky-nav-row">
           <button type="button" class="btn btn-sec" id="btn-back">← กลับ</button>
+          <button type="button" class="btn btn-sec" id="btn-open-aerial">🛰️ ทางอากาศ</button>
           <button type="button" class="btn" id="btn-form-gps">📍 GPS</button>
           <a class="btn btn-sec" id="btn-open-gmaps" target="_blank" rel="noopener">🗺️ นำทาง</a>
           <a class="btn btn-sec" id="btn-open-sv" target="_blank" rel="noopener">🚶 SV</a>
-          <button type="button" class="btn btn-sec" id="btn-open-aerial">🛰️ ทางอากาศ</button>
         </div>
       </div>
     </div>
