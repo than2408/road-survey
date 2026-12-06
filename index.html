@@ -267,9 +267,9 @@
   <!-- Single Unit Survey Form View -->
   <section id="view-form" hidden>
     <div class="card">
-      <div class="unit-code" id="f-code" style="font-size:12px;line-height:1.25;"></div>
-      <div class="unit-name" id="f-name" style="font-size:14px;line-height:1.3;margin-bottom:3px;"></div>
-      <p id="f-work-status" class="muted" role="status" style="font-size:11.5px;margin:0 0 6px;"></p>
+      <div class="unit-code" id="f-code" style="font-size:11.5px;line-height:1.25;"></div>
+      <div class="unit-name" id="f-name" style="font-size:13.5px;line-height:1.3;margin-bottom:2px;"></div>
+      <p id="f-work-status" class="muted" role="status" style="font-size:11px;margin:0 0 6px;"></p>
 
       <div class="mini-map-wrap">
         <canvas id="mini-map" width="600" height="320"></canvas>
@@ -1709,7 +1709,7 @@
       var mobHtml = item.status !== 'todo' ? '<span class="pill p-part">📱 บันทึกบนมือถือ</span> ' : '';
       var metaLine = salesMode && u2.sales
         ? ('วันจด ' + (u2.sales.regDate || '—') + (u2.sales.regAmtPWah != null ? (' · ' + Number(u2.sales.regAmtPWah).toLocaleString('th-TH') + ' บ./ตร.ว.') : ''))
-        : ('สาขา ' + (u2.br || '—') + ' · แนวเขตรุ่น ' + u2.gv);
+        : ('แนวเขตรุ่น ' + u2.gv);
       html.push(
         '<button type="button" class="unit-item ' + cls + '" style="border-left-color:' + item.progress.stroke + '" data-uid="' + esc(u2.id) + '">' +
         '<div class="unit-item-top"><span class="unit-code">' + esc(u2.code || u2.id) + '</span><span>' + distHtml + phHtml + mobHtml + '<span class="pill ' + pillCls + '" style="background:' + item.progress.fill + ';color:#0f172a">' + pillTxt + '</span></span></div>' +
@@ -2189,7 +2189,7 @@
     if (saved && !saved.surveyStatus) {
       alert('รายการนี้บันทึกด้วยชุดสำรวจรุ่นเก่าที่อาจเติมค่าจาก PC ไว้ก่อน กรุณาตรวจคำตอบทุกข้ออีกครั้ง');
     }
-    $('f-code').textContent = (u.code || u.id) + (u.br ? ' · สาขา ' + u.br : '');
+    $('f-code').textContent = (u.code || u.id);
     $('f-name').textContent = u.name || (isSalesPack() ? 'แปลงข้อมูลซื้อขาย' : 'ไม่ระบุชื่อถนน');
     var salesMode = isSalesPack();
     if ($('road-factors-block')) $('road-factors-block').hidden = salesMode;
