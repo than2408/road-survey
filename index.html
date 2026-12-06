@@ -170,6 +170,10 @@
       <summary aria-label="เปิดหรือปิดเมนูเครื่องมือ"><span class="menu-open-label">☰ เมนู</span><span class="menu-close-label">✕ ปิด</span></summary>
       <nav class="mobile-tools-panel" aria-label="เครื่องมือสำรวจ">
         <h2>เครื่องมือสำรวจ</h2>
+        <div class="card" style="margin-top:0;margin-bottom:10px;">
+          <label for="in-reviewer" style="margin-top:0;">👤 ชื่อผู้สำรวจ (จำชื่อให้อัตโนมัติ)</label>
+          <input id="in-reviewer" placeholder="เช่น นายสมชาย" />
+        </div>
         <button type="button" class="btn btn-amber btn-sm" id="btn-export-top">📤 ส่งออก</button>
             <div class="card">
       <div class="row">
@@ -297,9 +301,6 @@
         <label><input type="checkbox" id="mini-layer-gps" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff;box-shadow:0 0 0 1px #94a3b8;vertical-align:middle" aria-hidden="true"></span> GPS ฉัน</label>
       </fieldset>
       <div id="f-context" class="hint-box"></div>
-
-      <label for="in-reviewer">ชื่อผู้สำรวจ *</label>
-      <input id="in-reviewer" placeholder="เช่น นายสมชาย (จำชื่อให้อัตโนมัติ)" />
 
       <div id="sales-parcel-block" hidden>
         <div id="sales-info-card" class="hint-box" style="margin-top:8px;white-space:pre-line;line-height:1.5;"></div>
@@ -2218,7 +2219,9 @@
 
     var defRev = '';
     try { defRev = localStorage.getItem(REVIEWER_KEY) || ''; } catch (e) {}
-    $('in-reviewer').value = (saved && saved.reviewer) ? saved.reviewer : defRev;
+    var curRev = ($('in-reviewer').value || '').trim() || defRev;
+    if (!curRev && saved && saved.reviewer) curRev = saved.reviewer;
+    $('in-reviewer').value = curRev;
     if ($('in-sales-land-cond')) $('in-sales-land-cond').value = (saved && saved.landCondition) || '';
     if ($('in-sales-constr-status')) $('in-sales-constr-status').value = (saved && saved.constrStatus) || '';
     if ($('in-sales-market-price')) $('in-sales-market-price').value = (saved && saved.marketPricePWah != null) ? saved.marketPricePWah : '';
@@ -3162,6 +3165,15 @@
     return saveCurrentUnit(false, false, true) === true;
   }
   window.addEventListener('pagehide', flushAutoSave);
+  if ($('in-reviewer')) {
+    try { $('in-reviewer').value = localStorage.getItem(REVIEWER_KEY) || ''; } catch (e) {}
+    var persistReviewer = function () {
+      var v = ($('in-reviewer').value || '').trim();
+      try { if (v) localStorage.setItem(REVIEWER_KEY, v); else localStorage.removeItem(REVIEWER_KEY); } catch (e) {}
+    };
+    $('in-reviewer').addEventListener('input', persistReviewer);
+    $('in-reviewer').addEventListener('change', persistReviewer);
+  }
   ['in-reviewer','in-f1','in-f2','in-f3','in-f4','in-f5','in-f6','in-f7','in-f6-evidence','in-f7-evidence','in-sales-land-cond','in-sales-constr-status','in-sales-market-price','in-note'].forEach(function (id) {
     if (!$(id)) return;
     $(id).addEventListener('input', scheduleDraftSave);
