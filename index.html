@@ -2875,11 +2875,7 @@
       if (fitUnit || !aerialView) {
         var b = currentUnit.bbox;
         if (b && b.length === 4) {
-          var latSpan = Math.max(0.0005, b[2] - b[0]);
-          var lngSpan = Math.max(0.0005, b[3] - b[1]);
-          var zLat = Math.log(h / (latSpan * 256 / 180)) / Math.LN2;
-          var zLng = Math.log(w / (lngSpan * 256 / 360)) / Math.LN2;
-          var z = Math.max(14, Math.min(19, Math.floor(Math.min(zLat, zLng)) - 1));
+          var z = fitZoomForBbox({ clientWidth: w, clientHeight: h }, b[0], b[1], b[2], b[3], 19);
           aerialView = { lat: (b[0] + b[2]) / 2, lng: (b[1] + b[3]) / 2, zoom: z };
         } else if (currentUnit.c && currentUnit.c.length === 2) {
           aerialView = { lat: currentUnit.c[1], lng: currentUnit.c[0], zoom: 18 };
