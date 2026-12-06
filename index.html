@@ -104,7 +104,6 @@
   #joint-pack-status { font-size: 11px; line-height: 1.35; margin: 4px 2px; }
   .map-pick-banner { flex-wrap: wrap; background: #fff1f2; color: #881337; border-top: 3px solid #ff3b30; }
   #map-pick-text { flex: 1 1 150px; overflow-wrap: anywhere; }
-  #map-pick-choice { min-width: 0; flex: 1 1 160px; width: auto; }
   .map-ctrl-left { right: 52px; }
   .map-ctrl-btn { min-height: 40px; font-size: 12px; padding: 4px 7px; }
   @media (min-width: 768px) { #overview-map { height: clamp(380px, 64vh, 720px); height: clamp(380px, 64svh, 720px); } }
@@ -187,7 +186,7 @@
           <button type="button" class="map-ctrl-btn" id="btn-map-zout">−</button>
         </div>
         <div class="map-pick-banner" id="map-pick-banner" hidden>
-          <span id="map-pick-text"></span><select id="map-pick-choice" aria-label="เลือกหน่วยหรือแปลงที่ซ้อนกัน" hidden style="max-width:100%;min-height:44px"></select>
+          <span id="map-pick-text"></span>
           <button type="button" class="btn btn-sm" id="btn-map-pick-open" style="flex:0 0 auto;">เปิดกรอก 7 ข้อ</button>
         </div>
       </div>
@@ -2150,10 +2149,6 @@
       var hit = findUnitAtOverviewTap(x, y);
       if (hit) {
         ovPickedUnit = hit;
-        var choice = $('map-pick-choice');
-        choice.innerHTML = ovHitChoices.map(function(u,i) { return '<option value="' + i + '">' + esc((u.sales ? 'แปลง · ' : 'หน่วย · ') + (u.code || u.id) + ' ' + (u.name || '')) + '</option>'; }).join('');
-        choice.value = String(ovHitChoices.indexOf(hit));
-        choice.hidden = ovHitChoices.length < 2;
         $('map-pick-text').textContent = (hit.code || hit.id) + ' · ' + (hit.name || 'ไม่ระบุชื่อ');
         $('map-pick-banner').hidden = false;
         drawOverviewMap();
@@ -2205,7 +2200,6 @@
     $('btn-mini-zin').onclick = function () { if (miniView) { miniView.zoom = Math.min(20, miniView.zoom + 1); if (currentUnit) drawMiniMap(currentUnit, false); } };
     $('btn-mini-zout').onclick = function () { if (miniView) { miniView.zoom = Math.max(10, miniView.zoom - 1); if (currentUnit) drawMiniMap(currentUnit, false); } };
   })();
-  $('map-pick-choice').onchange = function() { var u=ovHitChoices[Number(this.value)]; if (!u) return; ovPickedUnit=u; $('map-pick-text').textContent=(u.code || u.id)+' · '+(u.name || ''); drawOverviewMap(); };
   $('layer-roads').onchange = function() { showRoadLayer = this.checked; ovPickedUnit = null; $('map-pick-banner').hidden = true; drawOverviewMap(); };
   $('layer-sales').onchange = function() { showSalesLayer = this.checked; ovPickedUnit = null; $('map-pick-banner').hidden = true; drawOverviewMap(); };
   $('switch-survey-kind').onclick = function() { if (companionPack) { try { setPack(companionPack, true); } catch(e) { alert(e.message); return; } localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'manual', packId: pack.packId || '' })); refreshPhotoCounts(function() { renderList(); }); } };
