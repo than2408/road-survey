@@ -191,6 +191,35 @@
       <label for="in-reviewer">ชื่อผู้สำรวจ *</label>
       <input id="in-reviewer" placeholder="เช่น นายสมชาย (จำชื่อให้อัตโนมัติ)" />
 
+      <div id="sales-parcel-block" hidden>
+        <div id="sales-info-card" class="hint-box" style="margin-top:8px;white-space:pre-line;line-height:1.5;"></div>
+        <label for="in-sales-land-cond">สภาพที่ดินปัจจุบัน (หน้างาน)</label>
+        <select id="in-sales-land-cond">
+          <option value="">— เลือกสภาพที่ดิน —</option>
+          <option value="ที่ดินเปล่า/ว่างเปล่า">ที่ดินเปล่า/ว่างเปล่า</option>
+          <option value="มีสิ่งปลูกสร้างตรงตามทะเบียน">มีสิ่งปลูกสร้างตรงตามทะเบียน</option>
+          <option value="มีสิ่งปลูกสร้างเพิ่ม/เปลี่ยนแปลง">มีสิ่งปลูกสร้างเพิ่ม/เปลี่ยนแปลง</option>
+          <option value="พาณิชยกรรม/ติดถนนหลัก">พาณิชยกรรม/ติดถนนหลัก</option>
+          <option value="ที่อยู่อาศัย">ที่อยู่อาศัย</option>
+          <option value="เกษตรกรรม">เกษตรกรรม</option>
+          <option value="ถมแล้วพร้อมใช้">ถมแล้วพร้อมใช้</option>
+          <option value="เป็นที่ลุ่ม/ยังไม่ถม">เป็นที่ลุ่ม/ยังไม่ถม</option>
+          <option value="อื่นๆ">อื่นๆ</option>
+        </select>
+        <label for="in-sales-constr-status">สถานะสิ่งปลูกสร้าง</label>
+        <select id="in-sales-constr-status">
+          <option value="">— เลือกสถานะสิ่งปลูกสร้าง —</option>
+          <option value="ไม่มีสิ่งปลูกสร้าง">ไม่มีสิ่งปลูกสร้าง</option>
+          <option value="ตรงตามข้อมูลซื้อขาย">ตรงตามข้อมูลซื้อขาย</option>
+          <option value="สร้างใหม่/ต่อเติม">สร้างใหม่/ต่อเติม</option>
+          <option value="รื้อถอนแล้ว">รื้อถอนแล้ว</option>
+          <option value="ชำรุด/ร้าง">ชำรุด/ร้าง</option>
+        </select>
+        <label for="in-sales-market-price">ราคาตลาด/สอบถามพื้นที่ (บาท/ตร.ว. · ถ้าทราบ)</label>
+        <input id="in-sales-market-price" type="number" inputmode="decimal" min="0" step="100" placeholder="เช่น 25000" />
+      </div>
+
+      <div id="road-factors-block">
       <div class="grid-2">
         <div>
           <label for="in-f1">ข้อ 1 · ประเภทหน่วยที่ดิน</label>
@@ -267,6 +296,7 @@
       </select>
       <p class="muted">ยอด POI ทางการต้องมาจากระบบกลางกรมธนารักษ์ หากยังไม่มีข้อมูลให้เว้นว่าง</p>
       <input id="in-f7-evidence" placeholder="เลขอ้างอิง / วันที่รับผลจากระบบกลาง (เมื่อยืนยันยอดทางการ)" />
+      </div>
 
       <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px;margin-bottom:4px;">
         <label for="in-note" style="margin:0;">รายละเอียดเพิ่มเติม / หมายเหตุหน้างาน (พิมพ์หรือกดพูดใส่ได้)</label>
@@ -557,12 +587,12 @@
         var originalHash=await tools.sha(blob);
         var preview = await thumbnail(blob);
         seq++;
-        var name = tools.component([unit.code || unit.id,unit.name || ''].filter(Boolean).join('_'));
+        var name = unit.photoBase ? tools.component(unit.photoBase) : tools.component([unit.code || unit.id,unit.name || ''].filter(Boolean).join('_'));
         var suffix = mime === 'image/png' ? '.png' : mime === 'image/webp' ? '.webp' : '.jpg';
         var id = unit.id + '_' + Date.now() + '_' + Math.random().toString(36).slice(2) + '_' + seq;
         var fresh = position && Date.now()-Date.parse(position.at)<300000;
         var rec = { id:id, unitId:unit.id, geometryVersion:unit.gv, geometryHash:unit.gh || '', packId:localPack.packId || '',
-          code:unit.code || '', name:unit.name || '', branch:unit.br || localPack.branch || '', seq:seq,
+          code:unit.code || '', name:unit.name || '', photoBase:unit.photoBase || '', branch:unit.br || localPack.branch || '', seq:seq,
           filename:name+'_'+String(seq).padStart(3,'0')+suffix, bytes:blob.size, mime:mime, originalSha256:originalHash, thumbnailBlob:preview,
           takenAt:new Date().toISOString(), gpsLat:fresh ? position.lat : null, gpsLng:fresh ? position.lng : null,
           gpsAccuracyM:fresh ? position.acc : null, locationSource:pin ? 'manual_pin' : fresh ? 'device_gps' : 'none', pinLat:pin ? pin.lat : null, pinLng:pin ? pin.lng : null };
@@ -655,7 +685,7 @@
     for(var row of payload.results){
       var photos=row.photos || [];
       if(photos.length){
-        var base=tools.component([row.code || row.unitId,row.name || ''].filter(Boolean).join('_'));
+        var base=row.photoBase ? tools.component(row.photoBase) : tools.component([row.code || row.unitId,row.name || ''].filter(Boolean).join('_'));
         tools.safePath('photos/'+base+'__000000000000/'+tools.component(base+'_001_000000000000.webp'));
       }
       if(!photos.length){rows.push(Object.assign({},row));continue;}
@@ -684,7 +714,7 @@
     var payload=JSON.parse(JSON.stringify(plan.parts[index])), entries=[];
     payload.schemaVersion=3;payload.photoStorage='files';payload.bundle={id:plan.sessionId,part:index+1,total:plan.parts.length};var count=0;
     for(var row of payload.results){
-      var base=tools.component([row.code || row.unitId,row.name || ''].filter(Boolean).join('_'));
+      var base=row.photoBase ? tools.component(row.photoBase) : tools.component([row.code || row.unitId,row.name || ''].filter(Boolean).join('_'));
         var unitTag=(await tools.sha(new Blob([String(row.unitId)]))).slice(0,12);
       for(var ph of row.photos || []){
         var photoId=ph._photoId;
@@ -892,8 +922,18 @@
       return localStorage.getItem(surveyKey()) === value;
     } catch (e) { return false; }
   }
+  function isSalesPack() {
+    return Boolean(pack && pack.packType === 'sales_parcels');
+  }
   function countFilled(rec) {
     if (!rec) return 0;
+    if (isSalesPack()) {
+      var sc = 0;
+      if (rec.landCondition) sc++;
+      if (rec.constrStatus) sc++;
+      if (rec.marketPricePWah !== '' && rec.marketPricePWah != null && isFinite(Number(rec.marketPricePWah))) sc++;
+      return sc;
+    }
     var c = 0;
     if (rec.f1) c++;
     if (rec.f2) c++;
@@ -971,7 +1011,10 @@
     }
     loadSurveys();
     photoCountsByUnit = {};
-    $('head-sub').textContent = (pack.scopeLabel || ('จังหวัด ' + (pack.province || '-') + ' · สาขา ' + (pack.branch || '-'))) + ' · ' + pack.units.length + ' หน่วย · ' + (pack.schemaVersion >= 2 ? 'ชุด ' + pack.packId.slice(0, 8) : 'ชุดเก่า: ตรวจแนวเขตก่อนใช้');
+    var unitLabel = isSalesPack() ? 'แปลงซื้อขาย' : 'หน่วย';
+    $('head-sub').textContent = (pack.scopeLabel || ('จังหวัด ' + (pack.province || '-') + ' · สาขา ' + (pack.branch || '-'))) + ' · ' + pack.units.length + ' ' + unitLabel + ' · ' + (pack.schemaVersion >= 2 ? 'ชุด ' + pack.packId.slice(0, 8) : 'ชุดเก่า: ตรวจแนวเขตก่อนใช้');
+    if ($('q-search')) $('q-search').placeholder = isSalesPack() ? 'ค้นหารหัส UTM, เลขโฉนด, ตำบล หรืออำเภอ…' : 'ค้นหารหัสหน่วย หรือชื่อถนน…';
+    if ($('btn-map-pick-open')) $('btn-map-pick-open').textContent = isSalesPack() ? 'เปิดสำรวจแปลงนี้' : 'เปิดกรอก 7 ข้อ';
     $('pack-loader-card').hidden = true;
     fitOverviewToBranch();
     renderList();
@@ -1007,7 +1050,9 @@
     if (gpsPos) {
       list.sort(function (a, b) { return a.dist - b.dist; });
     }
-    $('progress-text').textContent = 'ทั้งหมด ' + total + ' หน่วย · เสร็จหน้างาน ' + doneCount + ' หน่วย · ร่าง ' + draftCount + ' หน่วย';
+    var salesMode = isSalesPack();
+    var itemWord = salesMode ? 'แปลง' : 'หน่วย';
+    $('progress-text').textContent = 'ทั้งหมด ' + total + ' ' + itemWord + ' · เสร็จหน้างาน ' + doneCount + ' ' + itemWord + ' · ร่าง ' + draftCount + ' ' + itemWord;
 
     var visible = list.slice(0, showLimit);
     var html = [];
@@ -1016,21 +1061,24 @@
       var u2 = item.u;
       var cls = item.status === 'ready' ? 'is-done' : (item.status === 'draft' ? 'is-part' : '');
       var pillCls = item.status === 'ready' ? 'p-done' : (item.status === 'draft' ? 'p-part' : 'p-none');
-      var pillTxt = item.status === 'ready' ? '✓ เสร็จหน้างาน' : (item.status === 'draft' ? 'ร่าง ' + item.cnt + '/7' : 'ยังไม่สำรวจ');
+      var pillTxt = item.status === 'ready' ? '✓ เสร็จหน้างาน' : (item.status === 'draft' ? (salesMode ? 'ร่าง' : ('ร่าง ' + item.cnt + '/7')) : 'ยังไม่สำรวจ');
       var distHtml = item.dist != null ? '<span class="pill p-gps">📍 ' + (item.dist < 1000 ? (item.dist + ' ม.') : ((item.dist / 1000).toFixed(2) + ' กม.')) + '</span> ' : '';
       var phCount = photoCountsByUnit[u2.id] || 0;
       var phHtml = phCount > 0 ? '<span class="pill p-part">📷 ' + phCount + '</span> ' : '';
       var mobHtml = item.status !== 'todo' ? '<span class="pill p-part">📱 บันทึกบนมือถือ</span> ' : '';
+      var metaLine = salesMode && u2.sales
+        ? ('วันจด ' + (u2.sales.regDate || '—') + (u2.sales.regAmtPWah != null ? (' · ' + Number(u2.sales.regAmtPWah).toLocaleString('th-TH') + ' บ./ตร.ว.') : ''))
+        : ('สาขา ' + (u2.br || '—') + ' · แนวเขตรุ่น ' + u2.gv);
       html.push(
         '<button type="button" class="unit-item ' + cls + '" data-uid="' + esc(u2.id) + '">' +
         '<div class="unit-item-top"><span class="unit-code">' + esc(u2.code || u2.id) + '</span><span>' + distHtml + phHtml + mobHtml + '<span class="pill ' + pillCls + '">' + pillTxt + '</span></span></div>' +
-        '<div class="unit-name">' + esc(u2.name || 'ไม่ระบุชื่อถนน') + '</div>' +
-        '<div class="unit-meta">สาขา ' + esc(u2.br || '—') + ' · แนวเขตรุ่น ' + esc(u2.gv) + '</div>' +
+        '<div class="unit-name">' + esc(u2.name || (salesMode ? 'แปลงข้อมูลซื้อขาย' : 'ไม่ระบุชื่อถนน')) + '</div>' +
+        '<div class="unit-meta">' + esc(metaLine) + '</div>' +
         '</button>'
       );
     }
     if (!html.length) {
-      html.push('<div class="card muted" style="text-align:center;">ไม่พบหน่วยที่ดินในตัวกรองนี้</div>');
+      html.push('<div class="card muted" style="text-align:center;">ไม่พบ' + (salesMode ? 'แปลงซื้อขาย' : 'หน่วยที่ดิน') + 'ในตัวกรองนี้</div>');
     }
     $('unit-list').innerHTML = html.join('');
     $('btn-show-more').hidden = visible.length >= list.length;
@@ -1351,12 +1399,38 @@
       alert('รายการนี้บันทึกด้วยชุดสำรวจรุ่นเก่าที่อาจเติมค่าจาก PC ไว้ก่อน กรุณาตรวจคำตอบทุกข้ออีกครั้ง');
     }
     $('f-code').textContent = (u.code || u.id) + (u.br ? ' · สาขา ' + u.br : '');
-    $('f-name').textContent = u.name || 'ไม่ระบุชื่อถนน';
-    $('f-context').textContent = 'สาขา ' + (u.br || '—') + ' · แนวเขตรุ่น ' + u.gv + ' · กรอกตามสิ่งที่ตรวจพบหน้างาน ค่าใน PC จะนำมาเปรียบเทียบภายหลัง';
+    $('f-name').textContent = u.name || (isSalesPack() ? 'แปลงข้อมูลซื้อขาย' : 'ไม่ระบุชื่อถนน');
+    var salesMode = isSalesPack();
+    if ($('road-factors-block')) $('road-factors-block').hidden = salesMode;
+    if ($('sales-parcel-block')) $('sales-parcel-block').hidden = !salesMode;
+    if (salesMode) {
+      var sInfo = u.sales || {};
+      var areaText = (sInfo.nrai != null || sInfo.nnhan != null || sInfo.nwah != null)
+        ? ((sInfo.nrai || 0) + ' ไร่ ' + (sInfo.nnhan || 0) + ' งาน ' + (sInfo.nwah != null ? sInfo.nwah : 0) + ' ตร.ว.')
+        : '—';
+      var fmtNum = function (v) { return (v != null && v !== '' && isFinite(Number(v))) ? Number(v).toLocaleString('th-TH') : '—'; };
+      var lines = [
+        '📍 ต.' + (sInfo.tumbon || '—') + ' อ.' + (sInfo.amphur || '—'),
+        '📄 โฉนดเลขที่: ' + (sInfo.chanodNo || '—') + ' · หน้าสำรวจ: ' + (sInfo.surveyNo || '—'),
+        '📐 เนื้อที่: ' + areaText + ' · วันจดทะเบียน: ' + (sInfo.regDate || '—'),
+        '💰 ราคาจดทะเบียน: ' + fmtNum(sInfo.regAmt) + ' บาท · ต่อตร.ว.: ' + fmtNum(sInfo.regAmtPWah) + ' บาท/ตร.ว.',
+        '🏠 สิ่งปลูกสร้าง: ' + (sInfo.constrCode || sInfo.constrCodeTrd || 'ไม่มี/ไม่ระบุ') +
+          (sInfo.constrYear ? (' (ปี ' + sInfo.constrYear + ')') : '') +
+          (sInfo.areaConstr ? (' · พื้นที่ ' + fmtNum(sInfo.areaConstr) + ' ตร.ม.') : '') +
+          (sInfo.constrAmt ? (' · มูลค่า ' + fmtNum(sInfo.constrAmt) + ' บาท') : '')
+      ];
+      if ($('sales-info-card')) $('sales-info-card').textContent = lines.join('\n');
+      $('f-context').textContent = 'งานสำรวจแปลงข้อมูลซื้อขาย (ข) · ชื่อไฟล์ภาพจะตั้งอัตโนมัติเป็น ' + (u.photoBase || u.id) + '_001.jpg';
+    } else {
+      $('f-context').textContent = 'สาขา ' + (u.br || '—') + ' · แนวเขตรุ่น ' + u.gv + ' · กรอกตามสิ่งที่ตรวจพบหน้างาน ค่าใน PC จะนำมาเปรียบเทียบภายหลัง';
+    }
 
     var defRev = '';
     try { defRev = localStorage.getItem(REVIEWER_KEY) || ''; } catch (e) {}
     $('in-reviewer').value = (saved && saved.reviewer) ? saved.reviewer : defRev;
+    if ($('in-sales-land-cond')) $('in-sales-land-cond').value = (saved && saved.landCondition) || '';
+    if ($('in-sales-constr-status')) $('in-sales-constr-status').value = (saved && saved.constrStatus) || '';
+    if ($('in-sales-market-price')) $('in-sales-market-price').value = (saved && saved.marketPricePWah != null) ? saved.marketPricePWah : '';
     $('in-f1').value = (saved && saved.f1) || '';
     $('in-f2').value = (saved && saved.f2) || '';
     $('in-f3').value = (saved && saved.f3) || '';
@@ -1424,20 +1498,28 @@
     var gpsFresh = gpsPos && Date.now() - Date.parse(gpsPos.at) < 5 * 60 * 1000;
     var previous = surveys[currentUnit.id];
     var now = new Date().toISOString();
-    var rawF4 = ($('in-f4').value || '').trim();
-    var rawF5 = ($('in-f5').value || '').trim();
+    var salesMode = isSalesPack();
+    var rawF4 = salesMode ? '' : ($('in-f4').value || '').trim();
+    var rawF5 = salesMode ? '' : ($('in-f5').value || '').trim();
     var numF4 = rawF4 !== '' ? Number(rawF4) : '';
     var numF5 = rawF5 !== '' ? Number(rawF5) : '';
-    if (numF4 !== '' && (!isFinite(numF4) || numF4 < 0 || numF4 > 500)) {
+    if (!salesMode && numF4 !== '' && (!isFinite(numF4) || numF4 < 0 || numF4 > 500)) {
       if (!quiet) alert('ความกว้างผิวจราจร (ข้อ 4) ต้องอยู่ระหว่าง 0 ถึง 500 เมตร');
       return;
     }
-    if (numF5 !== '' && (!isFinite(numF5) || numF5 <= 0 || numF5 > 500)) {
+    if (!salesMode && numF5 !== '' && (!isFinite(numF5) || numF5 <= 0 || numF5 > 500)) {
       if (!quiet) alert('ความกว้างเขตทาง (ข้อ 5) ต้องมากกว่า 0 และไม่เกิน 500 เมตร');
+      return;
+    }
+    var rawMarket = ($('in-sales-market-price') && $('in-sales-market-price').value || '').trim();
+    var numMarket = rawMarket !== '' ? Number(rawMarket) : '';
+    if (salesMode && numMarket !== '' && (!isFinite(numMarket) || numMarket < 0)) {
+      if (!quiet) alert('ราคาตลาดต่อ ตร.ว. ต้องเป็นตัวเลขไม่ติดลบ');
       return;
     }
     var rec = {
       unitId: currentUnit.id,
+      photoBase: currentUnit.photoBase || '',
       geometryVersion: currentUnit.gv,
       geometryHash: currentUnit.gh || '',
       packId: pack ? pack.packId || '' : '',
@@ -1446,15 +1528,18 @@
       code: currentUnit.code,
       name: currentUnit.name,
       reviewer: reviewer,
-      f1: $('in-f1').value,
-      f2: $('in-f2').value,
-      f3: $('in-f3').value,
+      f1: salesMode ? '' : $('in-f1').value,
+      f2: salesMode ? '' : $('in-f2').value,
+      f3: salesMode ? '' : $('in-f3').value,
       f4: numF4,
       f5: numF5,
-      f6: $('in-f6').value,
-      f7: $('in-f7').value,
-      f6Evidence: ($('in-f6-evidence').value || '').trim(),
-      f7Evidence: ($('in-f7-evidence').value || '').trim(),
+      f6: salesMode ? '' : $('in-f6').value,
+      f7: salesMode ? '' : $('in-f7').value,
+      f6Evidence: salesMode ? '' : ($('in-f6-evidence').value || '').trim(),
+      f7Evidence: salesMode ? '' : ($('in-f7-evidence').value || '').trim(),
+      landCondition: salesMode && $('in-sales-land-cond') ? $('in-sales-land-cond').value : '',
+      constrStatus: salesMode && $('in-sales-constr-status') ? $('in-sales-constr-status').value : '',
+      marketPricePWah: salesMode ? numMarket : '',
       note: ($('in-note').value || '').trim(),
       gpsLat: gpsFresh ? Number(gpsPos.lat.toFixed(6)) : (previous && previous.gpsLat != null ? previous.gpsLat : null),
       gpsLng: gpsFresh ? Number(gpsPos.lng.toFixed(6)) : (previous && previous.gpsLng != null ? previous.gpsLng : null),
@@ -1482,7 +1567,9 @@
       return;
     }
     $('f-save-msg').className = 'ok-box';
-    $('f-save-msg').textContent = quiet ? '✓ บันทึกร่างอัตโนมัติแล้ว' : '✓ ' + (ready ? 'เสร็จหน้างาน' : 'บันทึกร่าง') + 'หน่วย ' + (currentUnit.code || currentUnit.id) + ' ลงเครื่องแล้ว (' + countFilled(rec) + '/7 ข้อ)';
+    $('f-save-msg').textContent = quiet ? '✓ บันทึกร่างอัตโนมัติแล้ว' : (salesMode
+      ? ('✓ ' + (ready ? 'เสร็จหน้างาน' : 'บันทึกร่าง') + 'แปลง ' + (currentUnit.code || currentUnit.id) + ' ลงเครื่องแล้ว')
+      : ('✓ ' + (ready ? 'เสร็จหน้างาน' : 'บันทึกร่าง') + 'หน่วย ' + (currentUnit.code || currentUnit.id) + ' ลงเครื่องแล้ว (' + countFilled(rec) + '/7 ข้อ)'));
     $('f-save-msg').hidden = false;
     if (goBack) {
       $('view-form').hidden = true;
@@ -1661,6 +1748,7 @@
         };
         base.code=currentUnits[uid].code || base.code || '';
         base.name=currentUnits[uid].name || base.name || '';
+        if (currentUnits[uid].photoBase) base.photoBase = currentUnits[uid].photoBase;
         if (unitPhotos.length) {
           base.photos = unitPhotos;
           exportedPhotoCount += unitPhotos.length;
@@ -1670,6 +1758,7 @@
       var exportNow = new Date().toISOString();
       var payload = {
         format: 'road-field-results-v1',
+        packType: (pack && pack.packType) || 'road_units',
         schemaVersion: 2,
         exportMode: incrementalMode ? 'incremental' : 'full',
         packId: pack ? pack.packId || '' : '',
@@ -1979,7 +2068,8 @@
     saveCurrentUnit(false, false, true);
   }
   window.addEventListener('pagehide', flushAutoSave);
-  ['in-reviewer','in-f1','in-f2','in-f3','in-f4','in-f5','in-f6','in-f7','in-f6-evidence','in-f7-evidence','in-note'].forEach(function (id) {
+  ['in-reviewer','in-f1','in-f2','in-f3','in-f4','in-f5','in-f6','in-f7','in-f6-evidence','in-f7-evidence','in-sales-land-cond','in-sales-constr-status','in-sales-market-price','in-note'].forEach(function (id) {
+    if (!$(id)) return;
     $(id).addEventListener('input', scheduleDraftSave);
     $(id).addEventListener('change', scheduleDraftSave);
   });
