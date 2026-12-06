@@ -216,7 +216,9 @@
         <label><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
         <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #67e8f9;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
         <label id="layer-grid-wrap" hidden><input type="checkbox" id="layer-grid" checked> <span style="display:inline-block;width:10px;border-top:1.5px solid #94a3b8;vertical-align:middle" aria-hidden="true"></span> ระวาง</label>
-        <label id="layer-excluded-wrap" hidden><input type="checkbox" id="layer-excluded" checked> <span style="display:inline-block;width:12px;border-top:2px dashed #fb923c;vertical-align:middle" aria-hidden="true"></span> หน่วยยกเว้น</label>
+        <label id="layer-ex-a-wrap" hidden><input type="checkbox" id="layer-ex-a"> <span style="display:inline-block;width:11px;border-top:2px dashed #fb923c;vertical-align:middle" aria-hidden="true"></span> ซอยทาง</label>
+        <label id="layer-ex-w-wrap" hidden><input type="checkbox" id="layer-ex-w"> <span style="display:inline-block;width:11px;border-top:2px dashed #38bdf8;vertical-align:middle" aria-hidden="true"></span> แหล่งน้ำ</label>
+        <label id="layer-ex-o-wrap" hidden><input type="checkbox" id="layer-ex-o"> <span style="display:inline-block;width:11px;border-top:2px dashed #c084fc;vertical-align:middle" aria-hidden="true"></span> ยกเว้นอื่น</label>
         <button type="button" class="btn btn-sm" id="switch-survey-kind">สลับรายการ</button>
       </fieldset>
       <p class="muted" id="joint-pack-status" role="status"></p>
@@ -435,7 +437,9 @@
       <label><input type="checkbox" id="aerial-layer-roads" checked> <span style="display:inline-block;width:12px;border-top:3px solid #facc15" aria-hidden="true"></span> หน่วยที่ดิน</label>
       <label><input type="checkbox" id="aerial-layer-sales" checked> <span style="display:inline-block;width:12px;border-top:3px solid #67e8f9" aria-hidden="true"></span> แปลงซื้อขาย</label>
       <label id="aerial-layer-grid-wrap" hidden><input type="checkbox" id="aerial-layer-grid" checked> <span style="display:inline-block;width:12px;border-top:1.5px solid #cbd5e1" aria-hidden="true"></span> ระวาง</label>
-      <label id="aerial-layer-excluded-wrap" hidden><input type="checkbox" id="aerial-layer-excluded" checked> <span style="display:inline-block;width:12px;border-top:2px dashed #fb923c" aria-hidden="true"></span> หน่วยยกเว้น</label>
+      <label id="aerial-layer-ex-a-wrap" hidden><input type="checkbox" id="aerial-layer-ex-a"> <span style="display:inline-block;width:12px;border-top:2px dashed #fb923c" aria-hidden="true"></span> ซอยทาง</label>
+      <label id="aerial-layer-ex-w-wrap" hidden><input type="checkbox" id="aerial-layer-ex-w"> <span style="display:inline-block;width:12px;border-top:2px dashed #38bdf8" aria-hidden="true"></span> แหล่งน้ำ</label>
+      <label id="aerial-layer-ex-o-wrap" hidden><input type="checkbox" id="aerial-layer-ex-o"> <span style="display:inline-block;width:12px;border-top:2px dashed #c084fc" aria-hidden="true"></span> ยกเว้นอื่น</label>
       <label><input type="checkbox" id="aerial-layer-gps" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff" aria-hidden="true"></span> GPS ฉัน</label>
     </div>
   </div>
@@ -475,10 +479,53 @@
   var pack = null;
   var companionPack = null;
   var COMPANION_KEY = 'road_mobile_companion_v1';
-  var showRoadLayer = true, showSalesLayer = true, showGridLayer = true, showExcludedLayer = true;
+  var showRoadLayer = true, showSalesLayer = true, showGridLayer = true;
+  var showExcludedCats = { a: false, w: false, o: false };
   var overlayGrid4000 = [];
   var overlayExcludedUnits = [];
   var gridMercatorCache = new WeakMap();
+  var ringBoxCache = new WeakMap();
+  function excludedCatOf(u) {
+    if (u && (u.cat === 'a' || u.cat === 'w' || u.cat === 'o')) return u.cat;
+    var s = String((u && u.name) || '');
+    if (/ห้วย|ลำ|คลอง|แม่น้ำ|อ่าง|หนอง|บึง|สระ|ฝาย|เหมือง|น้ำ/.test(s)) return 'w';
+    if (/ซอย|ทาง|ถนน|ตรอก/.test(s)) return 'a';
+    return s ? 'o' : 'a';
+  }
+  function excludedCatCounts() {
+    var list = activeExcludedUnits();
+    var c = { a: 0, w: 0, o: 0 };
+    for (var i = 0; i < list.length; i++) c[excludedCatOf(list[i])]++;
+    return c;
+  }
+  function syncExcludedCheckboxes() {
+    var c = excludedCatCounts();
+    if ($('layer-ex-a-wrap')) $('layer-ex-a-wrap').hidden = c.a === 0;
+    if ($('layer-ex-w-wrap')) $('layer-ex-w-wrap').hidden = c.w === 0;
+    if ($('layer-ex-o-wrap')) $('layer-ex-o-wrap').hidden = c.o === 0;
+  }
+  function projectedUnitRingsWithBoxes(u) {
+    if (!u) return [];
+    var cached = ringBoxCache.get(u);
+    if (cached) return cached;
+    var rings = projectedUnitRings(u);
+    var out = [];
+    for (var ri = 0; ri < rings.length; ri++) {
+      var r = rings[ri];
+      if (r.length < 2) continue;
+      var minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+      for (var k = 0; k < r.length; k++) {
+        var rx = r[k][0], ry = r[k][1];
+        if (rx < minX) minX = rx;
+        if (rx > maxX) maxX = rx;
+        if (ry < minY) minY = ry;
+        if (ry > maxY) maxY = ry;
+      }
+      out.push({ r: r, minX: minX, minY: minY, maxX: maxX, maxY: maxY });
+    }
+    ringBoxCache.set(u, out);
+    return out;
+  }
   function saveOverlaysToIdb(grid, excluded) {
     openPhotoDb().then(function (db) {
       if (!db || !db.objectStoreNames || !db.objectStoreNames.contains('exports')) return;
@@ -488,6 +535,40 @@
         if (Array.isArray(grid) && grid.length) st.put({ id: 'overlay:grid4000', data: grid });
         if (Array.isArray(excluded) && excluded.length) st.put({ id: 'overlay:excludedUnits', data: excluded });
       } catch (e) {}
+    });
+  }
+  function savePacksToIdb(primary, companion) {
+    openPhotoDb().then(function (db) {
+      if (!db || !db.objectStoreNames || !db.objectStoreNames.contains('exports')) return;
+      try {
+        var tx = db.transaction('exports', 'readwrite');
+        var st = tx.objectStore('exports');
+        if (primary) st.put({ id: 'pack:primary', data: primary });
+        if (companion) st.put({ id: 'pack:companion', data: companion });
+        else st.delete('pack:companion');
+      } catch (e) {}
+    });
+  }
+  function loadPacksFromIdb(cb) {
+    openPhotoDb().then(function (db) {
+      if (!db || !db.objectStoreNames || !db.objectStoreNames.contains('exports')) { cb(null, null, null, null); return; }
+      try {
+        var tx = db.transaction('exports', 'readonly');
+        var st = tx.objectStore('exports');
+        var rp = st.get('pack:primary');
+        var rc = st.get('pack:companion');
+        var rg = st.get('overlay:grid4000');
+        var re = st.get('overlay:excludedUnits');
+        tx.oncomplete = function () {
+          cb(
+            rp && rp.result ? rp.result.data : null,
+            rc && rc.result ? rc.result.data : null,
+            rg && rg.result && Array.isArray(rg.result.data) ? rg.result.data : null,
+            re && re.result && Array.isArray(re.result.data) ? re.result.data : null
+          );
+        };
+        tx.onerror = tx.onabort = function () { cb(null, null, null, null); };
+      } catch (e) { cb(null, null, null, null); }
     });
   }
   function loadOverlaysFromIdb() {
@@ -504,7 +585,7 @@
           if (!overlayExcludedUnits.length && r2 && r2.result && Array.isArray(r2.result.data)) { overlayExcludedUnits = r2.result.data; changed = true; }
           if (changed) {
             if ($('layer-grid-wrap')) $('layer-grid-wrap').hidden = activeGrid4000().length === 0;
-            if ($('layer-excluded-wrap')) $('layer-excluded-wrap').hidden = activeExcludedUnits().length === 0;
+            syncExcludedCheckboxes();
             drawOverviewMap();
           }
         };
@@ -517,52 +598,68 @@
     if (companionPack && Array.isArray(companionPack.excludedUnits) && companionPack.excludedUnits.length) return companionPack.excludedUnits;
     return [];
   }
-  function drawMobileExcludedUnits(ctx, zoom, scale, topLeftX, topLeftY, viewWest, viewEast, viewNorth, viewSouth) {
+  var EXCLUDED_STYLES = {
+    a: { fill: 'rgba(251, 146, 60, 0.14)', stroke: '#fb923c', wide: 'rgba(251, 146, 60, 0.78)' },
+    w: { fill: 'rgba(56, 189, 248, 0.16)', stroke: '#38bdf8', wide: 'rgba(56, 189, 248, 0.78)' },
+    o: { fill: 'rgba(192, 132, 252, 0.14)', stroke: '#c084fc', wide: 'rgba(192, 132, 252, 0.78)' }
+  };
+  function drawMobileExcludedUnits(ctx, zoom, scale, topLeftX, topLeftY, w, h, viewWest, viewEast, viewNorth, viewSouth, enabledCats) {
+    if (!enabledCats || (!enabledCats.a && !enabledCats.w && !enabledCats.o)) return;
     var list = activeExcludedUnits();
     if (!list.length) return;
-    var minStep = zoom >= 17 ? 0.8 : (zoom >= 15 ? 1.5 : 2.5);
-    ctx.beginPath();
-    var hasAny = false;
-    for (var i = 0; i < list.length; i++) {
-      var u = list[i];
-      var b = u.bbox;
-      if (!b || b[3] < viewWest || b[1] > viewEast || b[2] < viewSouth || b[0] > viewNorth) continue;
-      var rings = projectedUnitRings(u);
-      for (var ri = 0; ri < rings.length; ri++) {
-        var ring = rings[ri];
-        if (ring.length < 2) continue;
-        hasAny = true;
-        var lx = ring[0][0] * scale - topLeftX;
-        var ly = ring[0][1] * scale - topLeftY;
-        ctx.moveTo(lx, ly);
-        for (var k = 1; k < ring.length; k++) {
-          var px = ring[k][0] * scale - topLeftX;
-          var py = ring[k][1] * scale - topLeftY;
-          if (Math.abs(px - lx) < minStep && Math.abs(py - ly) < minStep) continue;
-          ctx.lineTo(px, py);
-          lx = px; ly = py;
+    var minStep = zoom >= 17 ? 0.9 : (zoom >= 15 ? 1.8 : 3.0);
+    var vMinX = (topLeftX - 16) / scale, vMaxX = (topLeftX + w + 16) / scale;
+    var vMinY = (topLeftY - 16) / scale, vMaxY = (topLeftY + h + 16) / scale;
+    var cats = ['w', 'o', 'a'];
+    for (var ci = 0; ci < cats.length; ci++) {
+      var cat = cats[ci];
+      if (!enabledCats[cat]) continue;
+      ctx.beginPath();
+      var hasAny = false;
+      for (var i = 0; i < list.length; i++) {
+        var u = list[i];
+        if (excludedCatOf(u) !== cat) continue;
+        var b = u.bbox;
+        if (!b || b[3] < viewWest || b[1] > viewEast || b[2] < viewSouth || b[0] > viewNorth) continue;
+        var rBoxes = projectedUnitRingsWithBoxes(u);
+        for (var ri = 0; ri < rBoxes.length; ri++) {
+          var rb = rBoxes[ri];
+          if (rb.maxX < vMinX || rb.minX > vMaxX || rb.maxY < vMinY || rb.minY > vMaxY) continue;
+          var ring = rb.r;
+          hasAny = true;
+          var lx = ring[0][0] * scale - topLeftX;
+          var ly = ring[0][1] * scale - topLeftY;
+          ctx.moveTo(lx, ly);
+          for (var k = 1; k < ring.length; k++) {
+            var px = ring[k][0] * scale - topLeftX;
+            var py = ring[k][1] * scale - topLeftY;
+            if (Math.abs(px - lx) < minStep && Math.abs(py - ly) < minStep) continue;
+            ctx.lineTo(px, py);
+            lx = px; ly = py;
+          }
+          ctx.closePath();
         }
-        ctx.closePath();
       }
+      if (!hasAny) continue;
+      var st = EXCLUDED_STYLES[cat];
+      ctx.save();
+      ctx.fillStyle = st.fill;
+      ctx.fill('evenodd');
+      if (zoom >= 14) {
+        ctx.setLineDash([5, 4]);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.62)';
+        ctx.stroke();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = st.stroke;
+        ctx.stroke();
+      } else {
+        ctx.lineWidth = 1.3;
+        ctx.strokeStyle = st.wide;
+        ctx.stroke();
+      }
+      ctx.restore();
     }
-    if (!hasAny) return;
-    ctx.save();
-    ctx.fillStyle = 'rgba(251, 146, 60, 0.12)';
-    ctx.fill('evenodd');
-    if (zoom >= 14) {
-      ctx.setLineDash([5, 4]);
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
-      ctx.stroke();
-      ctx.lineWidth = 1.8;
-      ctx.strokeStyle = '#fb923c';
-      ctx.stroke();
-    } else {
-      ctx.lineWidth = 1.3;
-      ctx.strokeStyle = 'rgba(251, 146, 60, 0.72)';
-      ctx.stroke();
-    }
-    ctx.restore();
   }
   function activeGrid4000() {
     if (overlayGrid4000.length) return overlayGrid4000;
@@ -890,7 +987,7 @@
   async function showHistory(){
     var box=$('photo-export-history');if(!box)return;var token=++historyToken;
     var db=await openPhotoDb();if(!db)return;
-    var history=await new Promise(function(resolve,reject){var items=[];var tx=db.transaction('exports','readonly'),req=tx.objectStore('exports').openCursor();req.onsuccess=function(){var c=req.result;if(!c)return;var p=c.value;if(p.id!=='current' && String(p.id||'').indexOf('overlay:')!==0)items.push({id:p.id,date:p.createdAt,count:p.parts.length});c.continue();};tx.oncomplete=function(){resolve(items);};tx.onerror=tx.onabort=reject;});
+    var history=await new Promise(function(resolve,reject){var items=[];var tx=db.transaction('exports','readonly'),req=tx.objectStore('exports').openCursor();req.onsuccess=function(){var c=req.result;if(!c)return;var p=c.value;if(p.id!=='current' && String(p.id||'').indexOf('overlay:')!==0 && String(p.id||'').indexOf('pack:')!==0)items.push({id:p.id,date:p.createdAt,count:p.parts.length});c.continue();};tx.oncomplete=function(){resolve(items);};tx.onerror=tx.onabort=reject;});
     if(token!==historyToken)return;box.innerHTML='';
     history.sort(function(a,b){return String(b.date).localeCompare(String(a.date));});
     for(var item of history){var b=document.createElement('button');b.type='button';b.className='btn btn-sec btn-sm export-part-btn';var dtLbl=item.date;try{dtLbl=new Date(item.date).toLocaleString('th-TH');}catch(e){}b.textContent='ทำต่อรอบ '+dtLbl+' · '+item.count+' ชุด';b.onclick=(function(id){return function(){selectPlan(id).catch(function(e){alert(e.message);});};})(item.id);box.appendChild(b);}
@@ -1449,16 +1546,24 @@
       };
       var slimNext = stripOverlays(nextPack);
       var slimComp = stripOverlays(candidateCompanion);
+      var hasIdb = typeof indexedDB !== 'undefined' && !!indexedDB;
+      if (hasIdb) savePacksToIdb(slimNext, slimComp);
       var keys = [PACK_KEY, COMPANION_KEY, PACK_STATE_KEY];
       var oldValues = keys.map(function(k) { return localStorage.getItem(k); });
       try {
         localStorage.setItem(PACK_KEY, JSON.stringify(slimNext));
         if (slimComp) localStorage.setItem(COMPANION_KEY, JSON.stringify(slimComp));
         else if (localStorage.getItem(COMPANION_KEY)) localStorage.removeItem(COMPANION_KEY);
-        localStorage.setItem(PACK_STATE_KEY, JSON.stringify({mode:'manual',packId:nextPack.packId || ''}));
+        localStorage.setItem(PACK_STATE_KEY, JSON.stringify({mode:'manual',packId:nextPack.packId || '',storage:'ls'}));
       } catch(e) {
-        keys.forEach(function(k,i) { try { if(oldValues[i] === null) localStorage.removeItem(k); else localStorage.setItem(k,oldValues[i]); } catch(ignore) {} });
-        throw new Error('เก็บชุดข้อมูลไม่สำเร็จ อาจมีพื้นที่ไม่พอ ชุดเดิมยังเปิดอยู่: ' + e.message);
+        if (!hasIdb) {
+          keys.forEach(function(k,i) { try { if(oldValues[i] === null) localStorage.removeItem(k); else localStorage.setItem(k,oldValues[i]); } catch(ignore) {} });
+          throw new Error('เก็บชุดข้อมูลไม่สำเร็จ อาจมีพื้นที่ไม่พอ ชุดเดิมยังเปิดอยู่: ' + e.message);
+        }
+        // localStorage full (5MB cap): free PACK_KEY/COMPANION_KEY so surveys always have room; IndexedDB holds the packs
+        try { localStorage.removeItem(PACK_KEY); } catch(ignore) {}
+        try { localStorage.removeItem(COMPANION_KEY); } catch(ignore) {}
+        try { localStorage.setItem(PACK_STATE_KEY, JSON.stringify({mode:'manual',packId:nextPack.packId || '',storage:'idb'})); } catch(ignore) {}
       }
       if (nextGrid) overlayGrid4000 = nextGrid;
       if (nextExcl) overlayExcludedUnits = nextExcl;
@@ -1472,7 +1577,7 @@
     companionPack = candidateCompanion;
     ovPickedUnit = null;
     if ($('layer-grid-wrap')) $('layer-grid-wrap').hidden = activeGrid4000().length === 0;
-    if ($('layer-excluded-wrap')) $('layer-excluded-wrap').hidden = activeExcludedUnits().length === 0;
+    syncExcludedCheckboxes();
     $('map-pick-banner').hidden = true;
     currentUnit = null;
     $('view-form').hidden = true;
@@ -1665,10 +1770,8 @@
     if (showGridLayer) {
       drawMobileGrid4000(ctx, scale, topLeftX, topLeftY, viewWest, viewEast, viewNorth, viewSouth, mapBgMode !== 'plain');
     }
-    // 1c. Optional Excluded Road Units (reference-only orange dashed lines, e.g. ซอยทาง)
-    if (showExcludedLayer) {
-      drawMobileExcludedUnits(ctx, zoom, scale, topLeftX, topLeftY, viewWest, viewEast, viewNorth, viewSouth);
-    }
+    // 1c. Optional Excluded Road Units by category (ซอยทาง=orange, แหล่งน้ำ=blue, อื่น=purple)
+    drawMobileExcludedUnits(ctx, zoom, scale, topLeftX, topLeftY, w, h, viewWest, viewEast, viewNorth, viewSouth, showExcludedCats);
 
     // 2. Batched Road & Parcel layers (grouped by fill/stroke style for 60fps mobile panning)
     if (pack && pack.units) {
@@ -1676,23 +1779,27 @@
       var visibleMapUnits = mapUnits();
       var buckets = Object.create(null);
       var bucketOrder = [];
+      var vMinX = (topLeftX - 16) / scale, vMaxX = (topLeftX + w + 16) / scale;
+      var vMinY = (topLeftY - 16) / scale, vMaxY = (topLeftY + h + 16) / scale;
       for (var i = 0; i < visibleMapUnits.length; i++) {
         var u = visibleMapUnits[i];
         if (highlightUnit && u.id === highlightUnit.id) continue;
         if (!u.bbox || u.bbox[3] < viewWest || u.bbox[1] > viewEast || u.bbox[2] < viewSouth || u.bbox[0] > viewNorth) continue;
-        var rings = projectedUnitRings(u);
-        if (!rings.length) continue;
+        var rBoxes = projectedUnitRingsWithBoxes(u);
+        if (!rBoxes.length) continue;
         var savedMapSurvey = (companionUnitSet.has(u)) ? companionSurveys[u.id] : surveys[u.id];
         var progress = cachedUnitProgress(u, savedMapSurvey, photoCountsByUnit[u.id] || 0);
         var bKey = progress.fill + '|' + progress.stroke;
         var bucket = buckets[bKey];
-        if (!bucket) {
-          bucket = { fill: progress.fill, stroke: progress.stroke, rings: [] };
-          buckets[bKey] = bucket;
-          bucketOrder.push(bucket);
-        }
-        for (var ri = 0; ri < rings.length; ri++) {
-          if (rings[ri].length >= 2) bucket.rings.push(rings[ri]);
+        for (var ri = 0; ri < rBoxes.length; ri++) {
+          var rb = rBoxes[ri];
+          if (rb.maxX < vMinX || rb.minX > vMaxX || rb.maxY < vMinY || rb.minY > vMaxY) continue;
+          if (!bucket) {
+            bucket = { fill: progress.fill, stroke: progress.stroke, rings: [] };
+            buckets[bKey] = bucket;
+            bucketOrder.push(bucket);
+          }
+          bucket.rings.push(rb.r);
         }
       }
       var drawHalo = zoom >= 14;
@@ -2568,7 +2675,7 @@
     var aerialShowRoads = true;
     var aerialShowSales = true;
     var aerialShowGrid = true;
-    var aerialShowExcluded = true;
+    var aerialShowExcludedCats = { a: false, w: false, o: false };
     var aerialShowGps = true;
     function renderAerialNow(fitUnit) {
       var canvas = $('aerial-canvas');
@@ -2622,9 +2729,7 @@
       if (aerialShowGrid) {
         drawMobileGrid4000(ctx, scale, topLeftX, topLeftY, viewWest, viewEast, viewNorth, viewSouth, true);
       }
-      if (aerialShowExcluded) {
-        drawMobileExcludedUnits(ctx, zoom, scale, topLeftX, topLeftY, viewWest, viewEast, viewNorth, viewSouth);
-      }
+      drawMobileExcludedUnits(ctx, zoom, scale, topLeftX, topLeftY, w, h, viewWest, viewEast, viewNorth, viewSouth, aerialShowExcludedCats);
       var ctxPacks = [pack, companionPack].filter(function (p) { return p && Array.isArray(p.units); });
       var drawHalo = zoom >= 14;
       for (var pi = 0; pi < ctxPacks.length; pi++) {
@@ -2710,14 +2815,19 @@
       aerialShowRoads = true;
       aerialShowSales = isSalesTarget;
       aerialShowGrid = activeGrid4000().length > 0;
-      aerialShowExcluded = activeExcludedUnits().length > 0;
+      aerialShowExcludedCats = Object.assign({}, showExcludedCats);
       aerialShowGps = true;
+      var exC = excludedCatCounts();
       if ($('aerial-layer-roads')) $('aerial-layer-roads').checked = aerialShowRoads;
       if ($('aerial-layer-sales')) $('aerial-layer-sales').checked = aerialShowSales;
       if ($('aerial-layer-grid-wrap')) $('aerial-layer-grid-wrap').hidden = activeGrid4000().length === 0;
       if ($('aerial-layer-grid')) $('aerial-layer-grid').checked = aerialShowGrid;
-      if ($('aerial-layer-excluded-wrap')) $('aerial-layer-excluded-wrap').hidden = activeExcludedUnits().length === 0;
-      if ($('aerial-layer-excluded')) $('aerial-layer-excluded').checked = aerialShowExcluded;
+      if ($('aerial-layer-ex-a-wrap')) $('aerial-layer-ex-a-wrap').hidden = exC.a === 0;
+      if ($('aerial-layer-ex-w-wrap')) $('aerial-layer-ex-w-wrap').hidden = exC.w === 0;
+      if ($('aerial-layer-ex-o-wrap')) $('aerial-layer-ex-o-wrap').hidden = exC.o === 0;
+      if ($('aerial-layer-ex-a')) $('aerial-layer-ex-a').checked = aerialShowExcludedCats.a;
+      if ($('aerial-layer-ex-w')) $('aerial-layer-ex-w').checked = aerialShowExcludedCats.w;
+      if ($('aerial-layer-ex-o')) $('aerial-layer-ex-o').checked = aerialShowExcludedCats.o;
       if ($('aerial-layer-gps')) $('aerial-layer-gps').checked = aerialShowGps;
       $('aerial-modal').hidden = false;
       if ($('aerial-toast')) { $('aerial-toast').textContent = (currentUnit.code || currentUnit.id) + ' · จัดมุมแล้วกดแคป'; $('aerial-toast').hidden = false; }
@@ -2729,7 +2839,9 @@
     if ($('aerial-layer-roads')) $('aerial-layer-roads').onchange = function () { aerialShowRoads = this.checked; renderAerialNow(false); };
     if ($('aerial-layer-sales')) $('aerial-layer-sales').onchange = function () { aerialShowSales = this.checked; renderAerialNow(false); };
     if ($('aerial-layer-grid')) $('aerial-layer-grid').onchange = function () { aerialShowGrid = this.checked; renderAerialNow(false); };
-    if ($('aerial-layer-excluded')) $('aerial-layer-excluded').onchange = function () { aerialShowExcluded = this.checked; renderAerialNow(false); };
+    if ($('aerial-layer-ex-a')) $('aerial-layer-ex-a').onchange = function () { aerialShowExcludedCats.a = this.checked; renderAerialNow(false); };
+    if ($('aerial-layer-ex-w')) $('aerial-layer-ex-w').onchange = function () { aerialShowExcludedCats.w = this.checked; renderAerialNow(false); };
+    if ($('aerial-layer-ex-o')) $('aerial-layer-ex-o').onchange = function () { aerialShowExcludedCats.o = this.checked; renderAerialNow(false); };
     if ($('aerial-layer-gps')) $('aerial-layer-gps').onchange = function () { aerialShowGps = this.checked; renderAerialNow(false); };
     bindCanvasNav($('aerial-canvas'), function () { return aerialView; }, function () { renderAerialNow(false); }, null);
     if ($('btn-open-aerial')) $('btn-open-aerial').onclick = openAerialModal;
@@ -2779,7 +2891,10 @@
   $('layer-roads').onchange = function() { showRoadLayer = this.checked; ovPickedUnit = null; $('map-pick-banner').hidden = true; drawOverviewMap(); };
   $('layer-sales').onchange = function() { showSalesLayer = this.checked; ovPickedUnit = null; $('map-pick-banner').hidden = true; drawOverviewMap(); };
   if ($('layer-grid')) $('layer-grid').onchange = function() { showGridLayer = this.checked; drawOverviewMap(); if (currentUnit && !$('view-form').hidden) drawMiniMap(currentUnit, false); };
-  if ($('layer-excluded')) $('layer-excluded').onchange = function() { showExcludedLayer = this.checked; drawOverviewMap(); if (currentUnit && !$('view-form').hidden) drawMiniMap(currentUnit, false); };
+  ['a', 'w', 'o'].forEach(function (cat) {
+    var el = $('layer-ex-' + cat);
+    if (el) el.onchange = function () { showExcludedCats[cat] = this.checked; drawOverviewMap(); if (currentUnit && !$('view-form').hidden) drawMiniMap(currentUnit, false); };
+  });
   $('switch-survey-kind').onclick = function() { if (companionPack) { try { setPack(companionPack, true); } catch(e) { alert(e.message); return; } localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'manual', packId: pack.packId || '' })); refreshPhotoCounts(function() { renderList(); }); } };
   function closeToolsMenu() { $('mobile-tools-menu').removeAttribute('open'); }
   $('mobile-tools-menu').onclick = function(ev) { if(ev.target === this) closeToolsMenu(); };
@@ -2991,6 +3106,18 @@
   if (bootState && bootState.mode === 'manual' && storedPack && storedPack.units) {
     try { setPack(storedPack, false); }
     catch (e) { alert('ชุดสำรวจที่เคยเก็บในเครื่องอ่านไม่ได้ กรุณาโหลดไฟล์ชุดสำรวจอีกครั้ง'); $('pack-loader-card').hidden = false; renderList(); }
+  } else if (bootState && bootState.mode === 'manual' && (!storedPack || bootState.storage === 'idb')) {
+    loadPacksFromIdb(function (idbPrimary, idbComp, idbGrid, idbExcl) {
+      if (idbGrid) overlayGrid4000 = idbGrid;
+      if (idbExcl) overlayExcludedUnits = idbExcl;
+      if (idbPrimary && idbPrimary.units) {
+        try { setPack(idbPrimary, false, idbComp || undefined); }
+        catch (e) { alert('ชุดสำรวจที่เคยเก็บในเครื่องอ่านไม่ได้ กรุณาโหลดไฟล์ชุดสำรวจอีกครั้ง'); $('pack-loader-card').hidden = false; renderList(); }
+      } else {
+        $('pack-loader-card').hidden = false;
+        renderList();
+      }
+    });
   } else if (bootState && bootState.mode === 'cleared' && (!EMBEDDED_PACK || !EMBEDDED_PACK.packId || EMBEDDED_PACK.packId === bootState.embeddedPackId)) {
     $('pack-loader-card').hidden = false;
     renderList();
