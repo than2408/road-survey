@@ -216,6 +216,7 @@
         <label><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
         <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #67e8f9;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
         <label id="layer-grid-wrap" hidden><input type="checkbox" id="layer-grid" checked> <span style="display:inline-block;width:10px;border-top:1.5px solid #94a3b8;vertical-align:middle" aria-hidden="true"></span> ระวาง</label>
+        <label id="layer-excluded-wrap" hidden><input type="checkbox" id="layer-excluded" checked> <span style="display:inline-block;width:12px;border-top:2px dashed #fb923c;vertical-align:middle" aria-hidden="true"></span> หน่วยยกเว้น</label>
         <button type="button" class="btn btn-sm" id="switch-survey-kind">สลับรายการ</button>
       </fieldset>
       <p class="muted" id="joint-pack-status" role="status"></p>
@@ -434,6 +435,7 @@
       <label><input type="checkbox" id="aerial-layer-roads" checked> <span style="display:inline-block;width:12px;border-top:3px solid #facc15" aria-hidden="true"></span> หน่วยที่ดิน</label>
       <label><input type="checkbox" id="aerial-layer-sales" checked> <span style="display:inline-block;width:12px;border-top:3px solid #67e8f9" aria-hidden="true"></span> แปลงซื้อขาย</label>
       <label id="aerial-layer-grid-wrap" hidden><input type="checkbox" id="aerial-layer-grid" checked> <span style="display:inline-block;width:12px;border-top:1.5px solid #cbd5e1" aria-hidden="true"></span> ระวาง</label>
+      <label id="aerial-layer-excluded-wrap" hidden><input type="checkbox" id="aerial-layer-excluded" checked> <span style="display:inline-block;width:12px;border-top:2px dashed #fb923c" aria-hidden="true"></span> หน่วยยกเว้น</label>
       <label><input type="checkbox" id="aerial-layer-gps" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff" aria-hidden="true"></span> GPS ฉัน</label>
     </div>
   </div>
@@ -473,8 +475,47 @@
   var pack = null;
   var companionPack = null;
   var COMPANION_KEY = 'road_mobile_companion_v1';
-  var showRoadLayer = true, showSalesLayer = true, showGridLayer = true;
+  var showRoadLayer = true, showSalesLayer = true, showGridLayer = true, showExcludedLayer = true;
   var gridMercatorCache = new WeakMap();
+  function activeExcludedUnits() {
+    if (pack && Array.isArray(pack.excludedUnits) && pack.excludedUnits.length) return pack.excludedUnits;
+    if (companionPack && Array.isArray(companionPack.excludedUnits) && companionPack.excludedUnits.length) return companionPack.excludedUnits;
+    return [];
+  }
+  function drawMobileExcludedUnits(ctx, zoom, scale, topLeftX, topLeftY, viewWest, viewEast, viewNorth, viewSouth) {
+    var list = activeExcludedUnits();
+    if (!list.length) return;
+    ctx.beginPath();
+    var hasAny = false;
+    for (var i = 0; i < list.length; i++) {
+      var u = list[i];
+      var b = u.bbox;
+      if (!b || b[3] < viewWest || b[1] > viewEast || b[2] < viewSouth || b[0] > viewNorth) continue;
+      var rings = projectedUnitRings(u);
+      for (var ri = 0; ri < rings.length; ri++) {
+        var ring = rings[ri];
+        if (ring.length < 2) continue;
+        hasAny = true;
+        ctx.moveTo(ring[0][0] * scale - topLeftX, ring[0][1] * scale - topLeftY);
+        for (var k = 1; k < ring.length; k++) ctx.lineTo(ring[k][0] * scale - topLeftX, ring[k][1] * scale - topLeftY);
+        ctx.closePath();
+      }
+    }
+    if (!hasAny) return;
+    ctx.save();
+    ctx.fillStyle = 'rgba(251, 146, 60, 0.12)';
+    ctx.fill();
+    ctx.setLineDash([5, 4]);
+    if (zoom >= 14) {
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
+      ctx.stroke();
+    }
+    ctx.lineWidth = zoom >= 14 ? 1.8 : 1.4;
+    ctx.strokeStyle = '#fb923c';
+    ctx.stroke();
+    ctx.restore();
+  }
   function activeGrid4000() {
     if (pack && Array.isArray(pack.grid4000) && pack.grid4000.length) return pack.grid4000;
     if (companionPack && Array.isArray(companionPack.grid4000) && companionPack.grid4000.length) return companionPack.grid4000;
@@ -1361,6 +1402,7 @@
     companionPack = candidateCompanion;
     ovPickedUnit = null;
     if ($('layer-grid-wrap')) $('layer-grid-wrap').hidden = activeGrid4000().length === 0;
+    if ($('layer-excluded-wrap')) $('layer-excluded-wrap').hidden = activeExcludedUnits().length === 0;
     $('map-pick-banner').hidden = true;
     currentUnit = null;
     $('view-form').hidden = true;
@@ -1552,6 +1594,10 @@
     // 1b. Optional 1:4000 UTM Grid (subtle lines + compact UTMMAP3 label)
     if (showGridLayer) {
       drawMobileGrid4000(ctx, scale, topLeftX, topLeftY, viewWest, viewEast, viewNorth, viewSouth, mapBgMode !== 'plain');
+    }
+    // 1c. Optional Excluded Road Units (reference-only orange dashed lines, e.g. ซอยทาง)
+    if (showExcludedLayer) {
+      drawMobileExcludedUnits(ctx, zoom, scale, topLeftX, topLeftY, viewWest, viewEast, viewNorth, viewSouth);
     }
 
     // 2. Batched Road & Parcel layers (grouped by fill/stroke style for 60fps mobile panning)
@@ -2447,6 +2493,7 @@
     var aerialShowRoads = true;
     var aerialShowSales = true;
     var aerialShowGrid = true;
+    var aerialShowExcluded = true;
     var aerialShowGps = true;
     function renderAerialNow(fitUnit) {
       var canvas = $('aerial-canvas');
@@ -2499,6 +2546,9 @@
       var viewSouth = worldYToLat(topLeftY + h + 32, zoom);
       if (aerialShowGrid) {
         drawMobileGrid4000(ctx, scale, topLeftX, topLeftY, viewWest, viewEast, viewNorth, viewSouth, true);
+      }
+      if (aerialShowExcluded) {
+        drawMobileExcludedUnits(ctx, zoom, scale, topLeftX, topLeftY, viewWest, viewEast, viewNorth, viewSouth);
       }
       var ctxPacks = [pack, companionPack].filter(function (p) { return p && Array.isArray(p.units); });
       var drawHalo = zoom >= 14;
@@ -2585,11 +2635,14 @@
       aerialShowRoads = true;
       aerialShowSales = isSalesTarget;
       aerialShowGrid = activeGrid4000().length > 0;
+      aerialShowExcluded = activeExcludedUnits().length > 0;
       aerialShowGps = true;
       if ($('aerial-layer-roads')) $('aerial-layer-roads').checked = aerialShowRoads;
       if ($('aerial-layer-sales')) $('aerial-layer-sales').checked = aerialShowSales;
       if ($('aerial-layer-grid-wrap')) $('aerial-layer-grid-wrap').hidden = activeGrid4000().length === 0;
       if ($('aerial-layer-grid')) $('aerial-layer-grid').checked = aerialShowGrid;
+      if ($('aerial-layer-excluded-wrap')) $('aerial-layer-excluded-wrap').hidden = activeExcludedUnits().length === 0;
+      if ($('aerial-layer-excluded')) $('aerial-layer-excluded').checked = aerialShowExcluded;
       if ($('aerial-layer-gps')) $('aerial-layer-gps').checked = aerialShowGps;
       $('aerial-modal').hidden = false;
       if ($('aerial-toast')) { $('aerial-toast').textContent = (currentUnit.code || currentUnit.id) + ' · จัดมุมแล้วกดแคป'; $('aerial-toast').hidden = false; }
@@ -2601,6 +2654,7 @@
     if ($('aerial-layer-roads')) $('aerial-layer-roads').onchange = function () { aerialShowRoads = this.checked; renderAerialNow(false); };
     if ($('aerial-layer-sales')) $('aerial-layer-sales').onchange = function () { aerialShowSales = this.checked; renderAerialNow(false); };
     if ($('aerial-layer-grid')) $('aerial-layer-grid').onchange = function () { aerialShowGrid = this.checked; renderAerialNow(false); };
+    if ($('aerial-layer-excluded')) $('aerial-layer-excluded').onchange = function () { aerialShowExcluded = this.checked; renderAerialNow(false); };
     if ($('aerial-layer-gps')) $('aerial-layer-gps').onchange = function () { aerialShowGps = this.checked; renderAerialNow(false); };
     bindCanvasNav($('aerial-canvas'), function () { return aerialView; }, function () { renderAerialNow(false); }, null);
     if ($('btn-open-aerial')) $('btn-open-aerial').onclick = openAerialModal;
@@ -2650,6 +2704,7 @@
   $('layer-roads').onchange = function() { showRoadLayer = this.checked; ovPickedUnit = null; $('map-pick-banner').hidden = true; drawOverviewMap(); };
   $('layer-sales').onchange = function() { showSalesLayer = this.checked; ovPickedUnit = null; $('map-pick-banner').hidden = true; drawOverviewMap(); };
   if ($('layer-grid')) $('layer-grid').onchange = function() { showGridLayer = this.checked; drawOverviewMap(); if (currentUnit && !$('view-form').hidden) drawMiniMap(currentUnit, false); };
+  if ($('layer-excluded')) $('layer-excluded').onchange = function() { showExcludedLayer = this.checked; drawOverviewMap(); if (currentUnit && !$('view-form').hidden) drawMiniMap(currentUnit, false); };
   $('switch-survey-kind').onclick = function() { if (companionPack) { try { setPack(companionPack, true); } catch(e) { alert(e.message); return; } localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'manual', packId: pack.packId || '' })); refreshPhotoCounts(function() { renderList(); }); } };
   function closeToolsMenu() { $('mobile-tools-menu').removeAttribute('open'); }
   $('mobile-tools-menu').onclick = function(ev) { if(ev.target === this) closeToolsMenu(); };
