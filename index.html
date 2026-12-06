@@ -421,7 +421,7 @@
     <button type="button" class="map-ctrl-btn" id="btn-aerial-center" aria-label="จัดกึ่งกลาง">⌖</button>
   </div>
   <div class="aerial-ctrl-bottom">
-    <button type="button" class="btn" id="btn-aerial-capture">📸 แคปภาพทางอากาศ (_แคป)</button>
+    <button type="button" class="btn" id="btn-aerial-capture">📸 แคปภาพถ่ายทางอากาศ</button>
   </div>
 </div>
 
@@ -746,22 +746,22 @@
     try {
       var db = await openPhotoDb(); if (!db) throw Error('เปิดที่เก็บภาพไม่ได้');
       var existing = await new Promise(function (resolve) { getUnitPhotos(unit.id, resolve); });
-      var seq = existing.reduce(function (n, p) { return Math.max(n, p.seq || 0); }, 0) + 1;
+      var existingAerial = existing.filter(function (p) { return p.captureKind === 'aerial' || /_ภาพถ่ายทางอากาศ|_แคป/i.test(String(p.filename || '')); }).length;
       var mime = await tools.imageType(blob);
       await capacity(blob.size + 1048576);
       var cleanBlob = blob.slice(0, blob.size, mime);
       var originalHash = await tools.sha(cleanBlob);
       var preview = await thumbnail(cleanBlob);
       var baseName = unit.photoBase ? tools.component(unit.photoBase) : tools.component([unit.code || unit.id, unit.name || ''].filter(Boolean).join('_'));
-      var suffixTag = (opts && opts.suffixTag) ? ('_' + tools.component(opts.suffixTag)) : '_แคป';
+      var suffixTag = (opts && opts.suffixTag) ? ('_' + tools.component(opts.suffixTag)) : '_ภาพถ่ายทางอากาศ';
       var suffix = mime === 'image/png' ? '.png' : mime === 'image/webp' ? '.webp' : '.jpg';
-      var filename = baseName + suffixTag + '_' + String(seq).padStart(3, '0') + suffix;
-      var id = unit.id + '_' + Date.now() + '_' + Math.random().toString(36).slice(2) + '_' + seq;
+      var filename = baseName + suffixTag + (existingAerial > 0 ? ('_' + (existingAerial + 1)) : '') + suffix;
+      var id = unit.id + '_' + Date.now() + '_' + Math.random().toString(36).slice(2) + '_aerial_' + (existingAerial + 1);
       var fresh = position && Date.now() - Date.parse(position.at) < 300000;
       var rec = {
         id: id, unitId: unit.id, geometryVersion: unit.gv, geometryHash: unit.gh || '', packId: localPack.packId || '',
         code: unit.code || '', name: unit.name || '', photoBase: unit.photoBase || '', branch: unit.br || localPack.branch || '',
-        seq: seq, captureKind: (opts && opts.captureKind) || 'aerial',
+        seq: 0, captureKind: (opts && opts.captureKind) || 'aerial',
         filename: filename, bytes: cleanBlob.size, mime: mime, originalSha256: originalHash, thumbnailBlob: preview,
         takenAt: new Date().toISOString(), gpsLat: fresh ? position.lat : null, gpsLng: fresh ? position.lng : null,
         gpsAccuracyM: fresh ? position.acc : null, locationSource: pin ? 'manual_pin' : fresh ? 'device_gps' : 'none',
@@ -894,8 +894,10 @@
         var blob=await original(photoId);var mime=await tools.imageType(blob);var hash=await tools.sha(blob);
         if(ph.originalSha256 && hash!==ph.originalSha256)throw Error('ภาพในมือถือเสียหรือเปลี่ยนหลังบันทึก: '+ph.filename);
         var ext=mime==='image/png'?'.png':mime==='image/webp'?'.webp':'.jpg';
-        var capTag=(ph.captureKind==='aerial' || String(ph.filename || '').indexOf('_แคป')>=0)?'_แคป':'';
-        var name=tools.component(base+capTag+'_'+String(ph.seq || count+1).padStart(3,'0')+'_'+hash.slice(0,12)+ext);
+        var isAerial=ph.captureKind==='aerial' || /_ภาพถ่ายทางอากาศ|_แคป/i.test(String(ph.filename || ''));
+        var name=isAerial
+          ? tools.component(base+'_ภาพถ่ายทางอากาศ_'+hash.slice(0,12)+ext)
+          : tools.component(base+'_'+String(ph.seq || count+1).padStart(3,'0')+'_'+hash.slice(0,12)+ext);
         var path=tools.safePath('photos/'+base+'__'+unitTag+'/'+name);
         ph.filename=name;ph.path=path;ph.sha256=hash;ph.bytes=blob.size;ph.mime=mime;delete ph._photoId;
         entries.push({path:path,blob:blob});count++;
@@ -2372,21 +2374,21 @@
       try {
         canvas.toBlob(function (blob) {
           if (!blob) {
-            capBtn.disabled = false; capBtn.textContent = '📸 แคปภาพทางอากาศ (_แคป)';
+            capBtn.disabled = false; capBtn.textContent = '📸 แคปภาพถ่ายทางอากาศ';
             alert('สร้างไฟล์ภาพไม่สำเร็จ กรุณารอให้ภาพดาวเทียมโหลดครบแล้วลองใหม่');
             return;
           }
-          mobilePhotos.saveCapturedBlob(blob, { suffixTag: 'แคป', captureKind: 'aerial' }).then(function (rec) {
-            capBtn.disabled = false; capBtn.textContent = '📸 แคปภาพทางอากาศ (_แคป)';
+          mobilePhotos.saveCapturedBlob(blob, { suffixTag: 'ภาพถ่ายทางอากาศ', captureKind: 'aerial' }).then(function (rec) {
+            capBtn.disabled = false; capBtn.textContent = '📸 แคปภาพถ่ายทางอากาศ';
             if ($('aerial-toast')) { $('aerial-toast').textContent = '✓ บันทึกแล้ว: ' + rec.filename; $('aerial-toast').hidden = false; }
             setTimeout(closeAerialModal, 700);
           }).catch(function (err) {
-            capBtn.disabled = false; capBtn.textContent = '📸 แคปภาพทางอากาศ (_แคป)';
+            capBtn.disabled = false; capBtn.textContent = '📸 แคปภาพถ่ายทางอากาศ';
             alert('บันทึกภาพทางอากาศไม่สำเร็จ: ' + err.message);
           });
         }, 'image/jpeg', 0.92);
       } catch (e) {
-        capBtn.disabled = false; capBtn.textContent = '📸 แคปภาพทางอากาศ (_แคป)';
+        capBtn.disabled = false; capBtn.textContent = '📸 แคปภาพถ่ายทางอากาศ';
         alert('ไม่สามารถแคปภาพได้: ' + e.message);
       }
     };
