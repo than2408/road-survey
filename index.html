@@ -107,9 +107,10 @@
   .aerial-ctrl-top { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 6px; z-index: 201; }
   .aerial-ctrl-bottom { position: fixed; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; justify-content: center; gap: 8px; z-index: 201; pointer-events: none; }
   .aerial-ctrl-bottom button { pointer-events: auto; box-shadow: 0 4px 16px rgba(0,0,0,0.45); }
-  .aerial-toast { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: 12px; max-width: calc(100vw - 84px); background: rgba(15,23,42,0.82); color: #fff; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; z-index: 201; pointer-events: none; }
-  .aerial-layers { position: fixed; top: calc(48px + env(safe-area-inset-top, 0px)); left: 12px; display: flex; align-items: center; gap: 10px; background: rgba(15,23,42,0.82); color: #fff; padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; z-index: 201; }
-  .aerial-layers label { display: inline-flex; align-items: center; gap: 4px; margin: 0; color: #fff; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+  .aerial-top-left { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); left: 10px; right: 74px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; z-index: 201; pointer-events: none; }
+  .aerial-toast { max-width: 100%; background: rgba(15,23,42,0.82); color: #fff; padding: 5px 9px; border-radius: 8px; font-size: 11.5px; font-weight: 700; }
+  .aerial-layers { max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; background: rgba(15,23,42,0.82); color: #fff; padding: 5px 9px; border-radius: 8px; font-size: 11.5px; font-weight: 700; pointer-events: auto; }
+  .aerial-layers label { display: inline-flex; align-items: center; gap: 4px; margin: 0; color: #fff; font-size: 11.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
   .aerial-layers input { width: auto; min-height: auto; margin: 0; accent-color: #22c55e; }
   .photo-lightbox { position: fixed; inset: 0; z-index: 250; background: rgba(15, 23, 42, 0.96); display: flex; flex-direction: column; }
   .lb-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px; color: #fff; background: rgba(0,0,0,0.45); }
@@ -427,12 +428,14 @@
 
 <div id="aerial-modal" class="aerial-modal" hidden>
   <canvas id="aerial-canvas"></canvas>
-  <div id="aerial-toast" class="aerial-toast" hidden></div>
-  <div class="aerial-layers" id="aerial-layers">
-    <label><input type="checkbox" id="aerial-layer-roads" checked> <span style="display:inline-block;width:12px;border-top:3px solid #facc15" aria-hidden="true"></span> หน่วยที่ดิน</label>
-    <label><input type="checkbox" id="aerial-layer-sales" checked> <span style="display:inline-block;width:12px;border-top:3px solid #67e8f9" aria-hidden="true"></span> แปลงซื้อขาย</label>
-    <label id="aerial-layer-grid-wrap" hidden><input type="checkbox" id="aerial-layer-grid" checked> <span style="display:inline-block;width:12px;border-top:1.5px solid #cbd5e1" aria-hidden="true"></span> ระวาง</label>
-    <label><input type="checkbox" id="aerial-layer-gps" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff" aria-hidden="true"></span> GPS ฉัน</label>
+  <div class="aerial-top-left">
+    <div id="aerial-toast" class="aerial-toast" hidden></div>
+    <div class="aerial-layers" id="aerial-layers">
+      <label><input type="checkbox" id="aerial-layer-roads" checked> <span style="display:inline-block;width:12px;border-top:3px solid #facc15" aria-hidden="true"></span> หน่วยที่ดิน</label>
+      <label><input type="checkbox" id="aerial-layer-sales" checked> <span style="display:inline-block;width:12px;border-top:3px solid #67e8f9" aria-hidden="true"></span> แปลงซื้อขาย</label>
+      <label id="aerial-layer-grid-wrap" hidden><input type="checkbox" id="aerial-layer-grid" checked> <span style="display:inline-block;width:12px;border-top:1.5px solid #cbd5e1" aria-hidden="true"></span> ระวาง</label>
+      <label><input type="checkbox" id="aerial-layer-gps" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff" aria-hidden="true"></span> GPS ฉัน</label>
+    </div>
   </div>
   <div class="aerial-ctrl-top">
     <button type="button" class="map-ctrl-btn" id="btn-aerial-close" aria-label="ปิดภาพถ่ายทางอากาศ">✕ ปิด</button>
@@ -2589,7 +2592,7 @@
       if ($('aerial-layer-grid')) $('aerial-layer-grid').checked = aerialShowGrid;
       if ($('aerial-layer-gps')) $('aerial-layer-gps').checked = aerialShowGps;
       $('aerial-modal').hidden = false;
-      if ($('aerial-toast')) { $('aerial-toast').textContent = (currentUnit.code || currentUnit.id) + ' · กด 🎯 ซูมมาตำแหน่งฉัน หรือเลื่อนจัดมุมแล้วกดแคป'; $('aerial-toast').hidden = false; }
+      if ($('aerial-toast')) { $('aerial-toast').textContent = (currentUnit.code || currentUnit.id) + ' · จัดมุมแล้วกดแคป'; $('aerial-toast').hidden = false; }
       renderAerialNow(true);
     }
     function closeAerialModal() {
