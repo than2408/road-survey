@@ -214,6 +214,7 @@
         <legend>แสดงชั้นข้อมูล</legend>
         <label><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;width:14px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
         <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;width:14px;border-top:3px solid #67e8f9;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
+        <label id="layer-grid-wrap" hidden><input type="checkbox" id="layer-grid" checked> <span style="display:inline-block;width:12px;border-top:1.5px solid #94a3b8;vertical-align:middle" aria-hidden="true"></span> ระวาง</label>
         <button type="button" class="btn btn-sm" id="switch-survey-kind">สลับรายการ</button>
       </fieldset>
       <p class="muted" id="joint-pack-status" role="status"></p>
@@ -430,6 +431,7 @@
   <div class="aerial-layers" id="aerial-layers">
     <label><input type="checkbox" id="aerial-layer-roads" checked> <span style="display:inline-block;width:12px;border-top:3px solid #facc15" aria-hidden="true"></span> หน่วยที่ดิน</label>
     <label><input type="checkbox" id="aerial-layer-sales" checked> <span style="display:inline-block;width:12px;border-top:3px solid #67e8f9" aria-hidden="true"></span> แปลงซื้อขาย</label>
+    <label id="aerial-layer-grid-wrap" hidden><input type="checkbox" id="aerial-layer-grid" checked> <span style="display:inline-block;width:12px;border-top:1.5px solid #cbd5e1" aria-hidden="true"></span> ระวาง</label>
   </div>
   <div class="aerial-ctrl-top">
     <button type="button" class="map-ctrl-btn" id="btn-aerial-close" aria-label="ปิดภาพถ่ายทางอากาศ">✕ ปิด</button>
@@ -466,7 +468,70 @@
   var pack = null;
   var companionPack = null;
   var COMPANION_KEY = 'road_mobile_companion_v1';
-  var showRoadLayer = true, showSalesLayer = true;
+  var showRoadLayer = true, showSalesLayer = true, showGridLayer = true;
+  var gridMercatorCache = new WeakMap();
+  function activeGrid4000() {
+    if (pack && Array.isArray(pack.grid4000) && pack.grid4000.length) return pack.grid4000;
+    if (companionPack && Array.isArray(companionPack.grid4000) && companionPack.grid4000.length) return companionPack.grid4000;
+    return [];
+  }
+  function projectedGridCell(cell) {
+    var cached = gridMercatorCache.get(cell);
+    if (cached) return cached;
+    var pts = (cell.r || []).map(function (pt) { return [lngToWorldX(pt[0], 0), latToWorldY(pt[1], 0)]; });
+    var c = cell.c && cell.c.length === 2 ? [lngToWorldX(cell.c[0], 0), latToWorldY(cell.c[1], 0)] : null;
+    cached = { pts: pts, c: c };
+    gridMercatorCache.set(cell, cached);
+    return cached;
+  }
+  function drawMobileGrid4000(ctx, scale, topLeftX, topLeftY, viewWest, viewEast, viewNorth, viewSouth, isDarkBg) {
+    var cells = activeGrid4000();
+    if (!cells.length) return;
+    var labels = [];
+    ctx.beginPath();
+    var hasAny = false;
+    for (var gi = 0; gi < cells.length; gi++) {
+      var cell = cells[gi];
+      var b = cell.b;
+      if (!b || b[3] < viewWest || b[1] > viewEast || b[2] < viewSouth || b[0] > viewNorth) continue;
+      var projCell = projectedGridCell(cell);
+      var pts = projCell.pts;
+      if (pts.length < 3) continue;
+      hasAny = true;
+      ctx.moveTo(pts[0][0] * scale - topLeftX, pts[0][1] * scale - topLeftY);
+      for (var k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0] * scale - topLeftX, pts[k][1] * scale - topLeftY);
+      ctx.closePath();
+      if (cell.u3 && projCell.c) {
+        var xMin = lngToWorldX(b[1], 0) * scale;
+        var xMax = lngToWorldX(b[3], 0) * scale;
+        if (Math.abs(xMax - xMin) >= 24) {
+          labels.push({ t: cell.u3, x: projCell.c[0] * scale - topLeftX, y: projCell.c[1] * scale - topLeftY });
+        }
+      }
+    }
+    if (!hasAny) return;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = isDarkBg ? 'rgba(255, 255, 255, 0.38)' : 'rgba(71, 85, 105, 0.40)';
+    ctx.stroke();
+    if (labels.length) {
+      ctx.font = '600 10.5px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (var li = 0; li < labels.length; li++) {
+        var lb = labels[li];
+        if (isDarkBg) {
+          ctx.lineWidth = 2.4;
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+          ctx.strokeText(lb.t, lb.x, lb.y);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+          ctx.fillText(lb.t, lb.x, lb.y);
+        } else {
+          ctx.fillStyle = 'rgba(51, 65, 85, 0.76)';
+          ctx.fillText(lb.t, lb.x, lb.y);
+        }
+      }
+    }
+  }
   var ovHitChoices = [];
   function scopeOf(p) {
     if (!p) return null;
@@ -1290,6 +1355,7 @@
     pack = nextPack;
     companionPack = candidateCompanion;
     ovPickedUnit = null;
+    if ($('layer-grid-wrap')) $('layer-grid-wrap').hidden = activeGrid4000().length === 0;
     $('map-pick-banner').hidden = true;
     currentUnit = null;
     $('view-form').hidden = true;
@@ -1477,6 +1543,11 @@
     var viewEast = worldXToLng(topLeftX + w + 32, zoom);
     var viewNorth = worldYToLat(topLeftY - 32, zoom);
     var viewSouth = worldYToLat(topLeftY + h + 32, zoom);
+
+    // 1b. Optional 1:4000 UTM Grid (subtle lines + compact UTMMAP3 label)
+    if (showGridLayer) {
+      drawMobileGrid4000(ctx, scale, topLeftX, topLeftY, viewWest, viewEast, viewNorth, viewSouth, mapBgMode !== 'plain');
+    }
 
     // 2. Batched Road & Parcel layers (grouped by fill/stroke style for 60fps mobile panning)
     if (pack && pack.units) {
@@ -2370,6 +2441,7 @@
     var aerialView = null;
     var aerialShowRoads = true;
     var aerialShowSales = true;
+    var aerialShowGrid = true;
     function renderAerialNow(fitUnit) {
       var canvas = $('aerial-canvas');
       if (!canvas || !canvas.getContext || !currentUnit) return;
@@ -2419,6 +2491,9 @@
       var viewEast = worldXToLng(topLeftX + w + 32, zoom);
       var viewNorth = worldYToLat(topLeftY - 32, zoom);
       var viewSouth = worldYToLat(topLeftY + h + 32, zoom);
+      if (aerialShowGrid) {
+        drawMobileGrid4000(ctx, scale, topLeftX, topLeftY, viewWest, viewEast, viewNorth, viewSouth, true);
+      }
       var ctxPacks = [pack, companionPack].filter(function (p) { return p && Array.isArray(p.units); });
       var drawHalo = zoom >= 14;
       for (var pi = 0; pi < ctxPacks.length; pi++) {
@@ -2482,8 +2557,11 @@
       var isSalesTarget = Boolean(currentUnit.sales || salesPack(pack));
       aerialShowRoads = true;
       aerialShowSales = isSalesTarget;
+      aerialShowGrid = activeGrid4000().length > 0;
       if ($('aerial-layer-roads')) $('aerial-layer-roads').checked = aerialShowRoads;
       if ($('aerial-layer-sales')) $('aerial-layer-sales').checked = aerialShowSales;
+      if ($('aerial-layer-grid-wrap')) $('aerial-layer-grid-wrap').hidden = activeGrid4000().length === 0;
+      if ($('aerial-layer-grid')) $('aerial-layer-grid').checked = aerialShowGrid;
       $('aerial-modal').hidden = false;
       if ($('aerial-toast')) { $('aerial-toast').textContent = (currentUnit.code || currentUnit.id) + ' · เลื่อน/ซูมจัดมุมแล้วกดแคป'; $('aerial-toast').hidden = false; }
       renderAerialNow(true);
@@ -2493,6 +2571,7 @@
     }
     if ($('aerial-layer-roads')) $('aerial-layer-roads').onchange = function () { aerialShowRoads = this.checked; renderAerialNow(false); };
     if ($('aerial-layer-sales')) $('aerial-layer-sales').onchange = function () { aerialShowSales = this.checked; renderAerialNow(false); };
+    if ($('aerial-layer-grid')) $('aerial-layer-grid').onchange = function () { aerialShowGrid = this.checked; renderAerialNow(false); };
     bindCanvasNav($('aerial-canvas'), function () { return aerialView; }, function () { renderAerialNow(false); }, null);
     if ($('btn-open-aerial')) $('btn-open-aerial').onclick = openAerialModal;
     if ($('btn-open-aerial-2')) $('btn-open-aerial-2').onclick = openAerialModal;
@@ -2531,6 +2610,7 @@
   })();
   $('layer-roads').onchange = function() { showRoadLayer = this.checked; ovPickedUnit = null; $('map-pick-banner').hidden = true; drawOverviewMap(); };
   $('layer-sales').onchange = function() { showSalesLayer = this.checked; ovPickedUnit = null; $('map-pick-banner').hidden = true; drawOverviewMap(); };
+  if ($('layer-grid')) $('layer-grid').onchange = function() { showGridLayer = this.checked; drawOverviewMap(); if (currentUnit && !$('view-form').hidden) drawMiniMap(currentUnit, false); };
   $('switch-survey-kind').onclick = function() { if (companionPack) { try { setPack(companionPack, true); } catch(e) { alert(e.message); return; } localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'manual', packId: pack.packId || '' })); refreshPhotoCounts(function() { renderList(); }); } };
   function closeToolsMenu() { $('mobile-tools-menu').removeAttribute('open'); }
   $('mobile-tools-menu').onclick = function(ev) { if(ev.target === this) closeToolsMenu(); };
