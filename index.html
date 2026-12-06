@@ -2062,13 +2062,15 @@
   function fitZoomForBbox(canvas, s, west, n, east, maxZ) {
     var w = (canvas && canvas.clientWidth) ? canvas.clientWidth : 340;
     var h = (canvas && canvas.clientHeight) ? canvas.clientHeight : 240;
-    var availW = Math.max(80, w - 56);
-    var availH = Math.max(80, h - 56);
+    var availW = Math.max(80, Math.min(w - 72, w * 0.78));
+    var availH = Math.max(80, Math.min(h - 92, h * 0.74));
     var dxFrac = Math.max(1e-6, Math.abs(east - west) / 360);
     var dyFrac = Math.max(1e-6, Math.abs(latToWorldY(s, 0) - latToWorldY(n, 0)) / 256);
     var fitX = Math.log(availW / (256 * dxFrac)) / Math.LN2;
     var fitY = Math.log(availH / (256 * dyFrac)) / Math.LN2;
-    return Math.max(9, Math.min(maxZ || 18, Math.floor(Math.min(fitX, fitY))));
+    var raw = Math.min(fitX, fitY);
+    var snapped = Math.floor(raw * 10) / 10;
+    return Math.max(10, Math.min(maxZ || 18, snapped));
   }
 
   function fitOverviewToBranch() {
