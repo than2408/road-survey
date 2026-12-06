@@ -47,6 +47,8 @@
   .unit-name { font-weight: 700; color: #0f172a; font-size: 15px; margin-top: 2px; }
   .unit-meta { font-size: 12.5px; color: #64748b; margin-top: 4px; }
   .filter-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-top: 8px; }
+  .list-kind-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+  .list-kind-tabs .tab-btn { flex: 1; text-align: center; min-height: 36px; padding: 6px 10px; font-size: 13px; }
   .tab-btn { flex: 0 0 auto; min-height: 40px; padding: 7px 13px; border-radius: 999px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
   .tab-btn.active { background: #0f4c3a; color: #fff; border-color: #0f4c3a; }
   .mini-map-wrap { position: relative; border: 1px solid #94a3b8; border-radius: 10px; overflow: hidden; background: #1e293b; margin-bottom: 10px; }
@@ -241,11 +243,15 @@
     </div>
 
     <div class="card">
+      <div class="list-kind-tabs" id="list-kind-tabs" hidden>
+        <button type="button" class="tab-btn" id="btn-kind-road" data-kind="road">🛣️ หน่วยที่ดิน (เส้น)</button>
+        <button type="button" class="tab-btn" id="btn-kind-sales" data-kind="sales">🏷️ แปลงซื้อขาย</button>
+      </div>
       <div>
         <input id="q-search" type="search" placeholder="ค้นหารหัสหน่วย หรือชื่อถนน…" autocomplete="off" />
       </div>
       <div class="filter-tabs" id="filter-tabs">
-        <button type="button" class="tab-btn active" data-tab="all">ทั้งหมด</button>
+        <button type="button" class="tab-btn" data-tab="all">ทั้งหมด</button>
         <button type="button" class="tab-btn" data-tab="todo">ยังไม่สำรวจ</button>
         <button type="button" class="tab-btn" data-tab="photo">เฉพาะภาพ</button>
         <button type="button" class="tab-btn" data-tab="draft">ร่าง</button>
@@ -785,7 +791,7 @@
   }
   var surveys = {};
   var currentUnit = null;
-  var currentTab = 'all';
+  var currentTab = 'none';
   var showLimit = 40;
   var gpsPos = null;
   var gpsWatchId = null;
@@ -1622,6 +1628,21 @@
     if ($('btn-map-pick-open')) $('btn-map-pick-open').textContent = 'เปิดแบบสำรวจที่เลือก';
     $('joint-pack-status').textContent = companionPack ? 'มีหน่วยและแปลงพร้อมกัน · รายการ/ส่งออกปัจจุบัน: ' + unitLabel + ' · ส่งออกแยกตามประเภทงาน' : 'มีเฉพาะ' + unitLabel + ' · โหลด JSON อีกประเภทของสำนักงานเดียวกันเพื่อแสดงร่วมกัน';
     $('switch-survey-kind').disabled = !companionPack;
+    if ($('list-kind-tabs')) {
+      $('list-kind-tabs').hidden = !companionPack;
+      if (companionPack) {
+        var roadPackObj = isSalesPack() ? companionPack : pack;
+        var salesPackObj = isSalesPack() ? pack : companionPack;
+        if ($('btn-kind-road')) {
+          $('btn-kind-road').textContent = '🛣️ หน่วยที่ดิน (' + (roadPackObj && roadPackObj.units ? roadPackObj.units.length : 0) + ')';
+          $('btn-kind-road').className = 'tab-btn' + (!isSalesPack() ? ' active' : '');
+        }
+        if ($('btn-kind-sales')) {
+          $('btn-kind-sales').textContent = '🏷️ แปลงซื้อขาย (' + (salesPackObj && salesPackObj.units ? salesPackObj.units.length : 0) + ')';
+          $('btn-kind-sales').className = 'tab-btn' + (isSalesPack() ? ' active' : '');
+        }
+      }
+    }
     $('pack-loader-card').hidden = true;
     fitOverviewToBranch();
     renderList();
@@ -1650,10 +1671,12 @@
       if (status === 'ready') doneCount++;
       if (status === 'draft') draftCount++;
       var cnt = effectiveCount(u);
-      if (currentTab !== 'all' && currentTab !== status) continue;
+      if (currentTab !== 'none' && currentTab !== 'all' && currentTab !== status) continue;
       if (q) {
         var hay = (u.code + ' ' + u.name + ' ' + u.id).toLowerCase();
         if (hay.indexOf(q) === -1) continue;
+      } else if (currentTab === 'none') {
+        continue;
       }
       var dist = gpsPos ? distToUnitM(gpsPos.lat, gpsPos.lng, u) : null;
       list.push({ u: u, cnt: cnt, status: status, progress:progress, dist: dist });
@@ -1663,7 +1686,14 @@
     }
     var salesMode = isSalesPack();
     var itemWord = salesMode ? 'แปลง' : 'หน่วย';
-    $('progress-text').textContent = 'ทั้งหมด ' + total + ' ' + itemWord + ' · ยังไม่เริ่ม ' + progressCounts.todo + ' · เฉพาะภาพ ' + progressCounts.photo + ' · ร่าง ' + progressCounts.draft + ' · เสร็จบางส่วน ' + progressCounts.partial + ' · เสร็จครบ ' + progressCounts.ready;
+    var summaryLine = 'ทั้งหมด ' + total + ' ' + itemWord + ' · ยังไม่เริ่ม ' + progressCounts.todo + ' · เฉพาะภาพ ' + progressCounts.photo + ' · ร่าง ' + progressCounts.draft + ' · เสร็จบางส่วน ' + progressCounts.partial + ' · เสร็จครบ ' + progressCounts.ready;
+    if (currentTab === 'none' && !q) {
+      $('progress-text').textContent = summaryLine + ' (แตะเลือกหมวดด้านบนหรือพิมพ์ค้นหาเพื่อแสดงรายการ)';
+      $('unit-list').innerHTML = '';
+      $('btn-show-more').hidden = true;
+      return;
+    }
+    $('progress-text').textContent = summaryLine;
 
     var visible = list.slice(0, showLimit);
     var html = [];
@@ -3022,7 +3052,15 @@
   ['a', 'w', 'o'].forEach(function (cat) {
     bindLayerPair('layer-ex-' + cat, 'mini-layer-ex-' + cat, function (v) { showExcludedCats[cat] = v; });
   });
-  $('switch-survey-kind').onclick = function() { if (companionPack) { try { setPack(companionPack, true); } catch(e) { alert(e.message); return; } localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'manual', packId: pack.packId || '' })); refreshPhotoCounts(function() { renderList(); }); } };
+  $('switch-survey-kind').onclick = function() {
+    if (!companionPack) return;
+    var view = Object.assign({}, ovView);
+    try { setPack(companionPack, true); } catch(e) { alert(e.message); return; }
+    ovView = view;
+    refreshPhotoCounts(function() { renderList(); drawOverviewMap(); });
+  };
+  if ($('btn-kind-road')) $('btn-kind-road').onclick = function () { if (companionPack && isSalesPack()) $('switch-survey-kind').onclick(); };
+  if ($('btn-kind-sales')) $('btn-kind-sales').onclick = function () { if (companionPack && !isSalesPack()) $('switch-survey-kind').onclick(); };
   function closeToolsMenu() { $('mobile-tools-menu').removeAttribute('open'); }
   $('mobile-tools-menu').onclick = function(ev) { if(ev.target === this) closeToolsMenu(); };
   window.addEventListener('keydown',function(ev){ if(ev.key === 'Escape') closeToolsMenu(); });
@@ -3083,7 +3121,8 @@
   $('filter-tabs').onclick = function (ev) {
     var btn = ev.target && ev.target.closest ? ev.target.closest('[data-tab]') : null;
     if (!btn) return;
-    currentTab = btn.getAttribute('data-tab');
+    var clicked = btn.getAttribute('data-tab');
+    currentTab = (currentTab === clicked) ? 'none' : clicked;
     var allTabs = $('filter-tabs').querySelectorAll('[data-tab]');
     for (var i = 0; i < allTabs.length; i++) {
       allTabs[i].className = 'tab-btn' + (allTabs[i].getAttribute('data-tab') === currentTab ? ' active' : '');
