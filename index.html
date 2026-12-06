@@ -119,8 +119,8 @@
     <div class="card" id="overview-map-card" hidden>
       <fieldset style="display:flex;flex-wrap:wrap;gap:12px;padding:10px;border:1px solid #64748b;border-radius:8px">
         <legend>ชั้นข้อมูลบนแผนที่ · แตะแนวเพื่อเลือกงาน</legend>
-        <label style="min-height:44px"><input type="checkbox" id="layer-roads" checked> หน่วยที่ดิน (เส้นทึบ)</label>
-        <label style="min-height:44px"><input type="checkbox" id="layer-sales" checked> แปลงซื้อขาย (เส้นประ)</label>
+        <label style="min-height:44px"><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;width:18px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน (เส้นทึบ · เหลือง/ฟ้า/เขียวตามสถานะ)</label>
+        <label style="min-height:44px"><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;width:18px;border-top:3px dashed #c084fc;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย (สีม่วง · เส้นประ)</label>
         <button type="button" class="btn btn-sm" id="switch-survey-kind">สลับรายการหน่วย / แปลง</button>
       </fieldset>
       <p class="muted" id="joint-pack-status" role="status"></p>
@@ -1252,6 +1252,7 @@
         var mapStatus = matchedSurvey ? (matchedSurvey.surveyStatus === 'ready' ? 'ready' : 'draft') : 'todo';
         var strokeCol = mapStatus === 'ready' ? '#22c55e' : (mapStatus === 'draft' ? '#38bdf8' : '#facc15');
         var fillCol = mapStatus === 'ready' ? 'rgba(34,197,94,0.22)' : (mapStatus === 'draft' ? 'rgba(56,189,248,0.22)' : 'rgba(250,204,21,0.22)');
+        if (u.sales) { strokeCol = '#c084fc'; fillCol = 'rgba(168,85,247,0.24)'; }
         for (var ri = 0; ri < rings.length; ri++) {
           var ring = rings[ri];
           if (ring.length < 2) continue;
@@ -1287,14 +1288,16 @@
           if (j === 0) ctx.moveTo(hp[0], hp[1]); else ctx.lineTo(hp[0], hp[1]);
         }
         ctx.closePath();
-        ctx.fillStyle = 'rgba(232, 121, 249, 0.34)';
+        ctx.fillStyle = highlightUnit.sales ? 'rgba(168,85,247,0.42)' : 'rgba(249,115,22,0.34)';
         ctx.fill();
         ctx.lineWidth = 5;
         ctx.strokeStyle = '#ffffff';
         ctx.stroke();
         ctx.lineWidth = 2.8;
-        ctx.strokeStyle = '#d946ef';
+        ctx.setLineDash(highlightUnit.sales ? [6,4] : []);
+        ctx.strokeStyle = highlightUnit.sales ? '#e9d5ff' : '#fb923c';
         ctx.stroke();
+        ctx.setLineDash([]);
       }
     }
 
