@@ -54,6 +54,7 @@
   #mini-map { display: block; width: 100%; height: 240px; touch-action: none; }
   .map-ctrl-bar { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 5px; z-index: 5; }
   .map-ctrl-btn { min-width: 40px; min-height: 40px; padding: 5px 9px; border-radius: 8px; border: 1px solid rgba(15,23,42,0.35); background: rgba(255,255,255,0.92); color: #0f172a; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.22); }
+  .map-ctrl-bar .map-ctrl-btn { min-width: 44px; min-height: 44px; font-size: 20px; }
   .map-ctrl-btn:disabled { opacity: 0.55; cursor: default; }
   .map-ctrl-btn:active { background: #e2e8f0; }
   .map-ctrl-left { position: absolute; top: 8px; left: 8px; right: 56px; display: flex; gap: 5px; flex-wrap: wrap; z-index: 5; }
@@ -205,6 +206,7 @@
         <span><i class="lg-dot" style="background:#22c55e;"></i>เสร็จครบ</span>
         <span><i class="lg-dot" style="background:#2563eb;border-color:#fff;"></i>ตำแหน่งคุณ (GPS)</span>
       </div>
+      <p class="muted">เคาะ 2 ครั้งซูมเข้า · เคาะ 3 ครั้งซูมออก · ใช้ปุ่ม +/− หรือหุบ/กางนิ้วได้ด้วย · ปุ่มตามตำแหน่งฉันเปิด/ปิดการตาม GPS</p>
       <p class="muted">แนวหน่วยและ GPS ใช้ออฟไลน์ได้ ภาพดาวเทียมและแผนที่ถนนต้องใช้อินเทอร์เน็ต</p>
     </div>
 
@@ -447,6 +449,8 @@
   var showLimit = 40;
   var gpsPos = null;
   var gpsWatchId = null;
+  var gpsFollow = false;
+  function setGpsFollow(enabled) { gpsFollow=Boolean(enabled);$('btn-map-me').textContent=gpsFollow?'📍 กำลังตาม GPS':'🎯 ตามตำแหน่งฉัน';$('btn-map-me').setAttribute('aria-pressed',String(gpsFollow)); }
   var mapBgMode = navigator.onLine === false ? 'plain' : 'sat'; // 'sat' | 'road' | 'plain'
   var tileCache = {};
   var tileKeys = [];
@@ -1779,10 +1783,10 @@
   function applyGpsPosition(pos, recenter) {
     gpsPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy, at: new Date().toISOString() };
     $('gps-status').textContent = '✓ GPS สด: ' + gpsPos.lat.toFixed(5) + ', ' + gpsPos.lng.toFixed(5) + ' (±' + Math.round(gpsPos.acc || 0) + ' ม.) · แสดงจุดสีฟ้าบนแผนที่และเรียงถนนใกล้ตัวแล้ว';
-    if (recenter) {
+    if (recenter || gpsFollow) {
       ovView.lat = gpsPos.lat;
       ovView.lng = gpsPos.lng;
-      if (ovView.zoom < 16) ovView.zoom = 17;
+      if (recenter && ovView.zoom < 16) ovView.zoom = 17;
     }
     if (currentUnit && !$('view-form').hidden) {
       $('f-gps-info').textContent = '📍 พิกัดปัจจุบัน: ' + gpsPos.lat.toFixed(6) + ', ' + gpsPos.lng.toFixed(6) + ' (±' + Math.round(gpsPos.acc || 0) + ' ม.; ห่างแนวหน่วยนี้ ~' + distToUnitM(gpsPos.lat, gpsPos.lng, currentUnit) + ' ม.)' + (gpsPos.acc > 50 ? ' ⚠️ ค่าคลาดเคลื่อนสูง ควรรอ GPS นิ่งขึ้น' : '');
@@ -1798,9 +1802,11 @@
 
   function requestGps(recenterOnFirst) {
     if (!navigator.geolocation) {
+      setGpsFollow(false);
       $('gps-status').textContent = 'อุปกรณ์นี้ไม่รองรับ GPS — สามารถค้นหาชื่อถนนหรือรหัสหน่วยด้านล่างได้';
       return;
     }
+    if(recenterOnFirst)setGpsFollow(true);
     $('gps-status').textContent = 'กำลังจับสัญญาณดาวเทียม GPS… (อาจใช้เวลา 3–10 วินาทีกลางแจ้ง)';
     var didFirst = false;
     var onSuccess = function (pos) {
@@ -1809,6 +1815,7 @@
       applyGpsPosition(pos, shouldCenter);
     };
     var onError = function (err) {
+      setGpsFollow(false);
       var msg = 'จับ GPS ไม่สำเร็จ';
       if (err && err.code === 1) msg = 'ไม่ได้รับอนุญาตใช้ตำแหน่ง GPS (ตรวจสิทธิ์ Location ของ Safari/Chrome)';
       else if (err && err.code === 2) msg = 'ไม่พบสัญญาณดาวเทียม GPS (ลองออกไปที่โล่งกลางแจ้ง)';
@@ -1991,17 +1998,11 @@
     if (currentUnit) drawMiniMap(currentUnit);
   });
   $('btn-map-me').onclick = function () {
-    if (gpsPos) {
-      ovView.lat = gpsPos.lat;
-      ovView.lng = gpsPos.lng;
-      if (ovView.zoom < 16) ovView.zoom = 17;
-      drawOverviewMap();
-    } else {
-      requestGps(true);
-    }
+    if(gpsFollow){setGpsFollow(false);return;}
+    requestGps(true);
   };
-  $('btn-map-center').onclick = centerOverviewSelection;
-  $('btn-map-fit').onclick = fitOverviewToBranch;
+  $('btn-map-center').onclick = function(){setGpsFollow(false);centerOverviewSelection();};
+  $('btn-map-fit').onclick = function(){setGpsFollow(false);fitOverviewToBranch();};
   $('btn-map-zin').onclick = function () { ovView.zoom = Math.min(20, ovView.zoom + 1); drawOverviewMap(); };
   $('btn-map-zout').onclick = function () { ovView.zoom = Math.max(10, ovView.zoom - 1); drawOverviewMap(); };
   $('btn-map-pick-open').onclick = function () { if (ovPickedUnit) { try { activateMapUnit(ovPickedUnit); } catch(e) { alert(e.message); } } };
@@ -2016,16 +2017,48 @@
     function bindCanvasNav(canvas, getView, onRedraw, onTap) {
       if (!canvas) return;
       var drag = null;
-      var pinch = null;
+      var pinch = null, pendingTap=null, tapTimer=null, suppressMouseUntil=0;
+      function cancelPendingTap(){if(tapTimer)clearTimeout(tapTimer);tapTimer=null;pendingTap=null;}
+      function zoomAt(p,step){
+        var view=getView();if(!view)return;
+        var oldZ=Math.max(10,Math.min(20,Math.round(view.zoom))),newZ=Math.max(10,Math.min(20,oldZ+step));
+        if(newZ===oldZ)return;
+        var w=canvas.clientWidth || canvas.width || 340,h=canvas.clientHeight || canvas.height || 240;
+        var dx=p.x-w/2,dy=p.y-h/2,factor=Math.pow(2,newZ-oldZ);
+        view.lng=worldXToLng((lngToWorldX(view.lng,oldZ)+dx)*factor-dx,newZ);
+        view.lat=worldYToLat((latToWorldY(view.lat,oldZ)+dy)*factor-dy,newZ);view.zoom=newZ;
+        if(canvas.id==='overview-map')setGpsFollow(false);
+        onRedraw();
+      }
+      function commitTap(tap){
+        if(!tap)return;
+        if(tap.count===2)zoomAt(tap,1);else if(onTap)onTap(tap.x,tap.y);
+      }
+      function tapped(p){
+        if(canvas.id==='mini-map' && pinDropMode){cancelPendingTap();if(onTap)onTap(p.x,p.y);return;}
+        var now=Date.now();
+        if(pendingTap && now-pendingTap.at<=300 && Math.hypot(p.x-pendingTap.x,p.y-pendingTap.y)<=28){
+          pendingTap.count++;pendingTap.at=now;pendingTap.x=p.x;pendingTap.y=p.y;
+          if(pendingTap.count===3){var triple=pendingTap;cancelPendingTap();zoomAt(triple,-1);return;}
+          if(tapTimer)clearTimeout(tapTimer);
+        }else{
+          if(pendingTap){var prior=pendingTap;cancelPendingTap();commitTap(prior);}
+          pendingTap={x:p.x,y:p.y,at:now,count:1};
+        }
+        tapTimer=setTimeout(function(){var tap=pendingTap;pendingTap=null;tapTimer=null;commitTap(tap);},300);
+      }
       function getPt(ev) {
         var rect = canvas.getBoundingClientRect();
         var src = ev.touches && ev.touches.length ? ev.touches[0] : (ev.changedTouches && ev.changedTouches.length ? ev.changedTouches[0] : ev);
         return { x: src.clientX - rect.left, y: src.clientY - rect.top };
       }
       canvas.addEventListener('touchstart', function (ev) {
+        suppressMouseUntil=Date.now()+800;
         var view = getView();
         if (!view) return;
-        if (ev.touches.length === 2) {
+        if (ev.touches.length >= 2) {
+          cancelPendingTap();
+          if(canvas.id==='overview-map')setGpsFollow(false);
           drag = null;
           pinch = { dist: touchDist(ev.touches[0], ev.touches[1]), startZoom: view.zoom };
           return;
@@ -2057,7 +2090,7 @@
           var p = getPt(ev);
           var dx = p.x - drag.x;
           var dy = p.y - drag.y;
-          if (Math.abs(p.x - drag.startX) > 6 || Math.abs(p.y - drag.startY) > 6) drag.moved = true;
+          if (Math.abs(p.x - drag.startX) > 6 || Math.abs(p.y - drag.startY) > 6) {drag.moved = true;cancelPendingTap();if(canvas.id==='overview-map')setGpsFollow(false);}
           drag.x = p.x;
           drag.y = p.y;
           var zoom = Math.max(10, Math.min(20, Math.round(view.zoom)));
@@ -2075,9 +2108,11 @@
         var wasMoved = drag.moved;
         var p = getPt(ev);
         drag = null;
-        if (!wasMoved && onTap) onTap(p.x, p.y);
+        if (!wasMoved) tapped(p);
       }, { passive: true });
+      canvas.addEventListener('touchcancel',function(){drag=null;pinch=null;cancelPendingTap();});
       canvas.addEventListener('mousedown', function (ev) {
+        if(Date.now()<suppressMouseUntil)return;
         var view = getView();
         if (!view) return;
         var p = getPt(ev);
