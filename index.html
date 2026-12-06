@@ -96,9 +96,9 @@
   <!-- Pack Loader (shown if no embedded pack or user wants to load a new branch pack) -->
   <section class="card" id="pack-loader-card" hidden>
     <strong>📦 โหลดไฟล์ข้อมูลสาขา (.json)</strong>
-    <p class="muted">เมื่อโหลดชุดใหม่ ระบบลบผลสำรวจและภาพเก่าที่เก็บในแอปมือถือทั้งหมด โดยไม่สร้างสำเนาสำรอง</p>
-    <p class="muted">เลือกไฟล์ <code>field-pack-*.json</code> ที่ส่งออกจากระบบหลักบนคอมพิวเตอร์</p>
-    <input type="file" id="pack-file-input" accept=".json,application/json" />
+    <p class="muted">โหลดชุดหน่วยที่ดินและแปลงซื้อขายของสำนักงานเดียวกันต่อกันได้ โดยเก็บผลสำรวจและภาพเดิมไว้ เปิด–ปิดแต่ละชั้นบนแผนที่ได้</p>
+    <p class="muted">เลือกไฟล์ชุดหน่วยและชุดแปลงพร้อมกันได้ 2 ไฟล์ หรือเพิ่มทีละไฟล์ <code>field-pack-*.json</code> ที่ส่งออกจากระบบหลักบนคอมพิวเตอร์</p>
+    <input type="file" id="pack-file-input" multiple aria-label="โหลดชุดหน่วยและแปลง เลือกได้พร้อมกันสองไฟล์" accept=".json,application/json" />
     <button type="button" class="btn btn-sec btn-sm" id="btn-clear-mobile">ล้างข้อมูลชุดปัจจุบันบนมือถือ</button>
   </section>
 
@@ -351,7 +351,17 @@
   var COMPANION_KEY = 'road_mobile_companion_v1';
   var showRoadLayer = true, showSalesLayer = true;
   var ovHitChoices = [];
-  function sameScope(a, b) { return a && b && a.province === b.province && a.branch === b.branch; }
+  function scopeOf(p) {
+    if (!p) return null;
+    var branch = String(p.branch == null ? '' : p.branch).trim();
+    var province = String(p.province == null ? '' : p.province).trim();
+    if (!/^[0-9]{8}$/.test(branch)) return null;
+    if (!province) province = branch.slice(0,2);
+    if (province !== branch.slice(0,2)) return null;
+    if (p.units.some(function(u) { return (u.br && String(u.br).trim() !== branch) || (u.prov && String(u.prov).trim() !== province); })) return null;
+    return {branch:branch,province:province};
+  }
+  function sameScope(a, b) { var x=scopeOf(a),y=scopeOf(b); return Boolean(x && y && x.province === y.province && x.branch === y.branch); }
   function salesPack(p) { return !!(p && p.packType === 'sales_parcels'); }
   function mapUnits() {
     return [pack, companionPack].filter(function(p) { return p && (salesPack(p) ? showSalesLayer : showRoadLayer); })
@@ -935,13 +945,21 @@
   function surveyKey() {
     return SURVEY_PREFIX + (pack ? (pack.province + '_' + pack.branch) : 'default');
   }
-  function loadSurveys() {
-    surveys = {};
-    try {
-      var raw = localStorage.getItem(surveyKey());
-      if (raw) surveys = JSON.parse(raw) || {};
-    } catch (e) {}
+  function readPackSurveys(p) {
+    var result = {}, scope=scopeOf(p);
+    var keys = [SURVEY_PREFIX + p.province + '_' + p.branch];
+    if (scope) keys = [SURVEY_PREFIX + '_' + scope.branch, SURVEY_PREFIX + scope.province + '_' + scope.branch].concat(keys);
+    keys.forEach(function(key) {
+      try { var values=JSON.parse(localStorage.getItem(key) || '{}');
+        Object.keys(values).forEach(function(id) {
+          var old=result[id], next=values[id];
+          if (next && (!old || String(next.updatedAt || next.surveyedAt || '') >= String(old.updatedAt || old.surveyedAt || ''))) result[id]=next;
+        });
+      } catch(e) {}
+    });
+    return result;
   }
+  function loadSurveys() { surveys = pack ? readPackSurveys(pack) : {}; }
   function persistSurveys() {
     try {
       var value = JSON.stringify(surveys);
@@ -1025,7 +1043,7 @@
       } catch (e) { cb(new Error('ล้างภาพเก่าไม่สำเร็จ: ' + e.message)); }
     });
   }
-  function setPack(nextPack, saveToStorage) {
+  function setPack(nextPack, saveToStorage, incomingCompanion) {
     if (!flushAutoSave()) throw new Error('ยังบันทึกฟอร์มปัจจุบันไม่สำเร็จ กรุณาตรวจข้อมูลและพื้นที่เก็บก่อนเปลี่ยนชุด');
     validatePack(nextPack);
 
@@ -1034,6 +1052,7 @@
     if (pack && sameScope(pack, nextPack) && salesPack(pack) !== salesPack(nextPack)) candidateCompanion = pack;
     if (!candidateCompanion) { try { candidateCompanion = JSON.parse(localStorage.getItem(COMPANION_KEY) || 'null'); } catch(e) {} }
     if (candidateCompanion && (!sameScope(candidateCompanion, nextPack) || salesPack(candidateCompanion) === salesPack(nextPack))) candidateCompanion = null;
+    if (incomingCompanion) candidateCompanion = incomingCompanion;
     if (candidateCompanion) {
       validatePack(candidateCompanion);
       var ids = new Set(nextPack.units.map(function(u) { return u.id; }));
@@ -1220,6 +1239,7 @@
 
     // 2. Road layer only (color-coded by confirmation status, all MultiPolygon parts)
     if (pack && pack.units) {
+      var companionSurveys = companionPack ? readPackSurveys(companionPack) : {};
       var visibleMapUnits = mapUnits();
       for (var i = 0; i < visibleMapUnits.length; i++) {
         var u = visibleMapUnits[i];
@@ -1227,7 +1247,8 @@
         var rings = unitRings(u);
         if (!u.bbox || !rings.length) continue;
         if (u.bbox[3] < viewWest || u.bbox[1] > viewEast || u.bbox[2] < viewSouth || u.bbox[0] > viewNorth) continue;
-        var matchedSurvey = surveyMatchesUnit(surveys[u.id], u) ? surveys[u.id] : null;
+        var savedMapSurvey = (companionPack && companionPack.units.indexOf(u) >= 0) ? companionSurveys[u.id] : surveys[u.id];
+        var matchedSurvey = surveyMatchesUnit(savedMapSurvey, u) ? savedMapSurvey : null;
         var mapStatus = matchedSurvey ? (matchedSurvey.surveyStatus === 'ready' ? 'ready' : 'draft') : 'todo';
         var strokeCol = mapStatus === 'ready' ? '#22c55e' : (mapStatus === 'draft' ? '#38bdf8' : '#facc15');
         var fillCol = mapStatus === 'ready' ? 'rgba(34,197,94,0.22)' : (mapStatus === 'draft' ? 'rgba(56,189,248,0.22)' : 'rgba(250,204,21,0.22)');
@@ -2042,28 +2063,28 @@
   $('switch-survey-kind').onclick = function() { if (companionPack) { try { setPack(companionPack, true); } catch(e) { alert(e.message); return; } localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'manual', packId: pack.packId || '' })); refreshPhotoCounts(function() { renderList(); }); } };
   $('btn-export-top').onclick = exportResultsJson;
   $('btn-load-pack-toggle').onclick = function () { $('pack-loader-card').hidden = !$('pack-loader-card').hidden; };
+  var packImportBusy = false;
   $('pack-file-input').onchange = function (ev) {
-    var file = ev.target.files && ev.target.files[0];
-    if (!file) return;
-    var reader = new FileReader();
-    reader.onload = function () {
-      try {
-        var parsed = JSON.parse(String(reader.result || ''));
-        if (!parsed || parsed.format !== 'road-field-pack-v1' || !Array.isArray(parsed.units)) {
-          alert('ไฟล์นี้ไม่ใช่ชุดข้อมูลสำรวจมือถือ (road-field-pack-v1)');
-          return;
-        }
-        validatePack(parsed);
-        flushAutoSave();
-        if (pack && !sameScope(pack, parsed)) throw new Error('กรุณาใช้ชุดหน่วยและแปลงของสำนักงานเดียวกัน ส่งออกงานเดิมก่อนล้างข้อมูลเพื่อเปลี่ยนสำนักงาน');
-        setPack(parsed, true);
-        localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'manual', packId: parsed.packId || '' }));
-        refreshPhotoCounts(function () { renderList(); });
-      } catch (e) {
-        alert('อ่านไฟล์ JSON ไม่สำเร็จ: ' + e.message);
-      }
-    };
-    reader.readAsText(file);
+    var input = ev.target, files = Array.from(input.files || []);
+    if (!files.length || packImportBusy) return;
+    if (files.length > 2) { alert('เลือกได้ครั้งละสองไฟล์: ชุดหน่วยหนึ่งไฟล์และชุดแปลงหนึ่งไฟล์'); input.value=''; return; }
+    packImportBusy = true; input.disabled = true;
+    Promise.all(files.map(function(file) {
+      return new Promise(function(resolve,reject) {
+        var reader = new FileReader();
+        reader.onload = function() { try { var p=JSON.parse(String(reader.result || '')); validatePack(p); if(!scopeOf(p)) throw new Error('รหัสสำนักงานหรือจังหวัดของชุดข้อมูลขัดกัน/ไม่ครบ'); resolve(p); } catch(e) { reject(new Error((file.name || 'ไฟล์ JSON') + ': ' + e.message)); } };
+        reader.onerror = reader.onabort = function() { reject(new Error('อ่านไฟล์ไม่ได้: ' + (file.name || 'JSON'))); };
+        reader.readAsText(file);
+      });
+    })).then(function(packs) {
+      if (packs.length === 2 && (salesPack(packs[0]) === salesPack(packs[1]) || !sameScope(packs[0],packs[1]))) throw new Error('สองไฟล์ต้องเป็นชุดหน่วยและชุดแปลงของสำนักงานเดียวกัน');
+      if (pack && !sameScope(pack,packs[0])) throw new Error('สำนักงานไม่ตรงกัน: ชุดเดิม ' + pack.branch + ' / ไฟล์ใหม่ ' + packs[0].branch + ' กรุณาตรวจไฟล์ ข้อมูลเดิมยังอยู่');
+      var selected = packs.find(function(p) { return !salesPack(p); }) || packs[0];
+      var other = packs.length === 2 ? packs.find(function(p) { return p !== selected; }) : null;
+      setPack(selected,true,other);
+      refreshPhotoCounts(function() { renderList(); });
+    }).catch(function(e) { alert('โหลดชุดสำรวจไม่สำเร็จ: ' + e.message); })
+      .finally(function() { packImportBusy=false; input.disabled=false; input.value=''; });
   };
   $('btn-clear-mobile').onclick = function () {
     var existingSurveyCount = Object.keys(surveys || {}).length;
