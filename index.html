@@ -425,12 +425,15 @@
   }
   function sameScope(a, b) { var x=scopeOf(a),y=scopeOf(b); return Boolean(x && y && x.province === y.province && x.branch === y.branch); }
   function salesPack(p) { return !!(p && p.packType === 'sales_parcels'); }
+  var mapUnitCache=null, companionUnitSet=new Set(), companionSurveyCache={};
   function mapUnits() {
-    return [pack, companionPack].filter(function(p) { return p && (salesPack(p) ? showSalesLayer : showRoadLayer); })
-      .reduce(function(all, p) { return all.concat(p.units); }, []);
+    if(mapUnitCache && mapUnitCache.p===pack && mapUnitCache.c===companionPack && mapUnitCache.r===showRoadLayer && mapUnitCache.s===showSalesLayer)return mapUnitCache.units;
+    var units=[pack,companionPack].filter(function(p){return p && (salesPack(p)?showSalesLayer:showRoadLayer);}).reduce(function(all,p){return all.concat(p.units);},[]);
+    mapUnitCache={p:pack,c:companionPack,r:showRoadLayer,s:showSalesLayer,units:units,set:new Set(units)};
+    return units;
   }
   function activateMapUnit(u) {
-    if (companionPack && companionPack.units.indexOf(u) >= 0) {
+    if (companionUnitSet.has(u)) {
       var view = Object.assign({}, ovView), next = companionPack;
       setPack(next, true); ovView = view;
       localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'manual', packId: next.packId || '' }));
@@ -1001,7 +1004,7 @@
     });
     return result;
   }
-  function loadSurveys() { surveys = pack ? readPackSurveys(pack) : {}; }
+  function loadSurveys() { surveys = pack ? readPackSurveys(pack) : {}; companionSurveyCache=companionPack?readPackSurveys(companionPack):{};companionUnitSet=new Set(companionPack?companionPack.units:[]); }
   function persistSurveys() {
     try {
       var value = JSON.stringify(surveys);
@@ -1047,7 +1050,7 @@
   function updateFormProgress(u) { var p=progressForUnit(u);$('f-work-status').textContent=p.label+' · ข้อมูล '+p.count+'/'+p.total+' · ภาพ '+p.photos+(u.sales?' (ราคาตลาดเป็นข้อมูลเสริม)':''); }
   function progressForUnit(u) {
     var saved=surveys[u.id];
-    if(companionPack && companionPack.units.indexOf(u)>=0)saved=readPackSurveys(companionPack)[u.id];
+    if(companionUnitSet.has(u))saved=companionSurveyCache[u.id];
     return unitProgress(u,saved,photoCountsByUnit[u.id]||0);
   }
   function effectiveCount(u) {
@@ -1255,7 +1258,26 @@
     return entry;
   }
 
+  var projectedGeometryCache=new WeakMap(), pendingMapFrames=new WeakMap(), progressCache=new WeakMap();
+  function projectedUnitRings(u) {
+    if(!u)return [];
+    var cached=projectedGeometryCache.get(u);if(cached)return cached;
+    var rings=unitRings(u).map(function(ring){return ring.map(function(pt){return [lngToWorldX(pt[0],0),latToWorldY(pt[1],0)];});});
+    projectedGeometryCache.set(u,rings);return rings;
+  }
+  function cachedUnitProgress(u,saved,photos) {
+    var c=progressCache.get(u);if(c && c.saved===saved && c.photos===photos)return c.progress;
+    var p=unitProgress(u,saved,photos);progressCache.set(u,{saved:saved,photos:photos,progress:p});return p;
+  }
   function renderMercatorMap(canvas, view, highlightUnit, redrawFn) {
+    if(!canvas)return;
+    if(typeof window.requestAnimationFrame!=='function')return renderMercatorMapNow(canvas,view,highlightUnit,redrawFn);
+    var pending=pendingMapFrames.get(canvas);
+    if(pending){pending.view=view;pending.selected=highlightUnit;pending.redraw=redrawFn;return;}
+    pending={view:view,selected:highlightUnit,redraw:redrawFn};pendingMapFrames.set(canvas,pending);
+    window.requestAnimationFrame(function(){pendingMapFrames.delete(canvas);renderMercatorMapNow(canvas,pending.view,pending.selected,pending.redraw);});
+  }
+  function renderMercatorMapNow(canvas, view, highlightUnit, redrawFn) {
     if (!canvas || !canvas.getContext) return;
     var ctx = canvas.getContext('2d');
     var w = canvas.clientWidth || 340;
@@ -1265,6 +1287,7 @@
       canvas.height = h;
     }
     var zoom = Math.max(10, Math.min(20, Math.round(view.zoom)));
+    var scale = Math.pow(2,zoom);
     var cx = lngToWorldX(view.lng, zoom);
     var cy = latToWorldY(view.lat, zoom);
     var topLeftX = cx - w / 2;
@@ -1304,23 +1327,23 @@
 
     // 2. Road layer only (color-coded by confirmation status, all MultiPolygon parts)
     if (pack && pack.units) {
-      var companionSurveys = companionPack ? readPackSurveys(companionPack) : {};
+      var companionSurveys = companionSurveyCache;
       var visibleMapUnits = mapUnits();
       for (var i = 0; i < visibleMapUnits.length; i++) {
         var u = visibleMapUnits[i];
         if (highlightUnit && u.id === highlightUnit.id) continue;
-        var rings = unitRings(u);
-        if (!u.bbox || !rings.length) continue;
-        if (u.bbox[3] < viewWest || u.bbox[1] > viewEast || u.bbox[2] < viewSouth || u.bbox[0] > viewNorth) continue;
-        var savedMapSurvey = (companionPack && companionPack.units.indexOf(u) >= 0) ? companionSurveys[u.id] : surveys[u.id];
-        var progress=unitProgress(u,savedMapSurvey,photoCountsByUnit[u.id]||0);
+        if (!u.bbox || u.bbox[3] < viewWest || u.bbox[1] > viewEast || u.bbox[2] < viewSouth || u.bbox[0] > viewNorth) continue;
+        var rings = projectedUnitRings(u);
+        if(!rings.length)continue;
+        var savedMapSurvey = (companionUnitSet.has(u)) ? companionSurveys[u.id] : surveys[u.id];
+        var progress=cachedUnitProgress(u,savedMapSurvey,photoCountsByUnit[u.id]||0);
         var strokeCol=progress.stroke, fillCol=progress.fill;
         for (var ri = 0; ri < rings.length; ri++) {
           var ring = rings[ri];
           if (ring.length < 2) continue;
           ctx.beginPath();
           for (var k = 0; k < ring.length; k++) {
-            var p0 = proj(ring[k][0], ring[k][1]);
+            var p0 = [ring[k][0]*scale-topLeftX,ring[k][1]*scale-topLeftY];
             if (k === 0) ctx.moveTo(p0[0], p0[1]); else ctx.lineTo(p0[0], p0[1]);
           }
           ctx.closePath();
@@ -1339,14 +1362,14 @@
     }
 
     // 3. Highlighted / selected unit (all MultiPolygon parts)
-    var hRings = unitRings(highlightUnit);
+    var hRings = projectedUnitRings(highlightUnit);
     if (highlightUnit && hRings.length) {
       for (var hri = 0; hri < hRings.length; hri++) {
         var hRing = hRings[hri];
         if (hRing.length < 2) continue;
         ctx.beginPath();
         for (var j = 0; j < hRing.length; j++) {
-          var hp = proj(hRing[j][0], hRing[j][1]);
+          var hp = [hRing[j][0]*scale-topLeftX,hRing[j][1]*scale-topLeftY];
           if (j === 0) ctx.moveTo(hp[0], hp[1]); else ctx.lineTo(hp[0], hp[1]);
         }
         ctx.closePath();
@@ -1458,7 +1481,8 @@
   function clearOverviewSelection() { ovPickedUnit=null;ovHitChoices=[];$('map-pick-banner').hidden=true;drawOverviewMap(); }
   function selectedOverviewUnit() {
     var selected = ovPickedUnit;
-    return selected && mapUnits().indexOf(selected) >= 0 ? selected : null;
+    mapUnits();
+    return selected && mapUnitCache.set.has(selected) ? selected : null;
   }
   function centerOverviewSelection() {
     var u = selectedOverviewUnit();
