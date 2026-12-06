@@ -117,6 +117,13 @@
 
     <!-- Interactive Satellite + Road Overview Map -->
     <div class="card" id="overview-map-card" hidden>
+      <fieldset style="display:flex;flex-wrap:wrap;gap:12px;padding:10px;border:1px solid #64748b;border-radius:8px">
+        <legend>ชั้นข้อมูลบนแผนที่ · แตะแนวเพื่อเลือกงาน</legend>
+        <label style="min-height:44px"><input type="checkbox" id="layer-roads" checked> หน่วยที่ดิน (เส้นทึบ)</label>
+        <label style="min-height:44px"><input type="checkbox" id="layer-sales" checked> แปลงซื้อขาย (เส้นประ)</label>
+        <button type="button" class="btn btn-sm" id="switch-survey-kind">สลับรายการหน่วย / แปลง</button>
+      </fieldset>
+      <p class="muted" id="joint-pack-status" role="status"></p>
       <div class="mini-map-wrap" style="margin-bottom:4px;">
         <canvas id="overview-map" width="600" height="320"></canvas>
         <div class="map-ctrl-left">
@@ -129,7 +136,7 @@
           <button type="button" class="map-ctrl-btn" id="btn-map-zout">−</button>
         </div>
         <div class="map-pick-banner" id="map-pick-banner" hidden>
-          <span id="map-pick-text"></span>
+          <span id="map-pick-text"></span><select id="map-pick-choice" aria-label="เลือกหน่วยหรือแปลงที่ซ้อนกัน" hidden style="max-width:100%;min-height:44px"></select>
           <button type="button" class="btn btn-sm" id="btn-map-pick-open" style="flex:0 0 auto;">เปิดกรอก 7 ข้อ</button>
         </div>
       </div>
@@ -340,6 +347,25 @@
   var REVIEWER_KEY = 'road_mobile_reviewer_v1';
 
   var pack = null;
+  var companionPack = null;
+  var COMPANION_KEY = 'road_mobile_companion_v1';
+  var showRoadLayer = true, showSalesLayer = true;
+  var ovHitChoices = [];
+  function sameScope(a, b) { return a && b && a.province === b.province && a.branch === b.branch; }
+  function salesPack(p) { return !!(p && p.packType === 'sales_parcels'); }
+  function mapUnits() {
+    return [pack, companionPack].filter(function(p) { return p && (salesPack(p) ? showSalesLayer : showRoadLayer); })
+      .reduce(function(all, p) { return all.concat(p.units); }, []);
+  }
+  function activateMapUnit(u) {
+    if (companionPack && companionPack.units.indexOf(u) >= 0) {
+      var view = Object.assign({}, ovView), next = companionPack;
+      setPack(next, true); ovView = view;
+      localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'manual', packId: next.packId || '' }));
+      refreshPhotoCounts(function() { renderList(); });
+    }
+    openUnit(u.id);
+  }
   var surveys = {};
   var currentUnit = null;
   var currentTab = 'all';
@@ -768,6 +794,7 @@
   var photoDbPromise = null;
   var photoCountsByUnit = {};
   var autoSaveTimer = null;
+  var draftNeedsSave = false;
 
   function openPhotoDb() {
     if (photoDbPromise) return photoDbPromise;
@@ -981,7 +1008,7 @@
           var keys = [];
           for (var i = 0; i < localStorage.length; i++) {
             var key = localStorage.key(i);
-            if (key === PACK_KEY || key === PACK_STATE_KEY || key === REVIEWER_KEY || key.indexOf(SURVEY_PREFIX) === 0 || key.indexOf('road_mobile_last_export_v1_') === 0) keys.push(key);
+            if (key === COMPANION_KEY || key === PACK_KEY || key === PACK_STATE_KEY || key === REVIEWER_KEY || key.indexOf(SURVEY_PREFIX) === 0 || key.indexOf('road_mobile_last_export_v1_') === 0) keys.push(key);
           }
           keys.forEach(function (key) { localStorage.removeItem(key); });
           mobilePhotos.reset();
@@ -999,22 +1026,47 @@
     });
   }
   function setPack(nextPack, saveToStorage) {
-    flushAutoSave();
+    if (!flushAutoSave()) throw new Error('ยังบันทึกฟอร์มปัจจุบันไม่สำเร็จ กรุณาตรวจข้อมูลและพื้นที่เก็บก่อนเปลี่ยนชุด');
     validatePack(nextPack);
+
+    if (pack && pack !== nextPack && mobilePhotos.isBusy()) throw new Error('กรุณารอให้เก็บภาพหรือเตรียมชุดส่งออกเสร็จก่อนสลับงาน');
+    var candidateCompanion = companionPack;
+    if (pack && sameScope(pack, nextPack) && salesPack(pack) !== salesPack(nextPack)) candidateCompanion = pack;
+    if (!candidateCompanion) { try { candidateCompanion = JSON.parse(localStorage.getItem(COMPANION_KEY) || 'null'); } catch(e) {} }
+    if (candidateCompanion && (!sameScope(candidateCompanion, nextPack) || salesPack(candidateCompanion) === salesPack(nextPack))) candidateCompanion = null;
+    if (candidateCompanion) {
+      validatePack(candidateCompanion);
+      var ids = new Set(nextPack.units.map(function(u) { return u.id; }));
+      if (candidateCompanion.units.some(function(u) { return ids.has(u.id); })) throw new Error('รหัสหน่วยและแปลงซ้ำกัน กรุณาสร้างชุดข้อมูลใหม่ก่อนใช้งานร่วมกัน');
+    }
+    if (saveToStorage) {
+      var keys = [PACK_KEY, COMPANION_KEY, PACK_STATE_KEY];
+      var oldValues = keys.map(function(k) { return localStorage.getItem(k); });
+      try {
+        localStorage.setItem(PACK_KEY, JSON.stringify(nextPack));
+        if (candidateCompanion) localStorage.setItem(COMPANION_KEY, JSON.stringify(candidateCompanion));
+        else if (localStorage.getItem(COMPANION_KEY)) localStorage.removeItem(COMPANION_KEY);
+        localStorage.setItem(PACK_STATE_KEY, JSON.stringify({mode:'manual',packId:nextPack.packId || ''}));
+      } catch(e) {
+        keys.forEach(function(k,i) { try { if(oldValues[i] === null) localStorage.removeItem(k); else localStorage.setItem(k,oldValues[i]); } catch(ignore) {} });
+        throw new Error('เก็บชุดข้อมูลไม่สำเร็จ อาจมีพื้นที่ไม่พอ ชุดเดิมยังเปิดอยู่: ' + e.message);
+      }
+    }
     pack = nextPack;
+    companionPack = candidateCompanion;
+    ovPickedUnit = null;
+    $('map-pick-banner').hidden = true;
     currentUnit = null;
     $('view-form').hidden = true;
     $('view-list').hidden = false;
-    if (saveToStorage) {
-      try { localStorage.setItem(PACK_KEY, JSON.stringify(pack)); }
-      catch (e) { alert('โหลดชุดสำรวจได้ แต่เก็บชุดข้อมูลไว้ใช้หลังปิดแอปไม่ได้ กรุณาตรวจพื้นที่ว่างของเครื่องก่อนออกสำรวจ'); }
-    }
     loadSurveys();
     photoCountsByUnit = {};
     var unitLabel = isSalesPack() ? 'แปลงซื้อขาย' : 'หน่วย';
     $('head-sub').textContent = (pack.scopeLabel || ('จังหวัด ' + (pack.province || '-') + ' · สาขา ' + (pack.branch || '-'))) + ' · ' + pack.units.length + ' ' + unitLabel + ' · ' + (pack.schemaVersion >= 2 ? 'ชุด ' + pack.packId.slice(0, 8) : 'ชุดเก่า: ตรวจแนวเขตก่อนใช้');
     if ($('q-search')) $('q-search').placeholder = isSalesPack() ? 'ค้นหารหัส UTM, เลขโฉนด, ตำบล หรืออำเภอ…' : 'ค้นหารหัสหน่วย หรือชื่อถนน…';
-    if ($('btn-map-pick-open')) $('btn-map-pick-open').textContent = isSalesPack() ? 'เปิดสำรวจแปลงนี้' : 'เปิดกรอก 7 ข้อ';
+    if ($('btn-map-pick-open')) $('btn-map-pick-open').textContent = 'เปิดแบบสำรวจที่เลือก';
+    $('joint-pack-status').textContent = companionPack ? 'มีหน่วยและแปลงพร้อมกัน · รายการ/ส่งออกปัจจุบัน: ' + unitLabel + ' · ส่งออกแยกตามประเภทงาน' : 'มีเฉพาะ' + unitLabel + ' · โหลด JSON อีกประเภทของสำนักงานเดียวกันเพื่อแสดงร่วมกัน';
+    $('switch-survey-kind').disabled = !companionPack;
     $('pack-loader-card').hidden = true;
     fitOverviewToBranch();
     renderList();
@@ -1168,8 +1220,9 @@
 
     // 2. Road layer only (color-coded by confirmation status, all MultiPolygon parts)
     if (pack && pack.units) {
-      for (var i = 0; i < pack.units.length; i++) {
-        var u = pack.units[i];
+      var visibleMapUnits = mapUnits();
+      for (var i = 0; i < visibleMapUnits.length; i++) {
+        var u = visibleMapUnits[i];
         if (highlightUnit && u.id === highlightUnit.id) continue;
         var rings = unitRings(u);
         if (!u.bbox || !rings.length) continue;
@@ -1193,8 +1246,10 @@
           ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
           ctx.stroke();
           ctx.lineWidth = 2;
+          ctx.setLineDash(u.sales ? [6, 4] : []);
           ctx.strokeStyle = strokeCol;
           ctx.stroke();
+          ctx.setLineDash([]);
         }
       }
     }
@@ -1297,8 +1352,9 @@
     }
     if ($('overview-map-card')) $('overview-map-card').hidden = false;
     var minLat = 90, maxLat = -90, minLng = 180, maxLng = -180;
-    for (var i = 0; i < pack.units.length; i++) {
-      var b = pack.units[i].bbox;
+    var allMapUnits = mapUnits();
+    for (var i = 0; i < allMapUnits.length; i++) {
+      var b = allMapUnits[i].bbox;
       if (!b) continue;
       if (b[0] < minLat) minLat = b[0];
       if (b[2] > maxLat) maxLat = b[2];
@@ -1346,9 +1402,12 @@
     var topLeftX = lngToWorldX(ovView.lng, zoom) - w / 2;
     var topLeftY = latToWorldY(ovView.lat, zoom) - h / 2;
     var best = null, bestDist = 22;
-    for (var i = 0; i < pack.units.length; i++) {
-      var u = pack.units[i];
+    ovHitChoices = [];
+    var candidates = mapUnits();
+    for (var i = 0; i < candidates.length; i++) {
+      var u = candidates[i];
       var rings = unitRings(u);
+      var inside = false, candidateDistance = 22;
       for (var ri = 0; ri < rings.length; ri++) {
         var ring = rings[ri];
         for (var k = 0; k < ring.length; k++) {
@@ -1360,9 +1419,15 @@
             var by = latToWorldY(ring[k + 1][1], zoom) - topLeftY;
             d = Math.min(d, pointToSegDist(px, py, ax, ay, bx, by));
           }
+          candidateDistance = Math.min(candidateDistance,d);
+          var next = ring[(k+1)%ring.length];
+          var nx = lngToWorldX(next[0], zoom) - topLeftX, ny = latToWorldY(next[1], zoom) - topLeftY;
+          if ((ay > py) !== (ny > py) && px < (nx-ax)*(py-ay)/(ny-ay)+ax) inside = !inside;
           if (d < bestDist) { bestDist = d; best = u; }
         }
       }
+      if (inside || candidateDistance < 22) ovHitChoices.push(u);
+      if (inside) { best = u; bestDist = 0; }
     }
     return best;
   }
@@ -1383,7 +1448,7 @@
 
   function openUnit(uid) {
     if (!pack || !pack.units) return;
-    if (currentUnit && currentUnit.id !== uid) flushAutoSave();
+    if (currentUnit && currentUnit.id !== uid && !flushAutoSave()) { alert('ยังบันทึกฟอร์มเดิมไม่สำเร็จ กรุณาตรวจข้อมูลก่อนเปลี่ยนรายการ'); return; }
     var u = null;
     for (var i = 0; i < pack.units.length; i++) {
       if (pack.units[i].id === uid) { u = pack.units[i]; break; }
@@ -1566,6 +1631,7 @@
       if (!quiet) alert('บันทึกผลสำรวจลงเครื่องไม่สำเร็จ ข้อมูลในฟอร์มยังอยู่ กรุณาตรวจพื้นที่ว่างแล้วลองอีกครั้ง');
       return;
     }
+    draftNeedsSave = false;
     $('f-save-msg').className = 'ok-box';
     $('f-save-msg').textContent = quiet ? '✓ บันทึกร่างอัตโนมัติแล้ว' : (salesMode
       ? ('✓ ' + (ready ? 'เสร็จหน้างาน' : 'บันทึกร่าง') + 'แปลง ' + (currentUnit.code || currentUnit.id) + ' ลงเครื่องแล้ว')
@@ -1576,6 +1642,7 @@
       $('view-list').hidden = false;
       renderList();
     }
+    return true;
   }
 
   function applyGpsPosition(pos, recenter) {
@@ -1630,7 +1697,7 @@
 
   function exportResultsJson() {
     if(mobilePhotos.isBusy()){alert('กรุณารอให้เก็บภาพหรือเตรียมชุดส่งออกเสร็จก่อน');return;}
-    flushAutoSave();
+    if (!flushAutoSave()) { alert('ยังบันทึกฟอร์มปัจจุบันไม่สำเร็จ กรุณาตรวจข้อมูลก่อนส่งออก'); return; }
     if (!pack || !pack.units) { alert('กรุณาโหลดชุดสำรวจปัจจุบันก่อนส่งออก'); return; }
     getAllPhotos(function (allPhotos, photoReadFailed) {
       if (photoReadFailed) {
@@ -1805,7 +1872,7 @@
   $('btn-map-fit').onclick = fitOverviewToBranch;
   $('btn-map-zin').onclick = function () { ovView.zoom = Math.min(20, ovView.zoom + 1); drawOverviewMap(); };
   $('btn-map-zout').onclick = function () { ovView.zoom = Math.max(10, ovView.zoom - 1); drawOverviewMap(); };
-  $('btn-map-pick-open').onclick = function () { if (ovPickedUnit) openUnit(ovPickedUnit.id); };
+  $('btn-map-pick-open').onclick = function () { if (ovPickedUnit) { try { activateMapUnit(ovPickedUnit); } catch(e) { alert(e.message); } } };
 
   // Touch & Mouse Pan + 2-Finger Pinch-to-Zoom + Tap-to-pick road on Overview Map
   (function () {
@@ -1912,6 +1979,10 @@
       var hit = findUnitAtOverviewTap(x, y);
       if (hit) {
         ovPickedUnit = hit;
+        var choice = $('map-pick-choice');
+        choice.innerHTML = ovHitChoices.map(function(u,i) { return '<option value="' + i + '">' + esc((u.sales ? 'แปลง · ' : 'หน่วย · ') + (u.code || u.id) + ' ' + (u.name || '')) + '</option>'; }).join('');
+        choice.value = String(ovHitChoices.indexOf(hit));
+        choice.hidden = ovHitChoices.length < 2;
         $('map-pick-text').textContent = (hit.code || hit.id) + ' · ' + (hit.name || 'ไม่ระบุชื่อ');
         $('map-pick-banner').hidden = false;
         drawOverviewMap();
@@ -1965,6 +2036,10 @@
     $('btn-mini-zin').onclick = function () { if (miniView) { miniView.zoom = Math.min(20, miniView.zoom + 1); if (currentUnit) drawMiniMap(currentUnit, false); } };
     $('btn-mini-zout').onclick = function () { if (miniView) { miniView.zoom = Math.max(10, miniView.zoom - 1); if (currentUnit) drawMiniMap(currentUnit, false); } };
   })();
+  $('map-pick-choice').onchange = function() { var u=ovHitChoices[Number(this.value)]; if (!u) return; ovPickedUnit=u; $('map-pick-text').textContent=(u.code || u.id)+' · '+(u.name || ''); drawOverviewMap(); };
+  $('layer-roads').onchange = function() { showRoadLayer = this.checked; ovPickedUnit = null; $('map-pick-banner').hidden = true; drawOverviewMap(); };
+  $('layer-sales').onchange = function() { showSalesLayer = this.checked; ovPickedUnit = null; $('map-pick-banner').hidden = true; drawOverviewMap(); };
+  $('switch-survey-kind').onclick = function() { if (companionPack) { try { setPack(companionPack, true); } catch(e) { alert(e.message); return; } localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'manual', packId: pack.packId || '' })); refreshPhotoCounts(function() { renderList(); }); } };
   $('btn-export-top').onclick = exportResultsJson;
   $('btn-load-pack-toggle').onclick = function () { $('pack-loader-card').hidden = !$('pack-loader-card').hidden; };
   $('pack-file-input').onchange = function (ev) {
@@ -1979,22 +2054,11 @@
           return;
         }
         validatePack(parsed);
-        var existingSurveyCount = Object.keys(surveys || {}).length;
-        var existingPhotoTotal = 0;
-        for (var pk in photoCountsByUnit) existingPhotoTotal += (photoCountsByUnit[pk] || 0);
-        if ((existingSurveyCount > 0 || existingPhotoTotal > 0) &&
-            !window.confirm('การโหลดชุดสำรวจใหม่จะล้างผลสำรวจ (' + existingSurveyCount + ' หน่วย) และภาพถ่าย (' + existingPhotoTotal + ' ภาพ) เดิมในเครื่องทั้งหมดโดยไม่สำรอง ยืนยันดำเนินการต่อหรือไม่?')) {
-          ev.target.value = '';
-          return;
-        }
-        clearMobileData(function (error) {
-          if (error) { alert(error.message); return; }
-          surveys = {};
-          pack = null;
-          setPack(parsed, true);
-          try { localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'manual', packId: parsed.packId || '' })); } catch (e) {}
-          refreshPhotoCounts(function () { renderList(); });
-        });
+        flushAutoSave();
+        if (pack && !sameScope(pack, parsed)) throw new Error('กรุณาใช้ชุดหน่วยและแปลงของสำนักงานเดียวกัน ส่งออกงานเดิมก่อนล้างข้อมูลเพื่อเปลี่ยนสำนักงาน');
+        setPack(parsed, true);
+        localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'manual', packId: parsed.packId || '' }));
+        refreshPhotoCounts(function () { renderList(); });
       } catch (e) {
         alert('อ่านไฟล์ JSON ไม่สำเร็จ: ' + e.message);
       }
@@ -2017,6 +2081,7 @@
         }));
       } catch (e) {}
       pack = null;
+      companionPack = null;
       surveys = {};
       currentUnit = null;
       photoCountsByUnit = {};
@@ -2044,7 +2109,7 @@
   };
   $('btn-show-more').onclick = function () { showLimit += 40; renderList(); };
   $('btn-back').onclick = function () {
-    flushAutoSave();
+    if (!flushAutoSave()) { alert('ยังบันทึกฟอร์มไม่สำเร็จ กรุณาตรวจข้อมูลก่อนกลับ'); return; }
     $('view-form').hidden = true;
     $('view-list').hidden = false;
     renderList();
@@ -2054,6 +2119,7 @@
   $('in-f5').oninput = updateScoresAndSanity;
   function scheduleDraftSave() {
     if (!currentUnit) return;
+    draftNeedsSave = true;
     var uid = currentUnit.id;
     if (autoSaveTimer) clearTimeout(autoSaveTimer);
     autoSaveTimer = setTimeout(function () {
@@ -2062,10 +2128,10 @@
     }, 500);
   }
   function flushAutoSave() {
-    if (!autoSaveTimer) return;
-    clearTimeout(autoSaveTimer);
+    if (!draftNeedsSave) return true;
+    if (autoSaveTimer) clearTimeout(autoSaveTimer);
     autoSaveTimer = null;
-    saveCurrentUnit(false, false, true);
+    return saveCurrentUnit(false, false, true) === true;
   }
   window.addEventListener('pagehide', flushAutoSave);
   ['in-reviewer','in-f1','in-f2','in-f3','in-f4','in-f5','in-f6','in-f7','in-f6-evidence','in-f7-evidence','in-sales-land-cond','in-sales-constr-status','in-sales-market-price','in-note'].forEach(function (id) {
@@ -2181,31 +2247,13 @@
   } else if (EMBEDDED_PACK && EMBEDDED_PACK.units) {
     try {
       validatePack(EMBEDDED_PACK);
-      if (storedPack && storedPack.packId !== EMBEDDED_PACK.packId) {
-        var existingCount = 0;
-        try {
-          var oldKey = SURVEY_PREFIX + (storedPack.province || 'p') + '_' + (storedPack.branch || 'b');
-          existingCount = Object.keys(JSON.parse(localStorage.getItem(oldKey) || '{}') || {}).length;
-        } catch (e) {}
-        var proceedWipe = !existingCount || window.confirm(
-          'พบชุดสำรวจใหม่ (' + (EMBEDDED_PACK.branch || EMBEDDED_PACK.packId) + ') ต่างจากชุดเดิมในเครื่อง (' + (storedPack.branch || storedPack.packId) + ') ซึ่งมีผลบันทึกค้างอยู่ ' + existingCount + ' หน่วย\n\n' +
-          '• กด “ตกลง (OK)” = ล้างข้อมูลชุดเดิมทั้งหมดแล้วเริ่มชุดใหม่\n' +
-          '• กด “ยกเลิก (Cancel)” = คงข้อมูลชุดเดิมไว้ก่อน (เพื่อส่งออกก่อนเปลี่ยนชุด)'
-        );
-        if (!proceedWipe) {
-          setPack(storedPack, false);
-        } else {
-          clearMobileData(function (error) {
-            if (error) { alert(error.message); $('pack-loader-card').hidden = false; return; }
-            pack = null; surveys = {};
-            setPack(EMBEDDED_PACK, true);
-            try { localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'embedded', packId: EMBEDDED_PACK.packId || '' })); } catch (e) {}
-            refreshPhotoCounts(function () { renderList(); });
-          });
-        }
+      if (storedPack && !sameScope(storedPack, EMBEDDED_PACK)) {
+        setPack(storedPack, false);
+        alert('ชุดที่เปิดมาเป็นคนละสำนักงาน ระบบคงงานเดิมไว้ กรุณาส่งออกและตรวจรับก่อนล้างข้อมูลเพื่อเปลี่ยนสำนักงาน');
       } else {
+        if (storedPack && salesPack(storedPack) !== salesPack(EMBEDDED_PACK)) setPack(storedPack, false);
         setPack(EMBEDDED_PACK, true);
-        try { localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'embedded', packId: EMBEDDED_PACK.packId || '' })); } catch (e) {}
+        refreshPhotoCounts(function() { renderList(); });
       }
     } catch (e) { alert('ชุดสำรวจที่ฝังมากับไฟล์ไม่ถูกต้อง: ' + e.message); $('pack-loader-card').hidden = false; renderList(); }
   } else if (storedPack && storedPack.units) {
