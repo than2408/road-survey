@@ -27,6 +27,11 @@
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .row > * { flex: 1 1 auto; }
   input, select, textarea { width: 100%; min-height: 44px; padding: 9px 11px; border: 1px solid #94a3b8; border-radius: 9px; background: #fff; color: #0f172a; font: inherit; font-size: 16px; }
+  input[type="checkbox"] { width: 18px; height: 18px; min-height: 18px; padding: 0; margin: 0; flex: 0 0 18px; accent-color: #0f766e; }
+  .map-layer-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-width: 0; margin: 0; padding: 6px 10px; border: 1px solid #94a3b8; border-radius: 8px; }
+  .map-layer-controls legend { font-size: 13px; padding: 0 4px; }
+  .map-layer-controls label { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin: 0; cursor: pointer; }
+  .map-layer-controls .btn { align-self: center; min-height: 36px; padding: 6px 10px; font-size: 13px; }
   label { display: block; font-size: 13px; font-weight: 700; color: #334155; margin: 10px 0 4px; }
   .muted { font-size: 13px; color: #475569; margin: 4px 0; }
   .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
@@ -117,10 +122,10 @@
 
     <!-- Interactive Satellite + Road Overview Map -->
     <div class="card" id="overview-map-card" hidden>
-      <fieldset style="display:flex;flex-wrap:wrap;gap:12px;padding:10px;border:1px solid #64748b;border-radius:8px">
+      <fieldset class="map-layer-controls">
         <legend>ชั้นข้อมูลบนแผนที่ · แตะแนวเพื่อเลือกงาน</legend>
-        <label style="min-height:44px"><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;width:18px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน (เส้นทึบ · เหลือง/ฟ้า/เขียวตามสถานะ)</label>
-        <label style="min-height:44px"><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;width:18px;border-top:3px dashed #c084fc;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย (สีม่วง · เส้นประ)</label>
+        <label><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;width:18px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน (เส้นทึบ · เหลือง/ฟ้า/เขียวตามสถานะ)</label>
+        <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;width:18px;border-top:3px solid #c084fc;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย (สีม่วง · เส้นทึบ)</label>
         <button type="button" class="btn btn-sm" id="switch-survey-kind">สลับรายการหน่วย / แปลง</button>
       </fieldset>
       <p class="muted" id="joint-pack-status" role="status"></p>
@@ -1268,7 +1273,7 @@
           ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
           ctx.stroke();
           ctx.lineWidth = 2;
-          ctx.setLineDash(u.sales ? [6, 4] : []);
+          ctx.setLineDash([]);
           ctx.strokeStyle = strokeCol;
           ctx.stroke();
           ctx.setLineDash([]);
@@ -1294,7 +1299,7 @@
         ctx.strokeStyle = '#ffffff';
         ctx.stroke();
         ctx.lineWidth = 2.8;
-        ctx.setLineDash(highlightUnit.sales ? [6,4] : []);
+        ctx.setLineDash([]);
         ctx.strokeStyle = highlightUnit.sales ? '#e9d5ff' : '#fb923c';
         ctx.stroke();
         ctx.setLineDash([]);
