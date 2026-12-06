@@ -2124,6 +2124,8 @@
     if (typeof window === 'undefined' || typeof canvas.getBoundingClientRect !== 'function') return;
     var vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 0;
     if (!vh) return;
+    canvas.style.height = '';
+    var naturalH = canvas.getBoundingClientRect().height || 0;
     var headerEl = document.querySelector ? document.querySelector('header') : null;
     var stickyEl = document.querySelector ? document.querySelector('#view-form .sticky-save') : null;
     var titleEl = $('mini-title-block');
@@ -2133,8 +2135,9 @@
     var titleH = titleEl && titleEl.getBoundingClientRect ? titleEl.getBoundingClientRect().height : 46;
     var layerH = layerEl && layerEl.getBoundingClientRect ? layerEl.getBoundingClientRect().height : 64;
     var avail = Math.floor(vh - headerH - titleH - layerH - stickyH - 34);
-    var targetH = Math.max(180, Math.min(520, avail));
-    canvas.style.height = targetH + 'px';
+    if (naturalH > 0 && avail < naturalH) {
+      canvas.style.height = Math.max(180, avail) + 'px';
+    }
   }
   function drawMiniMap(u, resetView) {
     var canvas = $('mini-map');
