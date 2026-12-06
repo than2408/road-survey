@@ -226,7 +226,7 @@
         </div>
         <div class="map-pick-banner" id="map-pick-banner" hidden>
           <span id="map-pick-text"></span>
-          <button type="button" class="btn btn-sm" id="btn-map-pick-open" style="flex:0 0 auto;">เปิดกรอก 7 ข้อ</button>
+          <button type="button" class="btn btn-sm" id="btn-map-pick-open" style="flex:0 0 auto;">เปิดแบบ</button>
         </div>
       </div>
       <fieldset class="map-layer-controls">
@@ -1635,7 +1635,7 @@
     var unitLabel = isSalesPack() ? 'แปลงซื้อขาย' : 'หน่วย';
     $('head-sub').textContent = (pack.scopeLabel || ('จังหวัด ' + (pack.province || '-') + ' · สาขา ' + (pack.branch || '-'))) + ' · ' + pack.units.length + ' ' + unitLabel + ' · ' + (pack.schemaVersion >= 2 ? 'ชุด ' + pack.packId.slice(0, 8) : 'ชุดเก่า: ตรวจแนวเขตก่อนใช้');
     if ($('q-search')) $('q-search').placeholder = isSalesPack() ? 'ค้นหารหัส UTM, เลขโฉนด, ตำบล หรืออำเภอ…' : 'ค้นหารหัสหน่วย หรือชื่อถนน…';
-    if ($('btn-map-pick-open')) $('btn-map-pick-open').textContent = 'เปิดแบบสำรวจที่เลือก';
+    if ($('btn-map-pick-open')) $('btn-map-pick-open').textContent = 'เปิดแบบ';
     $('joint-pack-status').textContent = companionPack ? 'มีหน่วยและแปลงพร้อมกัน · รายการ/ส่งออกปัจจุบัน: ' + unitLabel + ' · ส่งออกแยกตามประเภทงาน' : 'มีเฉพาะ' + unitLabel + ' · โหลด JSON อีกประเภทของสำนักงานเดียวกันเพื่อแสดงร่วมกัน';
     $('switch-survey-kind').disabled = !companionPack;
     if ($('list-kind-tabs')) {
@@ -2114,7 +2114,7 @@
   }
   function drawOverviewMap() {
     $('btn-map-center').disabled = !selectedOverviewUnit();
-    if(ovPickedUnit){var p=progressForUnit(ovPickedUnit);$('map-pick-text').textContent='เลือกอยู่: '+(ovPickedUnit.sales?'แปลง · ':'หน่วย · ')+(ovPickedUnit.code||ovPickedUnit.id)+' · '+p.label+' '+p.count+'/'+p.total+' · ภาพ '+p.photos;}
+    if(ovPickedUnit){var p=progressForUnit(ovPickedUnit);$('map-pick-text').textContent=(ovPickedUnit.sales?'แปลง · '+(ovPickedUnit.code||ovPickedUnit.id):'หน่วย · '+(ovPickedUnit.name||ovPickedUnit.id))+' · '+p.label+' '+p.count+'/'+p.total+' · ภาพ '+p.photos;}
     var canvas = $('overview-map');
     if (!canvas || $('view-list').hidden || $('overview-map-card').hidden) return;
     renderMercatorMap(canvas, ovView, ovPickedUnit, drawOverviewMap);
@@ -2806,7 +2806,7 @@
       var hit = findUnitAtOverviewTap(x, y);
       if (hit) {
         ovPickedUnit = hit;
-        $('map-pick-text').textContent = (hit.code || hit.id) + ' · ' + (hit.name || 'ไม่ระบุชื่อ');
+        $('map-pick-text').textContent = hit.sales ? ((hit.code || hit.id) + ' · ' + (hit.name || 'แปลงซื้อขาย')) : (hit.name || hit.id || 'ไม่ระบุชื่อ');
         $('map-pick-banner').hidden = false;
         drawOverviewMap();
       } else {
