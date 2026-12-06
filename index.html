@@ -202,6 +202,14 @@
 
   <!-- Main List View -->
   <section id="view-list">
+    <div id="reviewer-prompt-card" class="card" hidden style="border:2px solid #0f766e;background:#f0fdfa;">
+      <div style="font-weight:700;font-size:14px;color:#0f4c3a;margin-bottom:4px;">👤 กรุณาระบุชื่อผู้สำรวจ (สำหรับไฟล์ JSON ใหม่นี้)</div>
+      <div class="muted" style="margin-bottom:6px;">กรอกครั้งเดียวจะจำไว้ตลอด ไม่ถามซ้ำจนกว่าจะอัปโหลดไฟล์ JSON ใหม่ (แก้ไขภายหลังได้ใน ☰ เมนู)</div>
+      <div class="row">
+        <input id="in-reviewer-prompt" placeholder="เช่น นายสมชาย" style="flex:1;margin:0;" />
+        <button type="button" class="btn btn-sm" id="btn-reviewer-confirm" style="flex:0 0 auto;">✓ ยืนยัน</button>
+      </div>
+    </div>
     <!-- Interactive Satellite + Road Overview Map -->
     <div class="card" id="overview-map-card" hidden>
       <div class="mini-map-wrap" style="margin-bottom:4px;">
@@ -3089,6 +3097,13 @@
       var other = packs.length === 2 ? packs.find(function(p) { return p !== selected; }) : null;
       setPack(selected,true,other);
       refreshPhotoCounts(function() { renderList(); });
+      if ($('reviewer-prompt-card')) {
+        var prevRev = '';
+        try { prevRev = ($('in-reviewer') && $('in-reviewer').value.trim()) || localStorage.getItem(REVIEWER_KEY) || ''; } catch (e) {}
+        if ($('in-reviewer-prompt')) $('in-reviewer-prompt').value = prevRev;
+        $('reviewer-prompt-card').hidden = false;
+        window.scrollTo(0, 0);
+      }
     }).catch(function(e) { alert('โหลดชุดสำรวจไม่สำเร็จ: ' + e.message); })
       .finally(function() { packImportBusy=false; input.disabled=false; input.value=''; });
   };
@@ -3170,10 +3185,18 @@
     var persistReviewer = function () {
       var v = ($('in-reviewer').value || '').trim();
       try { if (v) localStorage.setItem(REVIEWER_KEY, v); else localStorage.removeItem(REVIEWER_KEY); } catch (e) {}
+      if (v && $('reviewer-prompt-card')) $('reviewer-prompt-card').hidden = true;
     };
     $('in-reviewer').addEventListener('input', persistReviewer);
     $('in-reviewer').addEventListener('change', persistReviewer);
   }
+  if ($('btn-reviewer-confirm')) $('btn-reviewer-confirm').onclick = function () {
+    var v = ($('in-reviewer-prompt') ? $('in-reviewer-prompt').value : '').trim();
+    if (!v) { alert('กรุณากรอกชื่อผู้สำรวจก่อนกดยืนยัน'); if ($('in-reviewer-prompt')) $('in-reviewer-prompt').focus(); return; }
+    if ($('in-reviewer')) $('in-reviewer').value = v;
+    try { localStorage.setItem(REVIEWER_KEY, v); } catch (e) {}
+    if ($('reviewer-prompt-card')) $('reviewer-prompt-card').hidden = true;
+  };
   ['in-reviewer','in-f1','in-f2','in-f3','in-f4','in-f5','in-f6','in-f7','in-f6-evidence','in-f7-evidence','in-sales-land-cond','in-sales-constr-status','in-sales-market-price','in-note'].forEach(function (id) {
     if (!$(id)) return;
     $(id).addEventListener('input', scheduleDraftSave);
