@@ -208,7 +208,7 @@
           </div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v86</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v87</div>
       </nav>
     </details>
   </div>
@@ -3082,8 +3082,7 @@
       if ($('aerial-layer-ex-o')) $('aerial-layer-ex-o').checked = aerialShowExcludedCats.o;
       if ($('aerial-layer-gps')) $('aerial-layer-gps').checked = aerialShowGps;
       var aerialSaveDlKey = 'road_mobile_aerial_dl_v1';
-      var isIosDev = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent || '');
-      var aerialSaveDl = !isIosDev;
+      var aerialSaveDl = false;
       try {
         var savedDlPref = localStorage.getItem(aerialSaveDlKey);
         if (savedDlPref === '1' || savedDlPref === '0') aerialSaveDl = savedDlPref === '1';
@@ -3907,8 +3906,7 @@
   $('btn-ready-unit').onclick = function () { if (autoSaveTimer) clearTimeout(autoSaveTimer); autoSaveTimer = null; saveCurrentUnit(true, true, false); };
   (function () {
     var dlKey = 'road_mobile_aerial_dl_v1';
-    var isIosDev = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent || '');
-    var pref = !isIosDev;
+    var pref = false;
     try {
       var sv = localStorage.getItem(dlKey);
       if (sv === '1' || sv === '0') pref = sv === '1';
