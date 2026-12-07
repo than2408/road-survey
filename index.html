@@ -195,6 +195,7 @@
           </div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v82</div>
       </nav>
     </details>
   </div>
@@ -3279,13 +3280,11 @@
     if (!built) return;
     try {
       if (typeof File === 'function' && navigator && typeof navigator.share === 'function') {
-        var file = new File([built.json], built.filename, { type: 'application/json' });
-        if (navigator.canShare && !navigator.canShare({ files: [file] })) {
-          // Android Chrome Web Share blocks .json/application/json; fallback to .txt (text/plain) which restores identically
-          file = new File([built.json], built.filename.replace(/.json$/i, '.txt'), { type: 'text/plain' });
-        }
-        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-          navigator.share({ files: [file], title: 'สำรองผลสำรวจ ' + ((pack && pack.branch) || ''), text: 'สำรองผลสำรวจ ' + built.count + ' รายการ' })
+        var shareName = built.filename.replace(/.json$/i, '.txt');
+        var file = new File([built.json], shareName, { type: 'text/plain' });
+        var shareData = { files: [file] };
+        if (!navigator.canShare || navigator.canShare(shareData)) {
+          navigator.share(shareData)
             .then(function () { markBackupDoneNow(); })
             .catch(function (err) {
               if (err && err.name === 'AbortError') return;
