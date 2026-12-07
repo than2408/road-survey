@@ -208,7 +208,7 @@
           </div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v85</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v86</div>
       </nav>
     </details>
   </div>
@@ -468,6 +468,9 @@
           <label class="btn btn-sec btn-sm" for="in-photo-gal" style="margin:0;color:#0f4c3a;cursor:pointer;">🖼️ เลือกจากคลังภาพ</label>
           <button type="button" class="btn btn-sec btn-sm" id="btn-open-aerial-2" style="margin:0;">🛰️ แคปทางอากาศ</button>
         </div>
+        <label style="margin:6px 0 0;display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:#334155;">
+          <input type="checkbox" id="photo-save-dl" style="width:18px;height:18px;margin:0;" /> 💾 เซฟสำเนาภาพที่ถ่าย/แคปลงเครื่อง (Downloads) ด้วย
+        </label>
         <input type="file" id="in-photo-cam" accept="image/jpeg,image/png,image/webp" capture="environment" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
         <input type="file" id="in-photo-gal" accept="image/jpeg,image/png,image/webp" multiple style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
         <div id="photo-status" class="muted" style="margin-top:6px;">เก็บไฟล์ภาพที่มือถือส่งให้โดยไม่ย่อหรือบีบอัด · JPEG/PNG/WebP ไม่เกิน 25 MB ต่อภาพ · ไฟล์ส่งออกจะใหญ่ขึ้นตามจำนวนภาพ</div>
@@ -3089,6 +3092,7 @@
         $('aerial-save-dl').checked = aerialSaveDl;
         $('aerial-save-dl').onchange = function () {
           aerialSaveDl = this.checked;
+          if ($('photo-save-dl')) $('photo-save-dl').checked = aerialSaveDl;
           try { localStorage.setItem(aerialSaveDlKey, aerialSaveDl ? '1' : '0'); } catch (e) {}
         };
       }
@@ -3901,7 +3905,58 @@
   $('btn-save-unit').onclick = function () { if (autoSaveTimer) clearTimeout(autoSaveTimer); autoSaveTimer = null; saveCurrentUnit(false, false, false); };
   $('btn-save-back').onclick = function () { if (autoSaveTimer) clearTimeout(autoSaveTimer); autoSaveTimer = null; saveCurrentUnit(true, false, false); };
   $('btn-ready-unit').onclick = function () { if (autoSaveTimer) clearTimeout(autoSaveTimer); autoSaveTimer = null; saveCurrentUnit(true, true, false); };
-  $('in-photo-cam').onchange = function (ev) { var fs = Array.from(ev.target.files || []); ev.target.value = ''; if (fs.length) handlePhotoFiles(fs); };
+  (function () {
+    var dlKey = 'road_mobile_aerial_dl_v1';
+    var isIosDev = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent || '');
+    var pref = !isIosDev;
+    try {
+      var sv = localStorage.getItem(dlKey);
+      if (sv === '1' || sv === '0') pref = sv === '1';
+    } catch (e) {}
+    if ($('photo-save-dl')) {
+      $('photo-save-dl').checked = pref;
+      $('photo-save-dl').onchange = function () {
+        var on = this.checked;
+        if ($('aerial-save-dl')) $('aerial-save-dl').checked = on;
+        try { localStorage.setItem(dlKey, on ? '1' : '0'); } catch (e) {}
+      };
+    }
+  })();
+  $('in-photo-cam').onchange = function (ev) {
+    var fs = Array.from(ev.target.files || []);
+    ev.target.value = '';
+    if (!fs.length) return;
+    var shouldDl = Boolean($('photo-save-dl') && $('photo-save-dl').checked && currentUnit && currentUnit.id);
+    if (!shouldDl || !mobilePhotos || typeof mobilePhotos.catalog !== 'function') {
+      handlePhotoFiles(fs);
+      return;
+    }
+    var uid = currentUnit.id;
+    mobilePhotos.catalog(uid).then(function (before) {
+      var seen = Object.create(null);
+      for (var i = 0; i < before.length; i++) if (before[i] && before[i].id) seen[before[i].id] = true;
+      return Promise.resolve(mobilePhotos.saveFiles(fs)).then(function () {
+        return mobilePhotos.catalog(uid);
+      }).then(async function (after) {
+        for (var j = 0; j < after.length; j++) {
+          var rec = after[j];
+          if (!rec || !rec.id || seen[rec.id]) continue;
+          try {
+            var blob = await mobilePhotos.original(rec.id);
+            if (!blob) continue;
+            var dlUrl = URL.createObjectURL(blob);
+            var dlA = document.createElement('a');
+            dlA.href = dlUrl;
+            dlA.download = rec.filename || 'photo.jpg';
+            document.body.appendChild(dlA);
+            dlA.click();
+            dlA.remove();
+            setTimeout((function (u) { return function () { try { URL.revokeObjectURL(u); } catch (e) {} }; })(dlUrl), 2500);
+          } catch (e) {}
+        }
+      });
+    }).catch(function () { handlePhotoFiles(fs); });
+  };
   $('in-photo-gal').onchange = function (ev) { var fs = Array.from(ev.target.files || []); ev.target.value = ''; if (fs.length) handlePhotoFiles(fs); };
   refreshPhotoCounts(function () { if (pack) renderList(); });
 
