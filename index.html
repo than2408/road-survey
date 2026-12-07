@@ -184,6 +184,16 @@
     </div>
 
 
+        <div class="card">
+          <strong style="font-size:13.5px;">🛡️ สำรอง / กู้คืนผลสำรวจ (.json)</strong>
+          <div id="backup-status-text" class="muted" style="margin:4px 0 8px;">เก็บออกนอกเบราว์เซอร์ กันล้างประวัติหรือมือถือเสีย</div>
+          <div class="row" style="gap:6px;">
+            <button type="button" class="btn btn-sec btn-sm" id="btn-backup-dl">💾 เซฟลงเครื่อง</button>
+            <button type="button" class="btn btn-sm" id="btn-backup-share">📤 แชร์ไป Drive / LINE</button>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-restore-json">📥 กู้คืนผลสำรวจเดิม (.json)</button>
+            <input type="file" id="restore-results-input" accept=".json,application/json" hidden />
+          </div>
+        </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
       </nav>
     </details>
@@ -202,6 +212,16 @@
 
   <!-- Main List View -->
   <section id="view-list">
+    <div id="backup-reminder-bar" class="card" hidden style="border:1.5px solid #d97706;background:#fffbeb;padding:8px 10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+        <span id="backup-reminder-text" style="font-size:12.5px;font-weight:700;color:#92400e;"></span>
+        <button type="button" id="btn-backup-dismiss" aria-label="ปิดการเตือนชั่วคราว" style="border:0;background:transparent;color:#92400e;font-size:16px;font-weight:700;cursor:pointer;padding:0 4px;">✕</button>
+      </div>
+      <div class="row" style="gap:6px;">
+        <button type="button" class="btn btn-sec btn-sm" id="btn-remind-dl" style="min-height:32px;padding:4px 8px;font-size:12px;">💾 เซฟลงเครื่อง</button>
+        <button type="button" class="btn btn-amber btn-sm" id="btn-remind-share" style="min-height:32px;padding:4px 8px;font-size:12px;">📤 แชร์ไป Drive / LINE</button>
+      </div>
+    </div>
     <div id="reviewer-prompt-card" class="card" hidden style="border:2px solid #0f766e;background:#f0fdfa;">
       <div style="font-weight:700;font-size:14px;color:#0f4c3a;margin-bottom:4px;">👤 กรุณาระบุชื่อผู้สำรวจ (สำหรับไฟล์ JSON ใหม่นี้)</div>
       <div class="muted" style="margin-bottom:6px;">กรอกครั้งเดียวจะจำไว้ตลอด ไม่ถามซ้ำจนกว่าจะอัปโหลดไฟล์ JSON ใหม่ (แก้ไขภายหลังได้ใน ☰ เมนู)</div>
@@ -474,6 +494,7 @@
       <label id="aerial-layer-ex-w-wrap" hidden><input type="checkbox" id="aerial-layer-ex-w"> <span style="display:inline-block;width:12px;border-top:2px dashed #38bdf8" aria-hidden="true"></span> แหล่งน้ำ</label>
       <label id="aerial-layer-ex-o-wrap" hidden><input type="checkbox" id="aerial-layer-ex-o"> <span style="display:inline-block;width:12px;border-top:2px dashed #c084fc" aria-hidden="true"></span> ยกเว้นอื่น</label>
       <label><input type="checkbox" id="aerial-layer-gps" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff" aria-hidden="true"></span> GPS ฉัน</label>
+      <label><input type="checkbox" id="aerial-save-dl"> 💾 เซฟลงเครื่องด้วย</label>
     </div>
   </div>
   <div class="aerial-ctrl-top">
@@ -1465,7 +1486,9 @@
     try {
       var value = JSON.stringify(surveys);
       localStorage.setItem(surveyKey(), value);
-      return localStorage.getItem(surveyKey()) === value;
+      var ok = localStorage.getItem(surveyKey()) === value;
+      if (ok && typeof refreshBackupReminder === 'function') refreshBackupReminder();
+      return ok;
     } catch (e) { return false; }
   }
   function isSalesPack() {
@@ -1661,6 +1684,7 @@
     $('pack-loader-card').hidden = true;
     fitOverviewToBranch();
     renderList();
+    if (typeof refreshBackupReminder === 'function') refreshBackupReminder();
     refreshPhotoCounts(function(){renderList();drawOverviewMap();});
   }
 
@@ -2620,7 +2644,7 @@
         photoCount: exportedPhotoCount,
         results: items
       };
-      mobilePhotos.makePlan(payload).catch(function(e){alert('เตรียมชุดส่งออกไม่สำเร็จ: '+e.message);});
+      mobilePhotos.makePlan(payload).then(function(){ if (typeof markBackupDoneNow === 'function') markBackupDoneNow(); }).catch(function(e){alert('เตรียมชุดส่งออกไม่สำเร็จ: '+e.message);});
     });
   }
 
@@ -3037,6 +3061,20 @@
       if ($('aerial-layer-ex-w')) $('aerial-layer-ex-w').checked = aerialShowExcludedCats.w;
       if ($('aerial-layer-ex-o')) $('aerial-layer-ex-o').checked = aerialShowExcludedCats.o;
       if ($('aerial-layer-gps')) $('aerial-layer-gps').checked = aerialShowGps;
+      var aerialSaveDlKey = 'road_mobile_aerial_dl_v1';
+      var isIosDev = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent || '');
+      var aerialSaveDl = !isIosDev;
+      try {
+        var savedDlPref = localStorage.getItem(aerialSaveDlKey);
+        if (savedDlPref === '1' || savedDlPref === '0') aerialSaveDl = savedDlPref === '1';
+      } catch (e) {}
+      if ($('aerial-save-dl')) {
+        $('aerial-save-dl').checked = aerialSaveDl;
+        $('aerial-save-dl').onchange = function () {
+          aerialSaveDl = this.checked;
+          try { localStorage.setItem(aerialSaveDlKey, aerialSaveDl ? '1' : '0'); } catch (e) {}
+        };
+      }
       $('aerial-modal').hidden = false;
       if ($('aerial-toast')) { $('aerial-toast').textContent = (currentUnit.code || currentUnit.id) + ' · จัดมุมแล้วกดแคป'; $('aerial-toast').hidden = false; }
       renderAerialNow(true);
@@ -3086,6 +3124,18 @@
           }
           mobilePhotos.saveCapturedBlob(blob, { suffixTag: 'ภาพถ่ายทางอากาศ', captureKind: 'aerial' }).then(function (rec) {
             capBtn.disabled = false; capBtn.textContent = '📸 แคปภาพถ่ายทางอากาศ';
+            if ($('aerial-save-dl') && $('aerial-save-dl').checked) {
+              try {
+                var dlUrl = URL.createObjectURL(blob);
+                var dlA = document.createElement('a');
+                dlA.href = dlUrl;
+                dlA.download = rec.filename || 'aerial.jpg';
+                document.body.appendChild(dlA);
+                dlA.click();
+                dlA.remove();
+                setTimeout(function () { try { URL.revokeObjectURL(dlUrl); } catch (e) {} }, 2500);
+              } catch (e) {}
+            }
             if ($('aerial-toast')) { $('aerial-toast').textContent = '✓ บันทึกแล้ว: ' + rec.filename; $('aerial-toast').hidden = false; }
             setTimeout(closeAerialModal, 700);
           }).catch(function (err) {
@@ -3142,6 +3192,168 @@
   $('mobile-tools-menu').onclick = function(ev) { if(ev.target === this) closeToolsMenu(); };
   window.addEventListener('keydown',function(ev){ if(ev.key === 'Escape') closeToolsMenu(); });
   $('btn-export-top').onclick = function() { closeToolsMenu(); exportResultsJson(); };
+  var backupDismissed = false;
+  function backupKey() {
+    return 'road_mobile_last_backup_v1_' + ((pack && pack.branch) || 'default');
+  }
+  function markBackupDoneNow() {
+    try { localStorage.setItem(backupKey(), new Date().toISOString()); } catch (e) {}
+    backupDismissed = false;
+    refreshBackupReminder();
+  }
+  function refreshBackupReminder() {
+    var bar = $('backup-reminder-bar');
+    var txt = $('backup-reminder-text');
+    var st = $('backup-status-text');
+    if (!pack || !pack.units) {
+      if (bar) bar.hidden = true;
+      return;
+    }
+    var lastIso = '';
+    try { lastIso = localStorage.getItem(backupKey()) || ''; } catch (e) {}
+    var lastMs = lastIso ? Date.parse(lastIso) : 0;
+    var allRecs = surveys || {};
+    var totalSaved = 0, unsaved = 0;
+    for (var id in allRecs) {
+      var r = allRecs[id];
+      if (!r || typeof r !== 'object') continue;
+      totalSaved++;
+      var rMs = Date.parse(r.updatedAt || r.surveyedAt || '') || 0;
+      if (!lastMs || rMs > lastMs) unsaved++;
+    }
+    var minsSince = lastMs ? Math.floor((Date.now() - lastMs) / 60000) : 9999;
+    if (st) {
+      var lastLabel = lastIso ? ('สำรองล่าสุด ' + new Date(lastIso).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })) : 'ยังไม่เคยสำรองออกนอกเครื่อง';
+      st.textContent = lastLabel + ' · บันทึกไว้ ' + totalSaved + ' รายการ' + (unsaved > 0 ? (' (ใหม่ ' + unsaved + ')') : ' (ครบแล้ว)');
+    }
+    var shouldWarn = !backupDismissed && (unsaved >= 3 || (unsaved >= 1 && minsSince >= 60));
+    if (bar) {
+      bar.hidden = !shouldWarn;
+      if (shouldWarn && txt) {
+        txt.textContent = '⚠️ มีงานใหม่ ' + unsaved + ' รายการยังไม่ได้สำรองออกนอกเบราว์เซอร์';
+      }
+    }
+  }
+  function buildBackupJsonFile() {
+    if (!flushAutoSave()) { alert('ยังบันทึกฟอร์มปัจจุบันไม่สำเร็จ กรุณาตรวจข้อมูลก่อนสำรอง'); return null; }
+    if (!pack || !pack.units) { alert('ยังไม่ได้โหลดไฟล์ข้อมูลสาขา'); return null; }
+    var allRecs = Object.assign({}, companionSurveyCache || {}, surveys || {});
+    var count = Object.keys(allRecs).length;
+    if (!count) { alert('ยังไม่มีข้อมูลผลสำรวจให้สำรอง'); return null; }
+    var now = new Date();
+    var pad2 = function (n) { return String(n).padStart(2, '0'); };
+    var stamp = now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate()) + '-' + pad2(now.getHours()) + pad2(now.getMinutes());
+    var branch = (pack && pack.branch) || 'branch';
+    var filename = 'survey-backup-' + branch + '-' + stamp + '.json';
+    var payload = {
+      format: 'mobile-survey-backup-v1',
+      province: (pack && pack.province) || '',
+      branch: branch,
+      reviewer: (function () { try { return localStorage.getItem(REVIEWER_KEY) || ''; } catch (e) { return ''; } })(),
+      exportedAt: now.toISOString(),
+      recordCount: count,
+      surveys: allRecs
+    };
+    return { filename: filename, json: JSON.stringify(payload), count: count };
+  }
+  function downloadBackupJson() {
+    var built = buildBackupJsonFile();
+    if (!built) return;
+    try {
+      var blob = new Blob([built.json], { type: 'application/json;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = built.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 2500);
+      markBackupDoneNow();
+    } catch (e) {
+      alert('ดาวน์โหลดไฟล์สำรองไม่สำเร็จ: ' + e.message);
+    }
+  }
+  function shareBackupJson() {
+    var built = buildBackupJsonFile();
+    if (!built) return;
+    try {
+      var file = typeof File === 'function' ? new File([built.json], built.filename, { type: 'application/json' }) : null;
+      if (file && navigator && typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+        navigator.share({ files: [file], title: 'สำรองผลสำรวจ ' + ((pack && pack.branch) || ''), text: 'สำรองผลสำรวจ ' + built.count + ' รายการ' })
+          .then(function () { markBackupDoneNow(); })
+          .catch(function (err) {
+            if (err && err.name === 'AbortError') return;
+            downloadBackupJson();
+          });
+        return;
+      }
+    } catch (e) {}
+    downloadBackupJson();
+  }
+  function restoreBackupJsonText(text) {
+    if (!pack || !pack.units) { alert('กรุณาโหลดไฟล์ข้อมูลสาขา (.json) ก่อนกู้คืนผลสำรวจ'); return; }
+    var data;
+    try { data = JSON.parse(String(text || '')); } catch (e) { alert('อ่านไฟล์สำรองไม่ได้: ไม่ใช่ไฟล์ JSON ที่ถูกต้อง'); return; }
+    if (!data || typeof data !== 'object') { alert('รูปแบบไฟล์สำรองไม่ถูกต้อง'); return; }
+    var fileBranch = String(data.branch || '').trim();
+    var curBranch = String((pack && pack.branch) || '').trim();
+    if (fileBranch && curBranch && fileBranch !== curBranch) {
+      alert('รหัสสาขาไม่ตรงกัน (ไฟล์สำรอง ' + fileBranch + ' / ชุดปัจจุบัน ' + curBranch + ') ยกเลิกการกู้คืนเพื่อป้องกันข้อมูลปนกัน');
+      return;
+    }
+    var incoming = {};
+    if (data.format === 'mobile-survey-backup-v1' && data.surveys && typeof data.surveys === 'object') {
+      incoming = data.surveys;
+    } else if (Array.isArray(data.items)) {
+      for (var i = 0; i < data.items.length; i++) {
+        var it = data.items[i];
+        var id = it && (it.unitId || it.parcelId || it.id);
+        if (id) incoming[id] = it;
+      }
+    } else {
+      alert('ไฟล์นี้ไม่ใช่ไฟล์สำรองหรือไฟล์ผลสำรวจของระบบ');
+      return;
+    }
+    var restored = 0, skippedNewer = 0;
+    for (var uid in incoming) {
+      var rec = incoming[uid];
+      if (!rec || typeof rec !== 'object') continue;
+      var cur = surveys[uid];
+      var curTs = cur ? String(cur.updatedAt || cur.surveyedAt || '') : '';
+      var recTs = String(rec.updatedAt || rec.surveyedAt || '');
+      if (!cur || !curTs || (recTs && recTs >= curTs)) {
+        surveys[uid] = rec;
+        restored++;
+      } else {
+        skippedNewer++;
+      }
+    }
+    if (restored > 0) {
+      if (!persistSurveys()) { alert('บันทึกข้อมูลที่กู้คืนไม่สำเร็จ อาจมีพื้นที่ไม่พอ'); return; }
+      loadSurveys();
+      vectorCacheRev++;
+      renderList();
+      drawOverviewMap();
+    }
+    alert('✓ กู้คืนผลสำรวจสำเร็จ ' + restored + ' รายการ' + (skippedNewer ? (' (คงรายการที่ใหม่กว่าในเครื่องไว้ ' + skippedNewer + ' รายการ)') : ''));
+  }
+  if ($('btn-backup-dl')) $('btn-backup-dl').onclick = function () { closeToolsMenu(); downloadBackupJson(); };
+  if ($('btn-backup-share')) $('btn-backup-share').onclick = function () { closeToolsMenu(); shareBackupJson(); };
+  if ($('btn-remind-dl')) $('btn-remind-dl').onclick = downloadBackupJson;
+  if ($('btn-remind-share')) $('btn-remind-share').onclick = shareBackupJson;
+  if ($('btn-backup-dismiss')) $('btn-backup-dismiss').onclick = function () { backupDismissed = true; if ($('backup-reminder-bar')) $('backup-reminder-bar').hidden = true; };
+  if ($('btn-restore-json')) $('btn-restore-json').onclick = function () { if ($('restore-results-input')) $('restore-results-input').click(); };
+  if ($('restore-results-input')) $('restore-results-input').onchange = function (ev) {
+    var f = ev.target && ev.target.files && ev.target.files[0];
+    ev.target.value = '';
+    if (!f) return;
+    closeToolsMenu();
+    var reader = new FileReader();
+    reader.onload = function () { restoreBackupJsonText(reader.result); };
+    reader.onerror = function () { alert('อ่านไฟล์สำรองไม่สำเร็จ'); };
+    reader.readAsText(f);
+  };
   $('btn-load-pack-toggle').onclick = function () { closeToolsMenu(); $('pack-loader-card').hidden = !$('pack-loader-card').hidden; if (!$('pack-loader-card').hidden) window.scrollTo(0,0); };
   var packImportBusy = false;
   $('pack-file-input').onchange = function (ev) {
