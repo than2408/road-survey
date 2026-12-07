@@ -191,7 +191,7 @@
             <button type="button" class="btn btn-sec btn-sm" id="btn-backup-dl">💾 เซฟลงเครื่อง</button>
             <button type="button" class="btn btn-sm" id="btn-backup-share">📤 แชร์ไป Drive / LINE</button>
             <button type="button" class="btn btn-sec btn-sm" id="btn-restore-json">📥 กู้คืนผลสำรวจเดิม (.json)</button>
-            <input type="file" id="restore-results-input" accept=".json,application/json" hidden />
+            <input type="file" id="restore-results-input" accept=".json,.txt,application/json,text/plain" hidden />
           </div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
@@ -3278,15 +3278,21 @@
     var built = buildBackupJsonFile();
     if (!built) return;
     try {
-      var file = typeof File === 'function' ? new File([built.json], built.filename, { type: 'application/json' }) : null;
-      if (file && navigator && typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
-        navigator.share({ files: [file], title: 'สำรองผลสำรวจ ' + ((pack && pack.branch) || ''), text: 'สำรองผลสำรวจ ' + built.count + ' รายการ' })
-          .then(function () { markBackupDoneNow(); })
-          .catch(function (err) {
-            if (err && err.name === 'AbortError') return;
-            downloadBackupJson();
-          });
-        return;
+      if (typeof File === 'function' && navigator && typeof navigator.share === 'function') {
+        var file = new File([built.json], built.filename, { type: 'application/json' });
+        if (navigator.canShare && !navigator.canShare({ files: [file] })) {
+          // Android Chrome Web Share blocks .json/application/json; fallback to .txt (text/plain) which restores identically
+          file = new File([built.json], built.filename.replace(/.json$/i, '.txt'), { type: 'text/plain' });
+        }
+        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: 'สำรองผลสำรวจ ' + ((pack && pack.branch) || ''), text: 'สำรองผลสำรวจ ' + built.count + ' รายการ' })
+            .then(function () { markBackupDoneNow(); })
+            .catch(function (err) {
+              if (err && err.name === 'AbortError') return;
+              downloadBackupJson();
+            });
+          return;
+        }
       }
     } catch (e) {}
     downloadBackupJson();
