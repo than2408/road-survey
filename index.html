@@ -208,7 +208,7 @@
           </div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v84</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v85</div>
       </nav>
     </details>
   </div>
@@ -3411,12 +3411,42 @@
   function getSyncedPhotoMap() {
     try { return JSON.parse(localStorage.getItem(GDRIVE_SYNCED_PHOTOS_KEY) || '{}') || {}; } catch (e) { return {}; }
   }
-  function markPhotoSynced(photoId) {
+  function markPhotoSynced(photoId, fileId) {
     try {
       var m = getSyncedPhotoMap();
-      m[photoId] = Date.now();
+      m[photoId] = { fileId: fileId || '', at: Date.now() };
       localStorage.setItem(GDRIVE_SYNCED_PHOTOS_KEY, JSON.stringify(m));
     } catch (e) {}
+  }
+  async function reconcileDeletedDrivePhotos() {
+    gdriveFolderCache = Object.create(null);
+    var synced = getSyncedPhotoMap();
+    var keys = Object.keys(synced);
+    if (!keys.length) return 0;
+    var liveIds = new Set();
+    var pageToken = '';
+    for (var pg = 0; pg < 10; pg++) {
+      var url = "https://www.googleapis.com/drive/v3/files?q=" + encodeURIComponent("trashed=false and mimeType!='application/vnd.google-apps.folder'") + "&fields=nextPageToken,files(id)&pageSize=1000" + (pageToken ? ("&pageToken=" + encodeURIComponent(pageToken)) : "");
+      var res = await gdriveFetch(url);
+      var data = await res.json();
+      var files = (data && Array.isArray(data.files)) ? data.files : [];
+      for (var i = 0; i < files.length; i++) if (files[i] && files[i].id) liveIds.add(files[i].id);
+      pageToken = data && data.nextPageToken ? data.nextPageToken : '';
+      if (!pageToken) break;
+    }
+    var removed = 0;
+    for (var k = 0; k < keys.length; k++) {
+      var rec = synced[keys[k]];
+      var fid = rec && typeof rec === 'object' ? rec.fileId : '';
+      if (!fid || !liveIds.has(fid)) {
+        delete synced[keys[k]];
+        removed++;
+      }
+    }
+    if (removed > 0) {
+      try { localStorage.setItem(GDRIVE_SYNCED_PHOTOS_KEY, JSON.stringify(synced)); } catch (e) {}
+    }
+    return removed;
   }
   function loadGoogleGis() {
     if (typeof window !== 'undefined' && window.google && window.google.accounts && window.google.accounts.oauth2) {
@@ -3565,8 +3595,9 @@
     var form = new FormData();
     form.append('metadata', new Blob([JSON.stringify({ name: fname, parents: [targetFolderId] })], { type: 'application/json' }));
     form.append('file', blob);
-    await gdriveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: form });
-    markPhotoSynced(item.id);
+    var upRes = await gdriveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: form });
+    var upData = await upRes.json().catch(function () { return {}; });
+    markPhotoSynced(item.id, (upData && upData.id) || '');
     return { uploaded: true, remaining: pending.length - 1 };
   }
   function isMapIdleForPhotoSync() {
@@ -3586,6 +3617,8 @@
         await syncJsonToGdrive();
       }
       if (forceAllPhotos) {
+        setGdriveStatus('☁️ กำลังตรวจเช็กภาพที่ขาดหายใน Google Drive…');
+        await reconcileDeletedDrivePhotos();
         var guard = 0;
         while (guard++ < 500) {
           var st = await syncOnePhotoToGdrive();
