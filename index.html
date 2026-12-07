@@ -220,7 +220,7 @@
   <!-- Pack Loader (shown if no embedded pack or user wants to load a new branch pack) -->
   <section class="card" id="pack-loader-card" hidden>
     <strong>📦 โหลดไฟล์ข้อมูลสาขา (.json)</strong>
-    <p class="muted">โหลดชุดหน่วยที่ดินและแปลงซื้อขายของสำนักงานเดียวกันต่อกันได้ โดยเก็บผลสำรวจและภาพเดิมไว้ เปิด–ปิดแต่ละชั้นบนแผนที่ได้</p>
+    <p class="muted">การนำเข้า JSON จะลบชุดงาน ผลสำรวจ และภาพเดิมในแอปหลังยืนยัน โดยไม่สำรองก่อนนำเข้า หากต้องใช้หน่วยที่ดินและแปลงซื้อขายร่วมกัน ให้เลือกสองไฟล์ของสำนักงานเดียวกันพร้อมกัน</p>
     <p class="muted">เลือกไฟล์ชุดหน่วยและชุดแปลงพร้อมกันได้ 2 ไฟล์ หรือเพิ่มทีละไฟล์ <code>field-pack-*.json</code> ที่ส่งออกจากระบบหลักบนคอมพิวเตอร์</p>
     <input type="file" id="pack-file-input" multiple aria-label="โหลดชุดหน่วยและแปลง เลือกได้พร้อมกันสองไฟล์" accept=".json,application/json" />
     <button type="button" class="btn btn-sec btn-sm" id="btn-clear-mobile">ล้างข้อมูลชุดปัจจุบันบนมือถือ</button>
@@ -1154,7 +1154,7 @@
       }
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
     } catch (e) { alert('บันทึกสำเร็จ '+succeeded+' ภาพ · หยุด: '+e.message+' · ภาพที่เหลือยังไม่ได้บันทึก'); }
-    finally { busy = false; refreshPhotoCounts();updateStorage(); if(currentUnit && currentUnit.id===unit.id)renderUnitPhotos(unit.id); }
+    finally { busy = false; if(succeeded>0 && typeof scheduleGdriveJsonSync==='function')scheduleGdriveJsonSync(); refreshPhotoCounts();updateStorage(); if(currentUnit && currentUnit.id===unit.id)renderUnitPhotos(unit.id); }
   }
   async function saveCapturedBlob(blob, opts) {
     if (!blob || !blob.size) throw Error('ไม่พบข้อมูลภาพที่แคป');
@@ -1194,19 +1194,22 @@
         tx.oncomplete = resolve; tx.onerror = tx.onabort = function () { reject(tx.error || Error('พื้นที่เก็บภาพไม่พอ')); };
       });
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+      if(typeof scheduleGdriveJsonSync==='function')scheduleGdriveJsonSync();
       return rec;
     } finally {
       busy = false; refreshPhotoCounts(); updateStorage();
       if (currentUnit && currentUnit.id === unit.id) renderUnitPhotos(unit.id);
     }
   }
-  async function restorePhotoBlob(targetUnit, targetPack, blob, filename) {
+  async function restorePhotoBlob(targetUnit, targetPack, blob, filename, metadata) {
     if (!targetUnit || !blob || !blob.size) return null;
     if (restorePromise) await restorePromise;
     var db = await openPhotoDb(); if (!db) throw Error('เปิดที่เก็บภาพไม่ได้');
     var mime = await tools.imageType(blob);
     var cleanBlob = blob.slice(0, blob.size, mime);
     var originalHash = await tools.sha(cleanBlob);
+    if (metadata && metadata.originalSha256 && metadata.originalSha256 !== originalHash) throw Error('ภาพจากไฟล์สำรองไม่ตรง hash ต้นฉบับ');
+    await capacity(cleanBlob.size + 1048576);
     var preview = await thumbnail(cleanBlob);
     var fname = String(filename || '').trim() || ((targetUnit.code || targetUnit.id) + '_restored.jpg');
     var id = targetUnit.id + '_' + Date.now() + '_' + Math.random().toString(36).slice(2) + '_rst';
@@ -1217,14 +1220,31 @@
       branch: targetUnit.br || (targetPack && targetPack.branch) || '',
       seq: 0, captureKind: /ภาพถ่ายทางอากาศ|_แคป/i.test(fname) ? 'aerial' : 'camera',
       filename: fname, bytes: cleanBlob.size, mime: mime, originalSha256: originalHash, thumbnailBlob: preview,
-      takenAt: new Date().toISOString(), gpsLat: null, gpsLng: null, gpsAccuracyM: null,
+      takenAt: '', restoredAt: new Date().toISOString(), gpsLat: null, gpsLng: null, gpsAccuracyM: null,
       locationSource: 'restored', pinLat: null, pinLng: null
     };
+    if(metadata) {
+      if(metadata.geometryVersion != null && Number(metadata.geometryVersion)!==Number(targetUnit.gv)) throw Error('ภาพสำรองเป็นแนวเขตคนละรุ่น');
+      if(metadata.geometryHash && metadata.geometryHash!==targetUnit.gh) throw Error('ภาพสำรองมี hash แนวเขตไม่ตรง');
+      if(metadata.takenAt && Number.isFinite(Date.parse(metadata.takenAt))) rec.takenAt=metadata.takenAt;
+      for(var field of ['gpsLat','gpsLng','gpsAccuracyM','pinLat','pinLng']) {
+        if(metadata[field]!=null && metadata[field]!=='' && Number.isFinite(Number(metadata[field]))) rec[field]=Number(metadata[field]);
+      }
+      rec.locationSource=['device_gps','manual_pin','none'].indexOf(metadata.locationSource)>=0?metadata.locationSource:'restored';
+      if(metadata.captureKind) rec.captureKind=metadata.captureKind;
+      if(Number.isInteger(metadata.seq) && metadata.seq>=0) rec.seq=metadata.seq;
+      if(metadata.replaceId) {
+        var old=await dbRequest('photos','readonly',function(store){return store.get(metadata.replaceId);});
+        if(!old || old.unitId!==targetUnit.id) throw Error('รายการภาพที่จะกู้คืนทับไม่ตรงหน่วย');
+        rec.id=metadata.replaceId;
+      }
+    }
     await new Promise(function (resolve, reject) {
       var tx = db.transaction(['photos', 'originals'], 'readwrite');
-      tx.objectStore('photos').add(rec); tx.objectStore('originals').add({ id: id, blob: cleanBlob });
+      tx.objectStore('photos').put(rec); tx.objectStore('originals').put({ id: rec.id, blob: cleanBlob });
       tx.oncomplete = resolve; tx.onerror = tx.onabort = function () { reject(tx.error || Error('พื้นที่เก็บภาพไม่พอ')); };
     });
+    if(typeof scheduleGdriveJsonSync==='function')scheduleGdriveJsonSync();
     return rec;
   }
   var renderToken = 0;
@@ -1658,6 +1678,48 @@
       } catch (e) { cb(new Error('ล้างภาพเก่าไม่สำเร็จ: ' + e.message)); }
     });
   }
+  async function replaceImportedPacks(primary, companion) {
+    validatePack(primary);
+    if (companion) {
+      validatePack(companion);
+      var ids = new Set(primary.units.map(function(u) { return u.id; }));
+      if (!sameScope(primary, companion) || salesPack(primary) === salesPack(companion) || companion.units.some(function(u) { return ids.has(u.id); })) throw new Error('สองไฟล์ต้องเป็นชุดหน่วยและชุดแปลงของสำนักงานเดียวกัน โดยรหัสรายการไม่ซ้ำกัน');
+    }
+    if (mobilePhotos.isBusy() || gdriveBusy) throw new Error('กรุณารอให้เก็บภาพหรือส่งไฟล์เสร็จก่อนนำเข้า JSON');
+    var db = await openPhotoDb();
+    if (!db) throw new Error('เปิดที่เก็บข้อมูลไม่ได้ จึงยังไม่นำเข้าหรือลบข้อมูลเดิม');
+    if (mobilePhotos.isBusy() || gdriveBusy) throw new Error('มีงานภาพหรือ Drive เริ่มทำงาน กรุณารอให้เสร็จก่อนนำเข้า JSON');
+    var oldMarker = localStorage.getItem(PACK_STATE_KEY);
+    // Only a small state marker is stored in localStorage; new packs and photo
+    // deletion share one IndexedDB transaction. No backup files are produced.
+    localStorage.setItem(PACK_STATE_KEY, JSON.stringify({mode:'manual',storage:'idb',packId:primary.packId || ''}));
+    try {
+      await new Promise(function(resolve,reject) {
+        var tx = db.transaction(['photos','originals','exports'], 'readwrite');
+        tx.objectStore('photos').clear(); tx.objectStore('originals').clear();
+        var st = tx.objectStore('exports'); st.clear();
+        st.put({id:'pack:primary',data:primary});
+        if (companion) st.put({id:'pack:companion',data:companion});
+        tx.oncomplete = resolve;
+        tx.onerror = tx.onabort = function() { reject(new Error('นำเข้า JSON ไม่สำเร็จ ที่เก็บข้อมูลปฏิเสธการเปลี่ยนชุดงาน')); };
+      });
+    } catch (error) {
+      try { if (oldMarker === null) localStorage.removeItem(PACK_STATE_KEY); else localStorage.setItem(PACK_STATE_KEY, oldMarker); } catch (ignore) {}
+      throw error;
+    }
+    if (autoSaveTimer) clearTimeout(autoSaveTimer);
+    autoSaveTimer = null; draftNeedsSave = false;
+    var keys=[];
+    for(var i=0;i<localStorage.length;i++) {
+      var key=localStorage.key(i);
+      if(key===PACK_KEY || key===COMPANION_KEY || key.indexOf(SURVEY_PREFIX)===0 || key.indexOf('road_mobile_last_export_v1_')===0) keys.push(key);
+    }
+    keys.forEach(function(key) { localStorage.removeItem(key); });
+    pack=null; companionPack=null; surveys={}; companionSurveyCache={}; currentUnit=null;
+    overlayGrid4000=[]; overlayExcludedUnits=[]; photoCountsByUnit={};
+    mobilePhotos.reset();
+    setPack(primary, false, companion);
+  }
   function setPack(nextPack, saveToStorage, incomingCompanion) {
     if (!flushAutoSave()) throw new Error('ยังบันทึกฟอร์มปัจจุบันไม่สำเร็จ กรุณาตรวจข้อมูลและพื้นที่เก็บก่อนเปลี่ยนชุด');
     validatePack(nextPack);
@@ -1736,7 +1798,7 @@
     $('head-sub').textContent = (pack.scopeLabel || ('จังหวัด ' + (pack.province || '-') + ' · สาขา ' + (pack.branch || '-'))) + ' · ' + pack.units.length + ' ' + unitLabel + ' · ' + (pack.schemaVersion >= 2 ? 'ชุด ' + pack.packId.slice(0, 8) : 'ชุดเก่า: ตรวจแนวเขตก่อนใช้');
     if ($('q-search')) $('q-search').placeholder = isSalesPack() ? 'ค้นหารหัส UTM, เลขโฉนด, ตำบล หรืออำเภอ…' : 'ค้นหารหัสหน่วย หรือชื่อถนน…';
     if ($('btn-map-pick-open')) $('btn-map-pick-open').textContent = 'เปิดแบบ';
-    $('joint-pack-status').textContent = companionPack ? 'มีหน่วยและแปลงพร้อมกัน · รายการ/ส่งออกปัจจุบัน: ' + unitLabel + ' · ส่งออกแยกตามประเภทงาน' : 'มีเฉพาะ' + unitLabel + ' · โหลด JSON อีกประเภทของสำนักงานเดียวกันเพื่อแสดงร่วมกัน';
+    $('joint-pack-status').textContent = companionPack ? 'มีหน่วยและแปลงพร้อมกัน · รายการ/ส่งออกปัจจุบัน: ' + unitLabel + ' · ส่งออกแยกตามประเภทงาน' : 'มีเฉพาะ' + unitLabel + ' · หากต้องการทั้งสองประเภท ให้เลือก JSON สองไฟล์พร้อมกัน (การนำเข้าใหม่จะแทนที่งานเดิม)';
     $('switch-survey-kind').disabled = !companionPack;
     if ($('list-kind-tabs')) {
       $('list-kind-tabs').hidden = !companionPack;
@@ -2639,32 +2701,7 @@
       try { lastExportIso = localStorage.getItem(lastExpKey) || ''; } catch (e) {}
       var lastExportMs = lastExportIso ? Date.parse(lastExportIso) : NaN;
       var incrementalMode = false;
-      if (isFinite(lastExportMs)) {
-        var newUnitCount = 0;
-        var newPhotoTotal = 0;
-        for (var ci = 0; ci < allUnitIds.length; ci++) {
-          var cuid = allUnitIds[ci];
-          var cs = surveys[cuid];
-          var csMs = cs ? Date.parse(cs.updatedAt || cs.surveyedAt || '') : NaN;
-          var cPhotos = photosByUnit[cuid] || [];
-          var cNewPhotos = 0;
-          for (var cp = 0; cp < cPhotos.length; cp++) {
-            var ptMs = Date.parse(cPhotos[cp].takenAt || '');
-            if (!isFinite(ptMs) || ptMs > lastExportMs) cNewPhotos++;
-          }
-          if ((isFinite(csMs) && csMs > lastExportMs) || cNewPhotos > 0) {
-            newUnitCount++;
-            newPhotoTotal += cNewPhotos;
-          }
-        }
-        if (newUnitCount > 0 && newUnitCount <= allUnitIds.length) {
-          incrementalMode = window.confirm(
-            'พบข้อมูล/ภาพที่บันทึกเพิ่มหลังส่งออกครั้งก่อน (' + newUnitCount + ' หน่วย · ' + newPhotoTotal + ' ภาพใหม่)\n\n' +
-            '• กด “ตกลง (OK)” = ส่งออกเฉพาะรอบใหม่ (ไฟล์เล็ก ส่งไว)\n' +
-            '• กด “ยกเลิก (Cancel)” = ส่งออกทั้งหมดในเครื่อง (' + allUnitIds.length + ' หน่วย · ' + includedPhotoCount + ' ภาพ)'
-          );
-        }
-      }
+      // JSON imports replace a snapshot: always export complete current records and photos.
       var items = [];
       var exportedPhotoCount = 0;
       for (var k = 0; k < allUnitIds.length; k++) {
@@ -3370,18 +3407,18 @@
     downloadBackupJson();
   }
   function restoreBackupJsonText(text) {
-    if (!pack || !pack.units) { alert('กรุณาโหลดไฟล์ข้อมูลสาขา (.json) ก่อนกู้คืนผลสำรวจ'); return; }
+    if (!pack || !pack.units) { alert('กรุณาโหลดไฟล์ข้อมูลสาขา (.json) ก่อนกู้คืนผลสำรวจ'); return false; }
     var data;
-    try { data = JSON.parse(String(text || '')); } catch (e) { alert('อ่านไฟล์สำรองไม่ได้: ไม่ใช่ไฟล์ JSON ที่ถูกต้อง'); return; }
-    if (!data || typeof data !== 'object') { alert('รูปแบบไฟล์สำรองไม่ถูกต้อง'); return; }
+    try { data = JSON.parse(String(text || '')); } catch (e) { alert('อ่านไฟล์สำรองไม่ได้: ไม่ใช่ไฟล์ JSON ที่ถูกต้อง'); return false; }
+    if (!data || typeof data !== 'object') { alert('รูปแบบไฟล์สำรองไม่ถูกต้อง'); return false; }
     var fileBranch = String(data.branch || '').trim();
     var curBranch = String((pack && pack.branch) || '').trim();
     if (fileBranch && curBranch && fileBranch !== curBranch) {
       alert('รหัสสาขาไม่ตรงกัน (ไฟล์สำรอง ' + fileBranch + ' / ชุดปัจจุบัน ' + curBranch + ') ยกเลิกการกู้คืนเพื่อป้องกันข้อมูลปนกัน');
-      return;
+      return false;
     }
     var incoming = {};
-    if (data.format === 'mobile-survey-backup-v1' && data.surveys && typeof data.surveys === 'object') {
+    if (data.format === 'mobile-survey-backup-v1' && data.surveys && typeof data.surveys === 'object' && !Array.isArray(data.surveys)) {
       incoming = data.surveys;
     } else if (Array.isArray(data.items)) {
       for (var i = 0; i < data.items.length; i++) {
@@ -3391,16 +3428,18 @@
       }
     } else {
       alert('ไฟล์นี้ไม่ใช่ไฟล์สำรองหรือไฟล์ผลสำรวจของระบบ');
-      return;
+      return false;
     }
-    var restored = 0, skippedNewer = 0;
+    var restored = 0, skippedNewer = 0, unmatched = 0;
+    var previousSurveys = surveys; surveys = Object.assign({},surveys);
     for (var uid in incoming) {
       var rec = incoming[uid];
-      if (!rec || typeof rec !== 'object') continue;
+      var match=findPackUnitById(uid);
+      if (!rec || typeof rec !== 'object' || !match || !surveyMatchesUnit(rec,match.unit)) { unmatched++; continue; }
       var cur = surveys[uid];
-      var curTs = cur ? String(cur.updatedAt || cur.surveyedAt || '') : '';
-      var recTs = String(rec.updatedAt || rec.surveyedAt || '');
-      if (!cur || !curTs || (recTs && recTs >= curTs)) {
+      var curTs = cur ? Date.parse(cur.updatedAt || cur.surveyedAt || '') : NaN;
+      var recTs = Date.parse(rec.updatedAt || rec.surveyedAt || '');
+      if (!cur || !Number.isFinite(curTs) || (Number.isFinite(recTs) && recTs >= curTs)) {
         surveys[uid] = rec;
         restored++;
       } else {
@@ -3408,13 +3447,14 @@
       }
     }
     if (restored > 0) {
-      if (!persistSurveys()) { alert('บันทึกข้อมูลที่กู้คืนไม่สำเร็จ อาจมีพื้นที่ไม่พอ'); return; }
+      if (!persistSurveys()) { surveys=previousSurveys; alert('บันทึกข้อมูลที่กู้คืนไม่สำเร็จ อาจมีพื้นที่ไม่พอ'); return false; }
       loadSurveys();
       vectorCacheRev++;
       renderList();
       drawOverviewMap();
     }
-    alert('✓ กู้คืนผลสำรวจสำเร็จ ' + restored + ' รายการ' + (skippedNewer ? (' (คงรายการที่ใหม่กว่าในเครื่องไว้ ' + skippedNewer + ' รายการ)') : ''));
+    alert('กู้คืนผลสำรวจ ' + restored + ' รายการ' + (skippedNewer ? ' · คงงานในเครื่องที่ใหม่กว่า '+skippedNewer+' รายการ' : '') + (unmatched ? ' · ข้ามรายการที่ไม่ตรงชุดงานหรือรุ่นแนวเขต '+unmatched+' รายการ' : ''));
+    return {restored:restored,skippedNewer:skippedNewer,unmatched:unmatched};
   }
   if ($('btn-backup-dl')) $('btn-backup-dl').onclick = function () { closeToolsMenu(); downloadBackupJson(); };
   if ($('btn-backup-share')) $('btn-backup-share').onclick = function () { closeToolsMenu(); shareBackupJson(); };
@@ -3664,7 +3704,15 @@
     if (!pack || !pack.branch) return false;
     var branch = pack.branch, revision = gdriveJsonRevision;
     var built = buildBackupJsonFile(true);
-    if (!built) { gdriveJsonDirty = false; return false; }
+    if (!flushAutoSave()) throw new Error('ฟอร์มยังบันทึกไม่สำเร็จ จึงยังไม่สำรองข้อมูลเก่าทับไฟล์บน Drive');
+    var activePack=pack;
+    var photoMetadata=await mobilePhotos.catalog();
+    if(pack!==activePack) throw new Error('ชุดงานเปลี่ยนระหว่างเตรียมสำรอง กรุณาเริ่มใหม่');
+    if(!built && !photoMetadata.length) { gdriveJsonDirty=false; return false; }
+    if(!built) built={json:JSON.stringify({format:'mobile-survey-backup-v1',branch:branch,province:pack.province||'',recordCount:0,surveys:{},exportedAt:new Date().toISOString()})};
+    var backupPayload=JSON.parse(built.json);
+    backupPayload.photoMetadata=photoMetadata.filter(function(ph){var match=findPackUnitById(ph.unitId);return match && ph.branch===branch && Number(ph.geometryVersion)===Number(match.unit.gv) && (!ph.geometryHash || ph.geometryHash===match.unit.gh);});
+    built.json=JSON.stringify(backupPayload);
     var rootId = await ensureGdriveFolder('RoadSurvey_Backup', null);
     var branchId = await ensureGdriveFolder(String(branch), rootId);
     var fileName = 'survey-backup-' + branch + '.json';
@@ -3747,6 +3795,7 @@
     return true;
   }
   async function runGdriveSyncPass(forceAllPhotos) {
+    if (packImportBusy) return;
     if (gdriveBusy || !gdriveToken || Date.now() >= gdriveTokenExp - 30000) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     gdriveBusy = true;
@@ -3838,7 +3887,7 @@
     if (pageToken) throw new Error('รายการไฟล์ Drive มีมากกว่าที่อ่านได้ในรอบนี้ ยังไม่เริ่มกู้คืนภาพ');
     return out;
   }
-  async function restorePhotosFromGdrive(branchId) {
+  async function restorePhotosFromGdrive(branchId, manifest) {
     var children = await listGdriveChildren(branchId);
     var photosFolder = null;
     for (var i = 0; i < children.length; i++) {
@@ -3866,9 +3915,16 @@
         driveFiles.push({ file: e1, folder: '' });
       }
     }
-    if (!driveFiles.length) return { restored: 0, skipped: 0, unmatched: 0 };
+    if (!driveFiles.length) return { restored: 0, skipped: 0, unmatched: 0, missing:Array.isArray(manifest)?manifest.length:null };
     var existing = await mobilePhotos.catalog();
-    var existSet = new Set(existing.map(function (p) { return (p.unitId || '') + '|' + (p.filename || ''); }));
+    var existSet = new Set(), brokenPhotos=new Map();
+    for(var ei=0;ei<existing.length;ei++) {
+      var ep=existing[ei], key=(ep.unitId || '')+'|'+(ep.filename || ''), original=null;
+      try { original=await mobilePhotos.original(ep.id); }
+      catch(error) { if(!String(error.message).startsWith('ไม่พบภาพต้นฉบับ')) throw error; }
+      if(original && (!ep.originalSha256 || await fieldBundleTools.sha(original)===ep.originalSha256)) existSet.add(key);
+      else brokenPhotos.set(key,ep.id);
+    }
     var restored = 0, skipped = 0, unmatched = 0;
     for (var di = 0; di < driveFiles.length; di++) {
       var df = driveFiles[di].file;
@@ -3879,12 +3935,15 @@
       setGdriveStatus('📥 กำลังกู้คืนภาพจาก Drive… (' + (di + 1) + '/' + driveFiles.length + ')');
       var blobRes = await gdriveFetch('https://www.googleapis.com/drive/v3/files/' + df.id + '?alt=media');
       var blob = await blobRes.blob();
-      var rec = await mobilePhotos.restorePhotoBlob(m.unit, m.pack, blob, df.name);
+      var meta=Array.isArray(manifest)?manifest.find(function(ph){return ph.unitId===m.unit.id && ph.filename===df.name;}):null;
+      var rec = await mobilePhotos.restorePhotoBlob(m.unit, m.pack, blob, df.name, Object.assign({},meta || {},{replaceId:brokenPhotos.get(key)}));
+      if(!rec) throw new Error('ไฟล์ภาพว่างหรือกู้คืนไม่สำเร็จ: '+df.name);
       if (rec && rec.id) markPhotoSynced(rec.id, df.id);
       existSet.add(key);
       restored++;
     }
-    return { restored: restored, skipped: skipped, unmatched: unmatched };
+    var missing=Array.isArray(manifest)?manifest.filter(function(ph){return !existSet.has(ph.unitId+'|'+ph.filename);}).length:null;
+    return { restored: restored, skipped: skipped, unmatched: unmatched, missing:missing };
   }
   if (typeof window !== 'undefined') {
     window.uploadExportZipToGdrive = async function (blob, filename) {
@@ -3918,16 +3977,17 @@
         setGdriveStatus('📥 กำลังกู้คืนข้อมูลผลสำรวจ (.json)…');
         var dlRes = await gdriveFetch('https://www.googleapis.com/drive/v3/files/' + found.files[0].id + '?alt=media');
         var text = await dlRes.text();
-        restoreBackupJsonText(text);
+        var jsonStats=restoreBackupJsonText(text);
+        if(!jsonStats) throw new Error('กู้คืน JSON ไม่สำเร็จ จึงยังไม่แจ้งว่ากู้คืนครบ');
       }
-      var phStats = await restorePhotosFromGdrive(branchId);
+      var phStats = await restorePhotosFromGdrive(branchId,hasJson?JSON.parse(text).photoMetadata:null);
       refreshPhotoCounts(function () { renderList(); drawOverviewMap(); });
       closeToolsMenu();
       if (!hasJson && phStats.restored === 0 && phStats.skipped === 0) {
         setGdriveStatus('ไม่พบข้อมูลหรือภาพของสาขา ' + pack.branch + ' ใน Google Drive นี้');
         alert('ไม่พบข้อมูลหรือภาพของสาขา ' + pack.branch + ' ใน Google Drive ของบัญชีนี้');
       } else {
-        setGdriveStatus('✓ กู้คืนจาก Drive ครบแล้ว (ภาพใหม่ ' + phStats.restored + ' ภาพ)');
+        setGdriveStatus('กู้คืนรายการที่พบจาก Drive แล้ว · ภาพใหม่ ' + phStats.restored + ' ภาพ' + (phStats.unmatched ? ' · มีภาพจับคู่ไม่ได้ '+phStats.unmatched+' ภาพ' : '') + (jsonStats && jsonStats.unmatched ? ' · มีผลสำรวจที่ไม่ตรงชุดงาน '+jsonStats.unmatched+' รายการ' : '') + (phStats.missing>0?' · ภาพที่ขาดตามบัญชีสำรอง '+phStats.missing+' ภาพ':phStats.missing===null?' · ไฟล์สำรองรุ่นเก่า ไม่มีบัญชีภาพสำหรับยืนยันความครบ':'') + ' · ตรวจจำนวนเทียบต้นฉบับก่อนใช้งาน');
         if (phStats.restored > 0 || phStats.skipped > 0) {
           alert('✓ กู้คืนภาพจาก Google Drive เข้าแอปสำเร็จ ' + phStats.restored + ' ภาพ' + (phStats.skipped ? (' (มีอยู่แล้วในเครื่อง ' + phStats.skipped + ' ภาพ)') : ''));
         }
@@ -3951,12 +4011,16 @@
         reader.onerror = reader.onabort = function() { reject(new Error('อ่านไฟล์ไม่ได้: ' + (file.name || 'JSON'))); };
         reader.readAsText(file);
       });
-    })).then(function(packs) {
+    })).then(async function(packs) {
       if (packs.length === 2 && (salesPack(packs[0]) === salesPack(packs[1]) || !sameScope(packs[0],packs[1]))) throw new Error('สองไฟล์ต้องเป็นชุดหน่วยและชุดแปลงของสำนักงานเดียวกัน');
-      if (pack && !sameScope(pack,packs[0])) throw new Error('สำนักงานไม่ตรงกัน: ชุดเดิม ' + pack.branch + ' / ไฟล์ใหม่ ' + packs[0].branch + ' กรุณาตรวจไฟล์ ข้อมูลเดิมยังอยู่');
       var selected = packs.find(function(p) { return !salesPack(p); }) || packs[0];
       var other = packs.length === 2 ? packs.find(function(p) { return p !== selected; }) : null;
-      setPack(selected,true,other);
+      if (other) {
+        var ids = new Set(selected.units.map(function(u) { return u.id; }));
+        if (other.units.some(function(u) { return ids.has(u.id); })) throw new Error('รหัสหน่วยและแปลงซ้ำกัน กรุณาตรวจไฟล์ ข้อมูลเดิมยังอยู่');
+      }
+      if (!window.confirm('นำเข้า JSON ชุดงานใหม่ใช่หรือไม่?\n\nชุดงาน ผลสำรวจ และภาพเดิมทั้งหมดในแอปมือถือนี้จะถูกลบถาวรและแทนที่ด้วยไฟล์ที่เลือก โดยไม่มีการสำรองก่อนนำเข้า\nระบบสำรอง/กู้คืนและไฟล์บน Drive ยังคงเดิม\n\nกด “ตกลง” เพื่อนำเข้า หรือ “ยกเลิก” เพื่อเก็บข้อมูลเดิมไว้')) return;
+      await replaceImportedPacks(selected,other);
       refreshPhotoCounts(function() { renderList(); });
       if ($('reviewer-prompt-card')) {
         var prevRev = '';
@@ -4025,6 +4089,7 @@
   $('in-f4').oninput = updateScoresAndSanity;
   $('in-f5').oninput = updateScoresAndSanity;
   function scheduleDraftSave() {
+    if (packImportBusy) return;
     if (!currentUnit) return;
     draftNeedsSave = true;
     var uid = currentUnit.id;
@@ -4221,7 +4286,7 @@
   try { bootState = JSON.parse(localStorage.getItem(PACK_STATE_KEY) || 'null'); } catch (e) {}
   try { storedPack = JSON.parse(localStorage.getItem(PACK_KEY) || 'null'); } catch (e) {}
 
-  if (bootState && bootState.mode === 'manual' && storedPack && storedPack.units) {
+  if (bootState && bootState.mode === 'manual' && bootState.storage !== 'idb' && storedPack && storedPack.units) {
     try { setPack(storedPack, false); }
     catch (e) { alert('ชุดสำรวจที่เคยเก็บในเครื่องอ่านไม่ได้ กรุณาโหลดไฟล์ชุดสำรวจอีกครั้ง'); $('pack-loader-card').hidden = false; renderList(); }
   } else if (bootState && bootState.mode === 'manual' && (!storedPack || bootState.storage === 'idb')) {
