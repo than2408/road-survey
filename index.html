@@ -185,6 +185,19 @@
 
 
         <div class="card">
+          <strong style="font-size:13.5px;">☁️ สำรองอัตโนมัติขึ้น Google Drive ของฉัน</strong>
+          <div id="gdrive-status-text" class="muted" style="margin:4px 0 6px;">ยังไม่ได้เชื่อมต่อ (ทางเลือกเสริม · ใช้ Drive ส่วนตัวของเจ้าหน้าที่)</div>
+          <label style="margin:0 0 8px;display:flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px;">
+            <input type="checkbox" id="gdrive-auto-photos" checked style="width:18px;height:18px;margin:0;" /> ซิงก์ภาพอัตโนมัติตอนแผนที่ว่าง
+          </label>
+          <div class="row" style="gap:6px;">
+            <button type="button" class="btn btn-sm" id="btn-gdrive-connect">☁️ เชื่อมต่อ Google Drive</button>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-sync" hidden>🔄 ซิงก์ทันที</button>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-restore">📥 กู้คืนจาก Drive</button>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-disconnect" hidden>ตัดการเชื่อมต่อ</button>
+          </div>
+        </div>
+        <div class="card">
           <strong style="font-size:13.5px;">🛡️ สำรอง / กู้คืนผลสำรวจ (.json)</strong>
           <div id="backup-status-text" class="muted" style="margin:4px 0 8px;">เก็บออกนอกเบราว์เซอร์ กันล้างประวัติหรือมือถือเสีย</div>
           <div class="row" style="gap:6px;">
@@ -195,7 +208,7 @@
           </div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v82</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v83</div>
       </nav>
     </details>
   </div>
@@ -1489,6 +1502,7 @@
       localStorage.setItem(surveyKey(), value);
       var ok = localStorage.getItem(surveyKey()) === value;
       if (ok && typeof refreshBackupReminder === 'function') refreshBackupReminder();
+      if (ok && typeof scheduleGdriveJsonSync === 'function') scheduleGdriveJsonSync();
       return ok;
     } catch (e) { return false; }
   }
@@ -1793,8 +1807,9 @@
       var oldKey = tileKeys.shift();
       delete tileCache[oldKey];
     }
-    img.onload = function () { entry.loaded = true; if (onReady) onReady(); };
-    img.onerror = function () { entry.failed = true; };
+    activeTileLoads++;
+    img.onload = function () { activeTileLoads = Math.max(0, activeTileLoads - 1); entry.loaded = true; if (onReady) onReady(); };
+    img.onerror = function () { activeTileLoads = Math.max(0, activeTileLoads - 1); entry.failed = true; };
     var lyrs = mode === 'road' ? 'm' : 'y';
     var scaleParam = mode === 'sat_hd' ? '&scale=2' : '';
     img.src = 'https://mt' + ((x + y) & 3) + '.google.com/vt/lyrs=' + lyrs + scaleParam + '&hl=th&x=' + x + '&y=' + y + '&z=' + z;
@@ -1802,7 +1817,7 @@
   }
 
   var projectedGeometryCache=new WeakMap(), pendingMapFrames=new WeakMap(), progressCache=new WeakMap(), vectorLayerCache=new WeakMap();
-  var vectorCacheRev = 0, mapInteracting = false;
+  var vectorCacheRev = 0, mapInteracting = false, activeTileLoads = 0, lastMapInteractAt = 0;
   function projectedUnitRings(u) {
     if(!u)return [];
     var cached=projectedGeometryCache.get(u);if(cached)return cached;
@@ -1844,6 +1859,7 @@
     ctx.fillStyle = mapBgMode === 'plain' ? '#e8f1ee' : '#1e293b';
     ctx.fillRect(0, 0, w, h);
 
+    if (mapInteracting) lastMapInteractAt = Date.now();
     // 1. Satellite / Road Tiles (crisp supersampled fractional zoom + parent-tile fallback)
     if (mapBgMode !== 'plain') {
       var tileZ = Math.max(7, Math.min(20, mapInteracting ? Math.round(zoom) : Math.ceil(zoom)));
@@ -3235,12 +3251,12 @@
       }
     }
   }
-  function buildBackupJsonFile() {
-    if (!flushAutoSave()) { alert('ยังบันทึกฟอร์มปัจจุบันไม่สำเร็จ กรุณาตรวจข้อมูลก่อนสำรอง'); return null; }
-    if (!pack || !pack.units) { alert('ยังไม่ได้โหลดไฟล์ข้อมูลสาขา'); return null; }
+  function buildBackupJsonFile(quiet) {
+    if (!flushAutoSave()) { if (!quiet) alert('ยังบันทึกฟอร์มปัจจุบันไม่สำเร็จ กรุณาตรวจข้อมูลก่อนสำรอง'); return null; }
+    if (!pack || !pack.units) { if (!quiet) alert('ยังไม่ได้โหลดไฟล์ข้อมูลสาขา'); return null; }
     var allRecs = Object.assign({}, companionSurveyCache || {}, surveys || {});
     var count = Object.keys(allRecs).length;
-    if (!count) { alert('ยังไม่มีข้อมูลผลสำรวจให้สำรอง'); return null; }
+    if (!count) { if (!quiet) alert('ยังไม่มีข้อมูลผลสำรวจให้สำรอง'); return null; }
     var now = new Date();
     var pad2 = function (n) { return String(n).padStart(2, '0'); };
     var stamp = now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate()) + '-' + pad2(now.getHours()) + pad2(now.getMinutes());
@@ -3358,6 +3374,276 @@
     reader.onload = function () { restoreBackupJsonText(reader.result); };
     reader.onerror = function () { alert('อ่านไฟล์สำรองไม่สำเร็จ'); };
     reader.readAsText(f);
+  };
+
+  // Phase 2: Optional Google Drive Auto-Sync (drive.file scope — officer's own Drive, idle-aware zero-lag queue)
+  var GDRIVE_CLIENT_ID = '417405781462-1pb0b91fvhpd0bdldubgq2rsdgi9nf9i.apps.googleusercontent.com';
+  var GDRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+  var GDRIVE_AUTO_PHOTO_KEY = 'road_mobile_gdrive_auto_photos_v1';
+  var GDRIVE_SYNCED_PHOTOS_KEY = 'road_mobile_gdrive_synced_photos_v1';
+  var gdriveToken = '';
+  var gdriveTokenExp = 0;
+  var gdriveTokenClient = null;
+  var gdriveGisPromise = null;
+  var gdriveFolderCache = Object.create(null);
+  var gdriveJsonDirty = false;
+  var gdriveBusy = false;
+  var gdriveAutoPhotos = true;
+  var gdriveIdleTimer = null;
+  try {
+    var savedAutoPh = localStorage.getItem(GDRIVE_AUTO_PHOTO_KEY);
+    if (savedAutoPh === '0') gdriveAutoPhotos = false;
+  } catch (e) {}
+  if ($('gdrive-auto-photos')) {
+    $('gdrive-auto-photos').checked = gdriveAutoPhotos;
+    $('gdrive-auto-photos').onchange = function () {
+      gdriveAutoPhotos = this.checked;
+      try { localStorage.setItem(GDRIVE_AUTO_PHOTO_KEY, gdriveAutoPhotos ? '1' : '0'); } catch (e) {}
+    };
+  }
+  function setGdriveStatus(msg) {
+    if ($('gdrive-status-text')) $('gdrive-status-text').textContent = msg;
+    var connected = Boolean(gdriveToken && Date.now() < gdriveTokenExp - 30000);
+    if ($('btn-gdrive-connect')) $('btn-gdrive-connect').textContent = connected ? '✓ เชื่อมต่อ Drive แล้ว' : '☁️ เชื่อมต่อ Google Drive';
+    if ($('btn-gdrive-sync')) $('btn-gdrive-sync').hidden = !connected;
+    if ($('btn-gdrive-disconnect')) $('btn-gdrive-disconnect').hidden = !connected;
+  }
+  function getSyncedPhotoMap() {
+    try { return JSON.parse(localStorage.getItem(GDRIVE_SYNCED_PHOTOS_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function markPhotoSynced(photoId) {
+    try {
+      var m = getSyncedPhotoMap();
+      m[photoId] = Date.now();
+      localStorage.setItem(GDRIVE_SYNCED_PHOTOS_KEY, JSON.stringify(m));
+    } catch (e) {}
+  }
+  function loadGoogleGis() {
+    if (typeof window !== 'undefined' && window.google && window.google.accounts && window.google.accounts.oauth2) {
+      return Promise.resolve();
+    }
+    if (gdriveGisPromise) return gdriveGisPromise;
+    gdriveGisPromise = new Promise(function (resolve, reject) {
+      if (typeof document === 'undefined' || !document.head) { reject(new Error('เบราว์เซอร์ไม่รองรับ')); return; }
+      var s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client';
+      s.async = true;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { gdriveGisPromise = null; reject(new Error('โหลด Google Sign-In ไม่สำเร็จ (ตรวจอินเทอร์เน็ต)')); };
+      document.head.appendChild(s);
+    });
+    return gdriveGisPromise;
+  }
+  function requestGdriveToken(interactive) {
+    if (gdriveToken && Date.now() < gdriveTokenExp - 60000) return Promise.resolve(gdriveToken);
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.reject(new Error('ไม่มีอินเทอร์เน็ต'));
+    return loadGoogleGis().then(function () {
+      return new Promise(function (resolve, reject) {
+        if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+          reject(new Error('Google Sign-In ไม่พร้อมใช้งาน'));
+          return;
+        }
+        gdriveTokenClient = window.google.accounts.oauth2.initTokenClient({
+          client_id: GDRIVE_CLIENT_ID,
+          scope: GDRIVE_SCOPE,
+          callback: function (resp) {
+            if (resp && resp.access_token) {
+              gdriveToken = resp.access_token;
+              gdriveTokenExp = Date.now() + (Number(resp.expires_in || 3600) * 1000);
+              setGdriveStatus('✓ เชื่อมต่อ Google Drive แล้ว พร้อมซิงก์เบื้องหลัง');
+              startGdriveIdleLoop();
+              resolve(gdriveToken);
+            } else {
+              reject(new Error((resp && (resp.error_description || resp.error)) || 'ไม่ได้รับสิทธิ์ Google Drive'));
+            }
+          },
+          error_callback: function (err) {
+            reject(new Error((err && (err.message || err.type)) || 'ยกเลิกการเชื่อมต่อ Google Drive'));
+          }
+        });
+        gdriveTokenClient.requestAccessToken({ prompt: interactive ? 'select_account' : '' });
+      });
+    });
+  }
+  async function gdriveFetch(url, opts) {
+    var token = await requestGdriveToken(false);
+    var headers = Object.assign({}, (opts && opts.headers) || {}, { Authorization: 'Bearer ' + token });
+    var res = await fetch(url, Object.assign({}, opts || {}, { headers: headers }));
+    if (res.status === 401) {
+      gdriveToken = '';
+      gdriveTokenExp = 0;
+      setGdriveStatus('🔑 สิทธิ์ Google Drive หมดอายุ (1 ชม.) กดปุ่มเชื่อมต่ออีกครั้งเพื่อซิงก์ต่อ');
+      throw new Error('สิทธิ์ Google Drive หมดอายุ กรุณากดเชื่อมต่อใหม่');
+    }
+    if (!res.ok) throw new Error('Google Drive ตอบกลับ ' + res.status);
+    return res;
+  }
+  async function ensureGdriveFolder(name, parentId) {
+    var cacheKey = (parentId || 'root') + '/' + name;
+    if (gdriveFolderCache[cacheKey]) return gdriveFolderCache[cacheKey];
+    var q = "mimeType='application/vnd.google-apps.folder' and trashed=false and name='" + String(name).replace(/'/g, "\'") + "'" + (parentId ? (" and '" + parentId + "' in parents") : " and 'root' in parents");
+    var res = await gdriveFetch('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&fields=files(id,name)&pageSize=1');
+    var data = await res.json();
+    if (data && data.files && data.files.length) {
+      gdriveFolderCache[cacheKey] = data.files[0].id;
+      return data.files[0].id;
+    }
+    var meta = { name: name, mimeType: 'application/vnd.google-apps.folder' };
+    if (parentId) meta.parents = [parentId];
+    var createRes = await gdriveFetch('https://www.googleapis.com/drive/v3/files?fields=id', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(meta)
+    });
+    var created = await createRes.json();
+    gdriveFolderCache[cacheKey] = created.id;
+    return created.id;
+  }
+  async function syncJsonToGdrive() {
+    if (!pack || !pack.branch) return false;
+    var built = buildBackupJsonFile(true);
+    if (!built) { gdriveJsonDirty = false; return false; }
+    var rootId = await ensureGdriveFolder('RoadSurvey_Backup', null);
+    var branchId = await ensureGdriveFolder(String(pack.branch), rootId);
+    var fileName = 'survey-backup-' + pack.branch + '.json';
+    var q = "trashed=false and name='" + fileName.replace(/'/g, "\'") + "' and '" + branchId + "' in parents";
+    var findRes = await gdriveFetch('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&fields=files(id)&pageSize=1');
+    var found = await findRes.json();
+    var blob = new Blob([built.json], { type: 'application/json;charset=utf-8' });
+    if (found && found.files && found.files.length) {
+      await gdriveFetch('https://www.googleapis.com/upload/drive/v3/files/' + found.files[0].id + '?uploadType=media', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json;charset=utf-8' },
+        body: blob
+      });
+    } else {
+      var form = new FormData();
+      form.append('metadata', new Blob([JSON.stringify({ name: fileName, parents: [branchId] })], { type: 'application/json' }));
+      form.append('file', blob);
+      await gdriveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: form });
+    }
+    gdriveJsonDirty = false;
+    markBackupDoneNow();
+    return true;
+  }
+  async function syncOnePhotoToGdrive() {
+    if (!pack || !pack.branch || !mobilePhotos || typeof mobilePhotos.catalog !== 'function') return { uploaded: false, remaining: 0 };
+    var all = await mobilePhotos.catalog();
+    var synced = getSyncedPhotoMap();
+    var pending = [];
+    for (var i = 0; i < all.length; i++) {
+      if (all[i] && all[i].id && !synced[all[i].id]) pending.push(all[i]);
+    }
+    if (!pending.length) return { uploaded: false, remaining: 0 };
+    var item = pending[0];
+    var blob = await mobilePhotos.original(item.id);
+    if (!blob) { markPhotoSynced(item.id); return { uploaded: false, remaining: pending.length - 1 }; }
+    var rootId = await ensureGdriveFolder('RoadSurvey_Backup', null);
+    var branchId = await ensureGdriveFolder(String(pack.branch), rootId);
+    var photosId = await ensureGdriveFolder('photos', branchId);
+    var fname = item.filename || (item.id + '.jpg');
+    var form = new FormData();
+    form.append('metadata', new Blob([JSON.stringify({ name: fname, parents: [photosId] })], { type: 'application/json' }));
+    form.append('file', blob);
+    await gdriveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: form });
+    markPhotoSynced(item.id);
+    return { uploaded: true, remaining: pending.length - 1 };
+  }
+  function isMapIdleForPhotoSync() {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+    if (mapInteracting || activeTileLoads > 0) return false;
+    if (Date.now() - lastMapInteractAt < 4000) return false;
+    if ($('aerial-modal') && !$('aerial-modal').hidden) return false;
+    return true;
+  }
+  async function runGdriveSyncPass(forceAllPhotos) {
+    if (gdriveBusy || !gdriveToken || Date.now() >= gdriveTokenExp - 30000) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    gdriveBusy = true;
+    try {
+      if (gdriveJsonDirty || forceAllPhotos) {
+        setGdriveStatus('☁️ กำลังซิงก์ข้อมูลผลสำรวจ (.json)…');
+        await syncJsonToGdrive();
+      }
+      if (forceAllPhotos) {
+        var guard = 0;
+        while (guard++ < 500) {
+          var st = await syncOnePhotoToGdrive();
+          if (!st.uploaded && st.remaining === 0) break;
+          setGdriveStatus('☁️ กำลังส่งภาพขึ้น Drive… เหลือ ' + st.remaining + ' ภาพ');
+        }
+        setGdriveStatus('✓ ซิงก์ข้อมูลและภาพครบแล้ว (' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ')');
+      } else if (gdriveAutoPhotos && isMapIdleForPhotoSync()) {
+        var r = await syncOnePhotoToGdrive();
+        if (r.remaining > 0) setGdriveStatus('⏳ ซิงก์ภาพเบื้องหลังตอนแผนที่ว่าง · เหลือ ' + r.remaining + ' ภาพ');
+        else setGdriveStatus('✓ ซิงก์ Google Drive ครบแล้ว (' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ')');
+      } else {
+        setGdriveStatus('✓ ซิงก์ข้อมูล .json แล้ว (' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ')');
+      }
+    } catch (e) {
+      setGdriveStatus('⚠️ ซิงก์ไม่สำเร็จ: ' + (e && e.message ? e.message : 'ลองใหม่เมื่อมีเน็ต'));
+    } finally {
+      gdriveBusy = false;
+    }
+  }
+  function scheduleGdriveJsonSync() {
+    gdriveJsonDirty = true;
+    if (gdriveToken && Date.now() < gdriveTokenExp - 30000) {
+      setTimeout(function () { runGdriveSyncPass(false); }, 1800);
+    }
+  }
+  function startGdriveIdleLoop() {
+    if (gdriveIdleTimer) return;
+    gdriveIdleTimer = setInterval(function () {
+      if (!gdriveToken || Date.now() >= gdriveTokenExp - 30000) return;
+      if (gdriveJsonDirty || (gdriveAutoPhotos && isMapIdleForPhotoSync())) {
+        runGdriveSyncPass(false);
+      }
+    }, 6000);
+  }
+  if ($('btn-gdrive-connect')) $('btn-gdrive-connect').onclick = function () {
+    setGdriveStatus('กำลังเปิดหน้าล็อกอิน Google Drive…');
+    requestGdriveToken(true).then(function () {
+      gdriveJsonDirty = true;
+      runGdriveSyncPass(false);
+    }).catch(function (e) {
+      setGdriveStatus('ยังไม่ได้เชื่อมต่อ: ' + (e && e.message ? e.message : ''));
+    });
+  };
+  if ($('btn-gdrive-sync')) $('btn-gdrive-sync').onclick = function () {
+    gdriveJsonDirty = true;
+    runGdriveSyncPass(true);
+  };
+  if ($('btn-gdrive-disconnect')) $('btn-gdrive-disconnect').onclick = function () {
+    gdriveToken = '';
+    gdriveTokenExp = 0;
+    gdriveFolderCache = Object.create(null);
+    setGdriveStatus('ตัดการเชื่อมต่อ Google Drive แล้ว (ข้อมูลในเครื่องยังอยู่ครบ)');
+  };
+  if ($('btn-gdrive-restore')) $('btn-gdrive-restore').onclick = function () {
+    if (!pack || !pack.branch) { alert('กรุณาโหลดไฟล์ข้อมูลสาขา (.json) ก่อนกู้คืนจาก Google Drive'); return; }
+    setGdriveStatus('กำลังค้นหาไฟล์สำรองใน Google Drive…');
+    requestGdriveToken(true).then(async function () {
+      var rootId = await ensureGdriveFolder('RoadSurvey_Backup', null);
+      var branchId = await ensureGdriveFolder(String(pack.branch), rootId);
+      var fileName = 'survey-backup-' + pack.branch + '.json';
+      var q = "trashed=false and name='" + fileName.replace(/'/g, "\'") + "' and '" + branchId + "' in parents";
+      var findRes = await gdriveFetch('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&fields=files(id,modifiedTime)&pageSize=1');
+      var found = await findRes.json();
+      if (!found || !found.files || !found.files.length) {
+        setGdriveStatus('ไม่พบไฟล์สำรองของสาขา ' + pack.branch + ' ใน Google Drive นี้');
+        alert('ไม่พบไฟล์สำรองของสาขา ' + pack.branch + ' ใน Google Drive ของบัญชีนี้');
+        return;
+      }
+      var dlRes = await gdriveFetch('https://www.googleapis.com/drive/v3/files/' + found.files[0].id + '?alt=media');
+      var text = await dlRes.text();
+      closeToolsMenu();
+      restoreBackupJsonText(text);
+      setGdriveStatus('✓ กู้คืนจาก Google Drive เรียบร้อย');
+    }).catch(function (e) {
+      setGdriveStatus('กู้คืนไม่สำเร็จ: ' + (e && e.message ? e.message : ''));
+      alert('กู้คืนจาก Google Drive ไม่สำเร็จ: ' + (e && e.message ? e.message : ''));
+    });
   };
   $('btn-load-pack-toggle').onclick = function () { closeToolsMenu(); $('pack-loader-card').hidden = !$('pack-loader-card').hidden; if (!$('pack-loader-card').hidden) window.scrollTo(0,0); };
   var packImportBusy = false;
