@@ -1,4 +1,4 @@
-const CACHE_NAME = 'road-mobile-survey-v88';
+const CACHE_NAME = 'road-mobile-survey-v89';
 const TILE_CACHE = 'road-map-tiles-v1';
 const ASSETS = ["./","./index.html","./manifest.json"];
 self.addEventListener('install', function (e) {

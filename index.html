@@ -210,7 +210,7 @@
           </div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v88</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v89</div>
       </nav>
     </details>
   </div>
@@ -1047,6 +1047,7 @@
   var busy = false;
   var plan = null;
   var archiveLink = null;
+  var archiveDriveBtn = null;
   var historyToken=0;
   var restorePromise=null;
   async function capacity(required=0){
@@ -1363,11 +1364,12 @@
     if(busy)return;busy=true;button.disabled=true;button.textContent='กำลังตรวจภาพและเตรียมชุด '+(i+1);
     try{
       if(archiveLink){URL.revokeObjectURL(archiveLink.href);archiveLink.remove();archiveLink=null;}
-      var blob=await buildPart(i);var a=document.createElement('a');a.className='btn btn-amber btn-sm export-part-btn';a.href=URL.createObjectURL(blob);a.download='ผลสำรวจ_'+plan.sessionId+'_ชุด'+String(i+1).padStart(3,'0')+'.zip';a.textContent='บันทึก ZIP ชุด '+(i+1)+' ('+(blob.size/1048576).toFixed(1)+' MB)';
+      if(archiveDriveBtn){archiveDriveBtn.remove();archiveDriveBtn=null;}
+      var blob=await buildPart(i);var zipName='ผลสำรวจ_'+plan.sessionId+'_ชุด'+String(i+1).padStart(3,'0')+'.zip';var a=document.createElement('a');a.className='btn btn-amber btn-sm export-part-btn';a.href=URL.createObjectURL(blob);a.download=zipName;a.textContent='💾 บันทึก ZIP ชุด '+(i+1)+' ('+(blob.size/1048576).toFixed(1)+' MB)';
       archiveLink=a;
       // Separate explicit tap preserves the iOS download gesture after async work.
       var downloadPlan=plan;
-      a.onclick=function(){
+      var markPartDone=function(){
         downloadPlan.requested[i]=true;
         savePlan(downloadPlan).catch(function(){alert('บันทึกสถานะไม่สำเร็จ ดาวน์โหลดซ้ำได้');});
         try {
@@ -1380,14 +1382,37 @@
           }
         } catch (e) {}
       };
-      button.after(a);button.textContent='เตรียมชุด '+(i+1)+' อีกครั้ง';
+      a.onclick=markPartDone;
+      button.after(a);
+      if (typeof window !== 'undefined' && typeof window.uploadExportZipToGdrive === 'function') {
+        var dbBtn = document.createElement('button');
+        dbBtn.type = 'button';
+        dbBtn.className = 'btn btn-sm export-part-btn';
+        dbBtn.textContent = '☁️ ส่ง ZIP ชุด ' + (i + 1) + ' ขึ้น Google Drive';
+        dbBtn.onclick = function () {
+          dbBtn.disabled = true;
+          dbBtn.textContent = '☁️ กำลังส่ง ZIP ขึ้น Google Drive…';
+          window.uploadExportZipToGdrive(blob, zipName).then(function () {
+            markPartDone();
+            dbBtn.textContent = '✓ ส่ง ZIP ชุด ' + (i + 1) + ' ขึ้น Drive แล้ว';
+            dbBtn.disabled = false;
+          }).catch(function (err) {
+            dbBtn.disabled = false;
+            dbBtn.textContent = '☁️ ลองส่ง ZIP ชุด ' + (i + 1) + ' ขึ้น Drive ใหม่';
+            alert('ส่ง ZIP ขึ้น Google Drive ไม่สำเร็จ: ' + (err && err.message ? err.message : err));
+          });
+        };
+        archiveDriveBtn = dbBtn;
+        button.after(dbBtn);
+      }
+      button.textContent='เตรียมชุด '+(i+1)+' อีกครั้ง';
       // Release this bounded archive when replaced, or after a reasonable download window.
-      setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();if(archiveLink===a)archiveLink=null;},300000);
+      setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();if(archiveLink===a)archiveLink=null;if(archiveDriveBtn){archiveDriveBtn.remove();archiveDriveBtn=null;}},300000);
     }catch(e){button.textContent='ลองเตรียมชุด '+(i+1)+' ใหม่';alert('ส่งออกไม่สำเร็จ: '+e.message+' · ภาพในมือถือยังอยู่');}
     finally{busy=false;button.disabled=false;}
   }
   function restore(){if(restorePromise)return restorePromise;busy=true;restorePromise=dbRequest('exports','readonly',function(s){return s.get('current');}).then(async function(p){if(p){plan=p;await savePlan(p);showPlan();}else await showHistory();await updateStorage();}).catch(function(e){alert('อ่านแผนส่งออกไม่ได้: '+e.message);}).finally(function(){busy=false;});return restorePromise;}
-  return {saveFiles:saveFiles,saveCapturedBlob:saveCapturedBlob,restorePhotoBlob:restorePhotoBlob,render:render,catalog:catalog,makePlan:makePlan,selectPlan:selectPlan,preparePart:buildPart,restore:restore,thumbnail:thumbnail,original:original,isBusy:function(){return busy;},reset:function(){plan=null;historyToken++;renderToken++;var h=$('photo-export-history');if(h)h.innerHTML='';var status=$('photo-storage-status');if(status)status.textContent='';urls.forEach(function(u){URL.revokeObjectURL(u);});urls=[];if(archiveLink){URL.revokeObjectURL(archiveLink.href);archiveLink.remove();archiveLink=null;}var box=$('photo-export-parts');if(box){box.innerHTML='';box.hidden=true;}}};
+  return {saveFiles:saveFiles,saveCapturedBlob:saveCapturedBlob,restorePhotoBlob:restorePhotoBlob,render:render,catalog:catalog,makePlan:makePlan,selectPlan:selectPlan,preparePart:buildPart,restore:restore,thumbnail:thumbnail,original:original,isBusy:function(){return busy;},reset:function(){plan=null;historyToken++;renderToken++;var h=$('photo-export-history');if(h)h.innerHTML='';var status=$('photo-storage-status');if(status)status.textContent='';urls.forEach(function(u){URL.revokeObjectURL(u);});urls=[];if(archiveLink){URL.revokeObjectURL(archiveLink.href);archiveLink.remove();archiveLink=null;}if(archiveDriveBtn){archiveDriveBtn.remove();archiveDriveBtn=null;}var box=$('photo-export-parts');if(box){box.innerHTML='';box.hidden=true;}}};
 })();
   var photoDbPromise = null;
   var photoCountsByUnit = {};
@@ -3823,6 +3848,22 @@
       restored++;
     }
     return { restored: restored, skipped: skipped, unmatched: unmatched };
+  }
+  if (typeof window !== 'undefined') {
+    window.uploadExportZipToGdrive = async function (blob, filename) {
+      if (!blob || !blob.size) throw new Error('ไม่พบไฟล์ ZIP');
+      await requestGdriveToken(true);
+      var branch = (pack && pack.branch) || 'branch';
+      var rootId = await ensureGdriveFolder('RoadSurvey_Backup', null);
+      var branchId = await ensureGdriveFolder(String(branch), rootId);
+      var exportsId = await ensureGdriveFolder('exports', branchId);
+      var form = new FormData();
+      form.append('metadata', new Blob([JSON.stringify({ name: filename || 'export.zip', parents: [exportsId] })], { type: 'application/json' }));
+      form.append('file', blob);
+      await gdriveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: form });
+      markBackupDoneNow();
+      alert('✓ ส่งไฟล์ ' + (filename || 'ZIP') + ' ขึ้น Google Drive (RoadSurvey_Backup/' + branch + '/exports/) เรียบร้อยแล้ว');
+    };
   }
   if ($('btn-gdrive-restore')) $('btn-gdrive-restore').onclick = function () {
     if (!pack || !pack.branch) { alert('กรุณาโหลดไฟล์ข้อมูลสาขา (.json) ก่อนกู้คืนจาก Google Drive'); return; }
