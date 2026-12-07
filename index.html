@@ -3500,6 +3500,8 @@
   var gdriveGisPromise = null;
   var gdriveFolderCache = Object.create(null);
   var gdriveJsonDirty = false;
+  var gdriveJsonRevision = 0;
+  var gdriveAccountId = '';
   var gdriveBusy = false;
   var gdriveAutoPhotos = true;
   var gdriveIdleTimer = null;
@@ -3522,17 +3524,23 @@
     if ($('btn-gdrive-disconnect')) $('btn-gdrive-disconnect').hidden = !connected;
   }
   function getSyncedPhotoMap() {
-    try { return JSON.parse(localStorage.getItem(GDRIVE_SYNCED_PHOTOS_KEY) || '{}') || {}; } catch (e) { return {}; }
+    if (!gdriveAccountId || !pack || !pack.branch) return {};
+    try { return JSON.parse(localStorage.getItem(gdrivePhotoStateKey()) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function gdrivePhotoStateKey() {
+    return GDRIVE_SYNCED_PHOTOS_KEY + ':v2:' + gdriveAccountId + ':' + (pack && pack.branch || '');
   }
   function markPhotoSynced(photoId, fileId) {
+    if (!fileId) throw new Error('ยังยืนยันไฟล์บน Drive ไม่ได้ จึงไม่ทำเครื่องหมายว่าส่งภาพแล้ว');
     try {
       var m = getSyncedPhotoMap();
-      m[photoId] = { fileId: fileId || '', at: Date.now() };
-      localStorage.setItem(GDRIVE_SYNCED_PHOTOS_KEY, JSON.stringify(m));
-    } catch (e) {}
+      m[photoId] = { fileId: fileId, at: Date.now() };
+      localStorage.setItem(gdrivePhotoStateKey(), JSON.stringify(m));
+    } catch (e) { throw new Error('บันทึกสถานะส่งภาพไม่สำเร็จ กรุณาตรวจพื้นที่เก็บข้อมูล'); }
   }
   async function reconcileDeletedDrivePhotos() {
     gdriveFolderCache = Object.create(null);
+    var stateKey = gdrivePhotoStateKey();
     var synced = getSyncedPhotoMap();
     var keys = Object.keys(synced);
     if (!keys.length) return 0;
@@ -3547,6 +3555,8 @@
       pageToken = data && data.nextPageToken ? data.nextPageToken : '';
       if (!pageToken) break;
     }
+    if (pageToken) throw new Error('ตรวจรายการ Drive ยังไม่ครบ กรุณาลองใหม่ โดยยังไม่เปลี่ยนสถานะภาพ');
+    if (stateKey !== gdrivePhotoStateKey()) throw new Error('บัญชีหรือสาขาเปลี่ยนระหว่างตรวจ Drive กรุณาเริ่มใหม่');
     var removed = 0;
     for (var k = 0; k < keys.length; k++) {
       var rec = synced[keys[k]];
@@ -3557,7 +3567,7 @@
       }
     }
     if (removed > 0) {
-      try { localStorage.setItem(GDRIVE_SYNCED_PHOTOS_KEY, JSON.stringify(synced)); } catch (e) {}
+      localStorage.setItem(stateKey, JSON.stringify(synced));
     }
     return removed;
   }
@@ -3589,13 +3599,21 @@
         gdriveTokenClient = window.google.accounts.oauth2.initTokenClient({
           client_id: GDRIVE_CLIENT_ID,
           scope: GDRIVE_SCOPE,
-          callback: function (resp) {
+          callback: async function (resp) {
             if (resp && resp.access_token) {
+              try {
+                var accountResponse = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(permissionId)', { headers: { Authorization: 'Bearer ' + resp.access_token } });
+                if (!accountResponse.ok) throw new Error('ยืนยันบัญชี Drive ไม่สำเร็จ');
+                var account = await accountResponse.json();
+                if (!account.user || !account.user.permissionId) throw new Error('ไม่พบตัวระบุบัญชี Drive');
+                gdriveAccountId = account.user.permissionId;
+                gdriveFolderCache = Object.create(null);
               gdriveToken = resp.access_token;
               gdriveTokenExp = Date.now() + (Number(resp.expires_in || 3600) * 1000);
               setGdriveStatus('✓ เชื่อมต่อ Google Drive แล้ว พร้อมซิงก์เบื้องหลัง');
               startGdriveIdleLoop();
               resolve(gdriveToken);
+              } catch (error) { gdriveToken = ''; gdriveTokenExp = 0; gdriveAccountId = ''; reject(error); }
             } else {
               reject(new Error((resp && (resp.error_description || resp.error)) || 'ไม่ได้รับสิทธิ์ Google Drive'));
             }
@@ -3644,11 +3662,12 @@
   }
   async function syncJsonToGdrive() {
     if (!pack || !pack.branch) return false;
+    var branch = pack.branch, revision = gdriveJsonRevision;
     var built = buildBackupJsonFile(true);
     if (!built) { gdriveJsonDirty = false; return false; }
     var rootId = await ensureGdriveFolder('RoadSurvey_Backup', null);
-    var branchId = await ensureGdriveFolder(String(pack.branch), rootId);
-    var fileName = 'survey-backup-' + pack.branch + '.json';
+    var branchId = await ensureGdriveFolder(String(branch), rootId);
+    var fileName = 'survey-backup-' + branch + '.json';
     var q = "trashed=false and name='" + fileName.replace(/'/g, "\'") + "' and '" + branchId + "' in parents";
     var findRes = await gdriveFetch('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&fields=files(id)&pageSize=1');
     var found = await findRes.json();
@@ -3665,7 +3684,7 @@
       form.append('file', blob);
       await gdriveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: form });
     }
-    gdriveJsonDirty = false;
+    if (pack && pack.branch === branch && revision === gdriveJsonRevision) gdriveJsonDirty = false;
     markBackupDoneNow();
     return true;
   }
@@ -3682,18 +3701,23 @@
   }
   async function syncOnePhotoToGdrive() {
     if (!pack || !pack.branch || !mobilePhotos || typeof mobilePhotos.catalog !== 'function') return { uploaded: false, remaining: 0 };
+    var activePack = pack;
     var all = await mobilePhotos.catalog();
+    if (pack !== activePack) throw new Error('ชุดงานเปลี่ยนระหว่างส่งภาพ กรุณาเริ่มส่งใหม่');
     var synced = getSyncedPhotoMap();
     var pending = [];
     for (var i = 0; i < all.length; i++) {
-      if (all[i] && all[i].id && !synced[all[i].id]) pending.push(all[i]);
+      var photo = all[i], match = photo && photo.unitId ? findPackUnitById(photo.unitId) : null;
+      if (photo && match && !photo.branch) throw new Error('ภาพเก่าไม่มีรหัสสาขา กรุณาตรวจและส่งออกภาพด้วยตนเองก่อนแจ้งว่าสำรองครบ');
+      if (photo && photo.id && !synced[photo.id] && match && photo.branch === activePack.branch &&
+          photo.geometryVersion === match.unit.gv && (!photo.geometryHash || photo.geometryHash === match.unit.gh)) pending.push(photo);
     }
     if (!pending.length) return { uploaded: false, remaining: 0 };
     var item = pending[0];
     var blob = await mobilePhotos.original(item.id);
-    if (!blob) { markPhotoSynced(item.id); return { uploaded: false, remaining: pending.length - 1 }; }
+    if (!blob) throw new Error('ไม่พบต้นฉบับภาพ ' + (item.filename || item.id) + ' — ยังไม่ได้ส่งภาพนี้');
     var rootId = await ensureGdriveFolder('RoadSurvey_Backup', null);
-    var branchId = await ensureGdriveFolder(String(pack.branch), rootId);
+    var branchId = await ensureGdriveFolder(String(activePack.branch), rootId);
     var photosId = await ensureGdriveFolder('photos', branchId);
     var hit = item.unitId ? findPackUnitById(item.unitId) : null;
     var fname = item.filename || (item.id + '.jpg');
@@ -3708,8 +3732,10 @@
     var form = new FormData();
     form.append('metadata', new Blob([JSON.stringify({ name: fname, parents: [targetFolderId] })], { type: 'application/json' }));
     form.append('file', blob);
+    if (pack !== activePack) throw new Error('ชุดงานเปลี่ยนระหว่างส่งภาพ กรุณาเริ่มส่งใหม่');
     var upRes = await gdriveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: form });
     var upData = await upRes.json().catch(function () { return {}; });
+    if (pack !== activePack) throw new Error('ส่งภาพแล้วแต่ชุดงานเปลี่ยน กรุณาตรวจ Drive ก่อนส่งซ้ำ');
     markPhotoSynced(item.id, (upData && upData.id) || '');
     return { uploaded: true, remaining: pending.length - 1 };
   }
@@ -3724,25 +3750,32 @@
     if (gdriveBusy || !gdriveToken || Date.now() >= gdriveTokenExp - 30000) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     gdriveBusy = true;
+    var syncPack = pack;
     try {
       if (gdriveJsonDirty || forceAllPhotos) {
         setGdriveStatus('☁️ กำลังซิงก์ข้อมูลผลสำรวจ (.json)…');
         await syncJsonToGdrive();
+        if (pack !== syncPack) throw new Error('ชุดงานเปลี่ยนระหว่างสำรอง กรุณาเริ่มส่งใหม่');
       }
       if (forceAllPhotos) {
         setGdriveStatus('☁️ กำลังตรวจเช็กภาพที่ขาดหายใน Google Drive…');
         await reconcileDeletedDrivePhotos();
+        if (pack !== syncPack) throw new Error('ชุดงานเปลี่ยนระหว่างสำรอง กรุณาเริ่มส่งใหม่');
         var guard = 0;
         while (guard++ < 500) {
           var st = await syncOnePhotoToGdrive();
+          if (pack !== syncPack) throw new Error('ชุดงานเปลี่ยนระหว่างสำรอง กรุณาเริ่มส่งใหม่');
           if (!st.uploaded && st.remaining === 0) break;
           setGdriveStatus('☁️ กำลังส่งภาพขึ้น Drive… เหลือ ' + st.remaining + ' ภาพ');
         }
-        setGdriveStatus('✓ ซิงก์ข้อมูลและภาพครบแล้ว (' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ')');
+        if (st && st.remaining > 0) setGdriveStatus('⏳ ส่งรอบนี้แล้ว ยังเหลือ ' + st.remaining + ' ภาพ กดส่งต่อหรือรอส่งเบื้องหลัง');
+        else if (gdriveJsonDirty) setGdriveStatus('⏳ ส่งภาพแล้ว แต่มีข้อมูลที่แก้ระหว่างส่ง กำลังรอส่งข้อมูลล่าสุด');
+        else setGdriveStatus('✓ สำรองข้อมูลและภาพของชุดงานปัจจุบันแล้ว (' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ')');
       } else if (gdriveAutoPhotos && isMapIdleForPhotoSync()) {
         var r = await syncOnePhotoToGdrive();
         if (r.remaining > 0) setGdriveStatus('⏳ ซิงก์ภาพเบื้องหลังตอนแผนที่ว่าง · เหลือ ' + r.remaining + ' ภาพ');
-        else setGdriveStatus('✓ ซิงก์ Google Drive ครบแล้ว (' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ')');
+        else if (gdriveJsonDirty) setGdriveStatus('⏳ รอส่งข้อมูลล่าสุดที่แก้ระหว่างส่งภาพ');
+        else setGdriveStatus('✓ สำรองข้อมูลและภาพของชุดงานปัจจุบันแล้ว (' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ')');
       } else {
         setGdriveStatus('✓ ซิงก์ข้อมูล .json แล้ว (' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ')');
       }
@@ -3753,6 +3786,7 @@
     }
   }
   function scheduleGdriveJsonSync() {
+    gdriveJsonRevision++;
     gdriveJsonDirty = true;
     if (gdriveToken && Date.now() < gdriveTokenExp - 30000) {
       setTimeout(function () { runGdriveSyncPass(false); }, 1800);
@@ -3781,7 +3815,9 @@
     runGdriveSyncPass(true);
   };
   if ($('btn-gdrive-disconnect')) $('btn-gdrive-disconnect').onclick = function () {
+    if (gdriveBusy) { setGdriveStatus('กรุณารอให้การส่งรอบนี้เสร็จก่อนตัดการเชื่อมต่อ'); return; }
     gdriveToken = '';
+    gdriveAccountId = '';
     gdriveTokenExp = 0;
     gdriveFolderCache = Object.create(null);
     setGdriveStatus('ตัดการเชื่อมต่อ Google Drive แล้ว (ข้อมูลในเครื่องยังอยู่ครบ)');
@@ -3799,6 +3835,7 @@
       pageToken = data && data.nextPageToken ? data.nextPageToken : '';
       if (!pageToken) break;
     }
+    if (pageToken) throw new Error('รายการไฟล์ Drive มีมากกว่าที่อ่านได้ในรอบนี้ ยังไม่เริ่มกู้คืนภาพ');
     return out;
   }
   async function restorePhotosFromGdrive(branchId) {

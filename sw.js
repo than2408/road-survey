@@ -1,5 +1,4 @@
-const CACHE_NAME = 'road-mobile-survey-v89';
-const TILE_CACHE = 'road-map-tiles-v1';
+const CACHE_NAME = 'road-mobile-survey-v90';
 const ASSETS = ["./","./index.html","./manifest.json"];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE_NAME).then(function (c) { return c.addAll(ASSETS); }));
@@ -8,38 +7,14 @@ self.addEventListener('install', function (e) {
 self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.map(function (k) { return k.indexOf('road-mobile-survey-') === 0 && k !== CACHE_NAME ? caches.delete(k) : null; }));
+        return Promise.all(keys.map(function (k) { return (k.indexOf('road-mobile-survey-') === 0 && k !== CACHE_NAME) || k === 'road-map-tiles-v1' ? caches.delete(k) : null; }));
     }).then(function () { return self.clients.claim(); })
   );
 });
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
-  if (/^https:\/\/mt[0-3]\.google\.com\/vt\//.test(e.request.url)) {
-    e.respondWith(
-      caches.open(TILE_CACHE).then(function (cache) {
-        return cache.match(e.request).then(function (hit) {
-          if (hit) return hit;
-          return fetch(e.request).then(function (resp) {
-            if (resp && resp.ok && resp.type === 'cors') {
-              var copy = resp.clone();
-              e.waitUntil(
-                cache.put(e.request, copy).then(function () {
-                  return cache.keys().then(function (keys) {
-                    if (keys.length > 450) {
-                      return Promise.all(keys.slice(0, keys.length - 400).map(function (k) { return cache.delete(k); }));
-                    }
-                  });
-                }).catch(function () {})
-              );
-            }
-            return resp;
-          });
-        });
-      })
-    );
-    return;
-  }
-  if (e.request.url.indexOf(self.location.origin) !== 0) return;
+  // External map imagery is never stored by this service worker.
+  if (new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith((function () {
     var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 2500) : null;
