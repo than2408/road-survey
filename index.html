@@ -208,7 +208,7 @@
           </div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v83</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v84</div>
       </nav>
     </details>
   </div>
@@ -3526,6 +3526,17 @@
     markBackupDoneNow();
     return true;
   }
+  function findPackUnitById(uid) {
+    var packs = [pack, companionPack];
+    for (var pi = 0; pi < packs.length; pi++) {
+      var p = packs[pi];
+      if (!p || !Array.isArray(p.units)) continue;
+      for (var ui = 0; ui < p.units.length; ui++) {
+        if (p.units[ui] && p.units[ui].id === uid) return { unit: p.units[ui], isSales: Boolean(p.units[ui].sales || salesPack(p)) };
+      }
+    }
+    return null;
+  }
   async function syncOnePhotoToGdrive() {
     if (!pack || !pack.branch || !mobilePhotos || typeof mobilePhotos.catalog !== 'function') return { uploaded: false, remaining: 0 };
     var all = await mobilePhotos.catalog();
@@ -3541,9 +3552,18 @@
     var rootId = await ensureGdriveFolder('RoadSurvey_Backup', null);
     var branchId = await ensureGdriveFolder(String(pack.branch), rootId);
     var photosId = await ensureGdriveFolder('photos', branchId);
+    var hit = item.unitId ? findPackUnitById(item.unitId) : null;
     var fname = item.filename || (item.id + '.jpg');
+    var looksSales = hit ? hit.isSales : /^d+_d+_d+/.test(fname);
+    var typeFolderName = looksSales ? 'แปลงซื้อขาย' : 'หน่วยที่ดิน';
+    var typeId = await ensureGdriveFolder(typeFolderName, photosId);
+    var unitRaw = hit && hit.unit
+      ? (hit.isSales ? (hit.unit.code || hit.unit.id) : ((hit.unit.code || '') + (hit.unit.name ? '_' + hit.unit.name : '') || hit.unit.id))
+      : String(item.unitId || fname.replace(/_(ภาพถ่ายทางอากาศ|d+).*$/i, '') || 'อื่นๆ');
+    var unitFolderName = String(unitRaw).replace(/[\/:*?"<>|]+/g, '_').replace(/s+/g, ' ').trim().slice(0, 80) || 'อื่นๆ';
+    var targetFolderId = await ensureGdriveFolder(unitFolderName, typeId);
     var form = new FormData();
-    form.append('metadata', new Blob([JSON.stringify({ name: fname, parents: [photosId] })], { type: 'application/json' }));
+    form.append('metadata', new Blob([JSON.stringify({ name: fname, parents: [targetFolderId] })], { type: 'application/json' }));
     form.append('file', blob);
     await gdriveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: form });
     markPhotoSynced(item.id);
