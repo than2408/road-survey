@@ -229,7 +229,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v118</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v119</div>
       </nav>
     </details>
     </div>
@@ -1827,6 +1827,33 @@
       var data=checked.data;validatePack(data.primaryPack);if(data.companionPack)validatePack(data.companionPack);
       if(pack && !sameScope(pack,data.primaryPack))throw Error('รหัสสาขาไม่ตรงชุดที่เปิดอยู่ กรุณากู้คืนในชุดงานสาขาเดียวกัน');
       for(var p of [data.primaryPack,data.companionPack].filter(Boolean))for(var u of p.units){var old=findPackUnitById(u.id);if(old && (Number(old.unit.gv)!==Number(u.gv) || old.unit.gh!==u.gh))throw Error('แนวเขตชุดสำรองไม่ตรงชุดปัจจุบัน: '+u.id);}
+      // If the ZIP's pack is a compatible subset of the pack already open, keep the
+      // current pack: replacing it would hide every newer unit from the list even
+      // though its surveys/photos are still on the device.
+      var currentUnits={};
+      [pack,companionPack].filter(Boolean).forEach(function(p){p.units.forEach(function(u){currentUnits[u.id]=u;});});
+      var backupUnits=[].concat(data.primaryPack.units,data.companionPack?data.companionPack.units:[]);
+      var keepPack=Boolean(pack) && backupUnits.every(function(u){
+        var current=currentUnits[u.id];
+        return current && Number(current.gv)===Number(u.gv) && (!u.gh || current.gh===u.gh);
+      });
+      var scopeNote=keepPack
+        ? 'ชุดงานปัจจุบันยังอยู่ และจะแทนที่เฉพาะผลสำรวจ/ภาพของหน่วยที่อยู่ใน ZIP'
+        : 'ชุดงานในเครื่องจะถูกเปลี่ยนเป็นชุดจาก ZIP และหน่วยที่ไม่มีใน ZIP จะหายจากรายการ (ข้อมูลเดิมไม่ถูกลบ)';
+      // Photos of these units that are not in the ZIP stay on the device. Say so,
+      // otherwise "กู้คืนครบ N/N ภาพ" is read as the unit's complete photo set.
+      var restoreUnitIds={};
+      (keepPack ? [pack,companionPack] : [data.primaryPack,data.companionPack]).filter(Boolean)
+        .forEach(function(p){p.units.forEach(function(u){restoreUnitIds[u.id]=u;});});
+      var incomingPhotoIds={};checked.photos.forEach(function(p){incomingPhotoIds[p.metadata.id]=1;});
+      var leftoverPhotos=0;
+      try {
+        var existingPhotos=await mobilePhotos.catalog();
+        leftoverPhotos=existingPhotos.filter(function(ph){
+          return !incomingPhotoIds[ph.id] && restoreUnitIds[ph.unitId] && (!ph.branch || ph.branch===data.primaryPack.branch);
+        }).length;
+      } catch(e) { leftoverPhotos=0; }
+      var leftoverNote=leftoverPhotos ? (' · ภาพเดิมในเครื่องที่ไม่อยู่ใน ZIP '+leftoverPhotos+' ภาพจะยังอยู่') : '';
       var restoredSurveys={};
       Object.keys(data.surveys).forEach(function(k){
         var r=Object.assign({},data.surveys[k]);
@@ -1836,34 +1863,43 @@
       var records=Object.assign({},pack?readPackSurveys(pack):{},companionPack?readPackSurveys(companionPack):{},restoredSurveys);
       var incomingDiscs=(data.discoveries && typeof data.discoveries==='object' && !Array.isArray(data.discoveries)) ? data.discoveries : {};
       var discCount=Object.keys(incomingDiscs).length;
-      if(!confirm('กู้คืนผลสำรวจ '+Object.keys(data.surveys).length+' รายการ'+(discCount?(' + พบใหม่ '+discCount+' รายการ'):'')+' และภาพจริง '+checked.photos.length+' ภาพ จาก ZIP ครบ '+checked.total+' ชุด? รายการรหัสเดียวกันจะถูกแทนที่ ไม่มีการสำรองข้อมูลเดิมก่อนกู้คืน รายการอื่นจะยังอยู่'))return null;
+      if(!confirm('กู้คืนผลสำรวจ '+Object.keys(data.surveys).length+' รายการ'+(discCount?(' + พบใหม่ '+discCount+' รายการ'):'')+' และภาพจริง '+checked.photos.length+' ภาพ จาก ZIP ครบ '+checked.total+' ชุด? '+scopeNote+leftoverNote+' รายการรหัสเดียวกันจะถูกแทนที่ ไม่มีการสำรองข้อมูลเดิมก่อนกู้คืน รายการอื่นจะยังอยู่'))return null;
       var db=await openPhotoDb();if(!db)throw Error('เปิดที่เก็บข้อมูลไม่ได้');
       if(navigator.storage && navigator.storage.estimate){var space=await navigator.storage.estimate();var need=checked.photos.reduce(function(n,p){return n+p.blob.size+1048576;},0);if(Number.isFinite(space.quota)&&Number.isFinite(space.usage)&&space.quota-space.usage<need)throw Error('พื้นที่เบราว์เซอร์ไม่พอกู้คืนภาพทั้งหมด');}
       var prepared=[];
       for(var item of checked.photos){var meta=Object.assign({},item.metadata);delete meta.path;delete meta.sha256;
         meta.thumbnailBlob=await mobilePhotos.thumbnail(item.blob);prepared.push({metadata:meta,blob:item.blob});}
       var key=SURVEY_PREFIX+data.primaryPack.province+'_'+data.primaryPack.branch;
-      var values={};values[key]=JSON.stringify(records);values[PACK_STATE_KEY]=JSON.stringify({mode:'manual',storage:'idb',packId:data.primaryPack.packId});
-      values[REVIEWER_KEY]=data.reviewer || '';values[PACK_KEY]=null;values[COMPANION_KEY]=null;
+      var values={};values[key]=JSON.stringify(records);
+      values[REVIEWER_KEY]=data.reviewer || '';
+      if(!keepPack){values[PACK_STATE_KEY]=JSON.stringify({mode:'manual',storage:'idb',packId:data.primaryPack.packId});values[PACK_KEY]=null;values[COMPANION_KEY]=null;}
       if(discCount && typeof DISCOVERY_PREFIX==='string'){
         var discKey=DISCOVERY_PREFIX+(data.primaryPack.province || 'p')+'_'+(data.primaryPack.branch || 'b');
         var prevDiscs={};try{var rawD=localStorage.getItem(discKey);if(rawD)prevDiscs=JSON.parse(rawD)||{};}catch(e){}
         values[discKey]=JSON.stringify(Object.assign({},prevDiscs,incomingDiscs));
       }
       await commitStorageChange(db,values,function(tx){
-        var st=tx.objectStore('exports');st.put({id:'pack:primary',data:data.primaryPack});if(data.companionPack)st.put({id:'pack:companion',data:data.companionPack});else st.delete('pack:companion');
-        st.put({id:'overlay:grid4000',data:(data.overlays || {}).grid4000 || []});st.put({id:'overlay:excludedUnits',data:(data.overlays || {}).excludedUnits || []});
+        if(!keepPack){
+          var st=tx.objectStore('exports');st.put({id:'pack:primary',data:data.primaryPack});if(data.companionPack)st.put({id:'pack:companion',data:data.companionPack});else st.delete('pack:companion');
+          st.put({id:'overlay:grid4000',data:(data.overlays || {}).grid4000 || []});st.put({id:'overlay:excludedUnits',data:(data.overlays || {}).excludedUnits || []});
+        }
         for(var ph of prepared){tx.objectStore('photos').put(ph.metadata);tx.objectStore('originals').put({id:ph.metadata.id,blob:ph.blob});}
       });
       // The transaction has committed. UI setup is synchronous and must not treat this restore as another pending job.
-      localBackupBusy=false;companionPack=null;currentUnit=null;
-      overlayGrid4000=(data.overlays || {}).grid4000 || [];overlayExcludedUnits=(data.overlays || {}).excludedUnits || [];
-      setPack(data.primaryPack,false,data.companionPack || null);
+      localBackupBusy=false;currentUnit=null;
+      if(keepPack){
+        loadSurveys();
+      } else {
+        companionPack=null;
+        overlayGrid4000=(data.overlays || {}).grid4000 || [];overlayExcludedUnits=(data.overlays || {}).excludedUnits || [];
+        setPack(data.primaryPack,false,data.companionPack || null);
+      }
       if(typeof reloadDiscoveries==='function') reloadDiscoveries();
       refreshPhotoCounts(function(){renderList();drawOverviewMap();});
       var result={records:Object.keys(data.surveys).length,discoveries:discCount,photos:checked.photos.length};
-      status('กู้คืนครบ: ข้อมูล '+result.records+' รายการ'+(discCount?(' · พบใหม่ '+discCount+' รายการ'):'')+' · ภาพ '+result.photos+'/'+result.photos+' ภาพ');
-      alert('กู้คืนครบ: ข้อมูล '+result.records+' รายการ'+(discCount?(' + พบใหม่ '+discCount+' รายการ'):'')+' และภาพจริง '+result.photos+' ภาพ');return result;
+      var restoredLine='กู้คืนครบ: ข้อมูล '+result.records+' รายการ'+(discCount?(' · พบใหม่ '+discCount+' รายการ'):'')+' · ภาพ '+result.photos+'/'+result.photos+' ภาพ'+(leftoverPhotos?(' · ภาพเดิมที่ไม่อยู่ใน ZIP ยังอยู่ '+leftoverPhotos+' ภาพ'):'');
+      status(restoredLine);
+      alert(restoredLine);return result;
     } finally {localBackupBusy=hasPendingRestore();}
   }
   function hasPendingRestore(){try{return localStorage.getItem(restoreMarker)!==null;}catch(e){return false;}}
@@ -4445,7 +4481,24 @@
   async function gdriveFetch(url, opts) {
     var token = await requestGdriveToken(false);
     var headers = Object.assign({}, (opts && opts.headers) || {}, { Authorization: 'Bearer ' + token });
-    var res = await fetch(url, Object.assign({}, opts || {}, { headers: headers }));
+    var options = Object.assign({}, opts || {}, { headers: headers });
+    if (!options.signal) {
+      // A stalled request used to keep gdriveBusy=true forever and block backup/restore
+      // until the app was restarted. Bound every call; large photo uploads get 2 minutes.
+      if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+        options.signal = AbortSignal.timeout(120000);
+      } else if (typeof AbortController === 'function') {
+        var controller = new AbortController();
+        setTimeout(function () { controller.abort(); }, 120000);
+        options.signal = controller.signal;
+      }
+    }
+    var res;
+    try { res = await fetch(url, options); }
+    catch (error) {
+      if (error && (error.name === 'AbortError' || error.name === 'TimeoutError')) throw new Error('Google Drive ตอบช้าเกิน 2 นาที กรุณาลองใหม่เมื่อสัญญาณดี');
+      throw error;
+    }
     if (res.status === 401) {
       gdriveToken = '';
       gdriveTokenExp = 0;
@@ -4487,7 +4540,11 @@
     if(!built && !photoMetadata.length) { gdriveJsonDirty=false; return false; }
     if(!built) built={json:JSON.stringify({format:'mobile-survey-backup-v1',branch:branch,province:pack.province||'',recordCount:0,surveys:{},exportedAt:new Date().toISOString()})};
     var backupPayload=JSON.parse(built.json);
+    // Only list photos that already have an upload receipt. A manifest that points at
+    // a photo not yet on Drive makes the newest backup unrestorable.
+    var receipts=getSyncedPhotoMap();
     backupPayload.photoMetadata=photoMetadata.filter(function(ph){
+      if(!receipts[ph.id]) return false;
       if(ph.branch!==branch) return false;
       var match=findPackUnitById(ph.unitId);
       if(match) return Number(ph.geometryVersion)===Number(match.unit.gv) && (!ph.geometryHash || ph.geometryHash===match.unit.gh);
@@ -4573,6 +4630,8 @@
     var upData = await upRes.json().catch(function () { return {}; });
     if (pack !== activePack) throw new Error('ส่งภาพแล้วแต่ชุดงานเปลี่ยน กรุณาตรวจ Drive ก่อนส่งซ้ำ');
     markPhotoSynced(item.id, (upData && upData.id) || '');
+    // The JSON manifest must be rewritten to include this newly uploaded photo.
+    if (typeof scheduleGdriveJsonSync === 'function') scheduleGdriveJsonSync();
     return { uploaded: true, remaining: pending.length - 1 };
   }
   function isMapIdleForPhotoSync() {
@@ -4589,22 +4648,28 @@
     gdriveBusy = true;
     var syncPack = pack;
     try {
-      if (gdriveJsonDirty || forceAllPhotos) {
-        setGdriveStatus('☁️ กำลังซิงก์ข้อมูลผลสำรวจ (.json)…');
-        await syncJsonToGdrive();
-        if (pack !== syncPack) throw new Error('ชุดงานเปลี่ยนระหว่างสำรอง กรุณาเริ่มส่งใหม่');
-      }
+      var uploadedAny = false;
       if (forceAllPhotos) {
         setGdriveStatus('☁️ กำลังตรวจเช็กภาพที่ขาดหายใน Google Drive…');
         await reconcileDeletedDrivePhotos();
         if (pack !== syncPack) throw new Error('ชุดงานเปลี่ยนระหว่างสำรอง กรุณาเริ่มส่งใหม่');
-        var guard = 0;
+        var guard = 0, st;
         while (guard++ < 500) {
-          var st = await syncOnePhotoToGdrive();
+          st = await syncOnePhotoToGdrive();
           if (pack !== syncPack) throw new Error('ชุดงานเปลี่ยนระหว่างสำรอง กรุณาเริ่มส่งใหม่');
+          if (st.uploaded) uploadedAny = true;
           if (!st.uploaded && st.remaining === 0) break;
           setGdriveStatus('☁️ กำลังส่งภาพขึ้น Drive… เหลือ ' + st.remaining + ' ภาพ');
         }
+        // Photos first, manifest last: the JSON never references a photo that is not
+        // on Drive yet, and a run interrupted before this point leaves the previous
+        // (complete) manifest untouched.
+        if (gdriveJsonDirty || uploadedAny || st.uploaded) {
+          setGdriveStatus('☁️ กำลังซิงก์ข้อมูลผลสำรวจ (.json)…');
+          await syncJsonToGdrive();
+          if (pack !== syncPack) throw new Error('ชุดงานเปลี่ยนระหว่างสำรอง กรุณาเริ่มส่งใหม่');
+        }
+        if (pack !== syncPack) throw new Error('ชุดงานเปลี่ยนระหว่างสำรอง กรุณาเริ่มส่งใหม่');
         if (st && st.remaining > 0) setGdriveStatus('⏳ ส่งรอบนี้แล้ว ยังเหลือ ' + st.remaining + ' ภาพ กดส่งต่อหรือรอส่งเบื้องหลัง');
         else if (gdriveJsonDirty) setGdriveStatus('⏳ ส่งภาพแล้ว แต่มีข้อมูลที่แก้ระหว่างส่ง กำลังรอส่งข้อมูลล่าสุด');
         else { markBackupDoneNow(); setGdriveStatus('✓ สำรองข้อมูลและภาพของชุดงานปัจจุบันแล้ว (' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ')'); }
@@ -4613,8 +4678,12 @@
         if (r.remaining > 0) setGdriveStatus('⏳ ซิงก์ภาพเบื้องหลังตอนแผนที่ว่าง · เหลือ ' + r.remaining + ' ภาพ');
         else if (gdriveJsonDirty) setGdriveStatus('⏳ รอส่งข้อมูลล่าสุดที่แก้ระหว่างส่งภาพ');
         else { markBackupDoneNow(); setGdriveStatus('✓ สำรองข้อมูลและภาพของชุดงานปัจจุบันแล้ว (' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ')'); }
-      } else {
+      } else if (gdriveJsonDirty) {
+        setGdriveStatus('☁️ กำลังซิงก์ข้อมูลผลสำรวจ (.json)…');
+        await syncJsonToGdrive();
         setGdriveStatus('✓ ซิงก์ข้อมูล .json แล้ว (' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ')');
+      } else {
+        setGdriveStatus('✓ ข้อมูล .json เป็นรุ่นล่าสุดอยู่แล้ว');
       }
     } catch (e) {
       setGdriveStatus('⚠️ ซิงก์ไม่สำเร็จ: ' + (e && e.message ? e.message : 'ลองใหม่เมื่อมีเน็ต'));
@@ -4805,7 +4874,7 @@
       var key = item.unitId + '|' + item.filename, list = byKey.get(key) || [];
       list.push(item); byKey.set(key,list);
     }
-    var stageIds = [], restored = 0, skipped = 0;
+    var stageIds = [], restored = 0, skipped = 0, restoredReceipts = [];
     for (var index = 0; index < data.photoMetadata.length; index++) {
       var meta = data.photoMetadata[index], key = meta.unitId + '|' + meta.filename, local = byKey.get(key) || [], matching = false, replaceId = '', reusableBlob = null;
       for (var current of local) {
@@ -4821,11 +4890,11 @@
       }
       if (matching) { skipped++; continue; }
       if (byId.has(meta.id) && ((byId.get(meta.id).branch && String(byId.get(meta.id).branch) !== String(pack.branch)) || byId.get(meta.id).unitId + '|' + byId.get(meta.id).filename !== key)) throw new Error('ID ภาพในเครื่องชนกับภาพของอีกสาขาหรือหน่วย: ' + meta.filename);
-      var candidates = filesByName.get(meta.filename) || [], chosenBlob = reusableBlob;
+      var candidates = filesByName.get(meta.filename) || [], chosenBlob = reusableBlob, chosenDriveId = '';
       for (var candidate of candidates) {
         var response = await gdriveFetch('https://www.googleapis.com/drive/v3/files/' + candidate.id + '?alt=media');
         var candidateBlob = await response.blob();
-        if (candidateBlob.size === meta.bytes && await fieldBundleTools.sha(candidateBlob) === meta.originalSha256) { chosenBlob = candidateBlob; break; }
+        if (candidateBlob.size === meta.bytes && await fieldBundleTools.sha(candidateBlob) === meta.originalSha256) { chosenBlob = candidateBlob; chosenDriveId = candidate.id; break; }
       }
       if (!chosenBlob) throw new Error('ภาพใน Drive ขาดหรือ hash ไม่ตรง: ' + meta.filename);
       var mime = await fieldBundleTools.imageType(chosenBlob);
@@ -4836,6 +4905,7 @@
       var stageId = 'drive-restore:' + fileId + ':' + meta.id;
       await new Promise(function(resolve,reject){var tx=db.transaction('exports','readwrite');tx.objectStore('exports').put({id:stageId,record:record,blob:blob});tx.oncomplete=resolve;tx.onabort=tx.onerror=function(){reject(tx.error || Error('พื้นที่พักภาพ Drive ไม่พอ'));};});
       stageIds.push(stageId); restored++;
+      if (chosenDriveId) restoredReceipts.push({ photoId: record.id, fileId: chosenDriveId });
       setGdriveStatus('📥 ตรวจและพักภาพจาก Drive ' + (index+1) + '/' + data.photoMetadata.length + ' ภาพ · ยังไม่เปลี่ยนข้อมูลเดิม');
     }
     var values = {}, surveyStorageKey = SURVEY_PREFIX + pack.province + '_' + pack.branch;
@@ -4855,6 +4925,11 @@
         };
       }
     });
+    // A restored photo is already on Drive. Record the receipt, otherwise the next
+    // JSON manifest would omit it (and the next sync would upload a duplicate).
+    for (var receipt of restoredReceipts) {
+      try { markPhotoSynced(receipt.photoId, receipt.fileId); } catch (e) { /* quota/keyring; photo still exists locally */ }
+    }
     finishGdriveRestore();
     try {
       loadSurveys();
