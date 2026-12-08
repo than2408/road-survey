@@ -229,7 +229,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v114</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v115</div>
       </nav>
     </details>
     </div>
@@ -4722,6 +4722,115 @@
     var missing=Array.isArray(manifest)?manifest.filter(function(ph){return !existSet.has(ph.unitId+'|'+ph.filename);}).length:null;
     return { restored: restored, skipped: skipped, unmatched: unmatched, missing:missing };
   }
+  async function restoreGdriveAtomically(data, branchId, fileId) {
+    if (!Array.isArray(data.photoMetadata)) throw new Error('ไฟล์ Drive รุ่นนี้ไม่มีบัญชีภาพสำหรับตรวจความครบ กรุณาใช้ไฟล์ ZIP สำรองแทน');
+    if (data.format !== 'mobile-survey-backup-v1' || !data.surveys || typeof data.surveys !== 'object' || Array.isArray(data.surveys)) throw new Error('ไฟล์ Drive ไม่ใช่ชุดสำรองที่รองรับการกู้คืนแบบครบชุด');
+    var incomingDiscs = data.discoveries && typeof data.discoveries === 'object' && !Array.isArray(data.discoveries) ? data.discoveries : {};
+    var records = Object.assign({}, readPackSurveys(pack), companionPack ? readPackSurveys(companionPack) : {});
+    for (var uid of Object.keys(data.surveys)) {
+      var rec = data.surveys[uid], match = findPackUnitById(uid);
+      if (!rec || typeof rec !== 'object' || !match || !surveyMatchesUnit(rec, match.unit)) throw new Error('ผลสำรวจไม่ตรงชุดงานหรือรุ่นแนวเขต: ' + uid);
+      var old = records[uid], oldTime = old ? Date.parse(old.updatedAt || old.surveyedAt || '') : NaN;
+      var nextTime = Date.parse(rec.updatedAt || rec.surveyedAt || '');
+      if (!old || !Number.isFinite(oldTime) || (Number.isFinite(nextTime) && nextTime >= oldTime)) {
+        records[uid] = Object.assign({}, rec);
+        if (records[uid].deviceId && !records[uid].originDeviceId) records[uid].originDeviceId = records[uid].deviceId;
+      }
+    }
+    var discoveryRecords = Object.assign({}, getDiscoveriesSnapshot());
+    for (var discId of Object.keys(incomingDiscs)) {
+      var disc = incomingDiscs[discId];
+      if (!disc || typeof disc !== 'object' || !disc.kind || (disc.branchCode && String(disc.branchCode) !== String(pack.branch))) throw new Error('รายการพบใหม่ไม่ตรงสาขา: ' + discId);
+      var prev = discoveryRecords[discId], prevTime = prev ? Date.parse(prev.updatedAt || prev.createdAt || '') : NaN;
+      var discTime = Date.parse(disc.updatedAt || disc.createdAt || '');
+      if (!prev || !Number.isFinite(prevTime) || (Number.isFinite(discTime) && discTime >= prevTime)) discoveryRecords[discId] = Object.assign({}, disc);
+    }
+    var photoIds = new Set();
+    for (var ph of data.photoMetadata) {
+      if (!ph || typeof ph.id !== 'string' || !ph.id || photoIds.has(ph.id) || typeof ph.filename !== 'string' || !ph.filename ||
+        !/^[a-f0-9]{64}$/.test(ph.originalSha256 || '') || !Number.isInteger(ph.bytes) || ph.bytes < 1 ||
+        (ph.branch && String(ph.branch) !== String(pack.branch))) throw new Error('บัญชีภาพ Drive ไม่ถูกต้องหรือมี ID ซ้ำ');
+      photoIds.add(ph.id);
+      var target = findPackUnitById(ph.unitId);
+      if (target && (Number(ph.geometryVersion) !== Number(target.unit.gv) || (ph.geometryHash && ph.geometryHash !== target.unit.gh))) throw new Error('ภาพสำรองเป็นแนวเขตคนละรุ่น: ' + ph.filename);
+      if (!target && !discoveryRecords[ph.unitId]) throw new Error('ภาพสำรองไม่ตรงหน่วยหรือรายการพบใหม่: ' + ph.filename);
+    }
+    if (!window.confirm('กู้คืนผลสำรวจ ' + Object.keys(data.surveys).length + ' รายการ และภาพจริง ' + data.photoMetadata.length + ' ภาพจาก Drive ใช่หรือไม่? รายการเดิมที่ตรงกันจะถูกแทนที่ถาวรโดยไม่มีการสำรองก่อนกู้คืน')) return null;
+    beginGdriveRestore(pack.branch, gdriveAccountId, fileId);
+    var children = await listGdriveChildren(branchId), photoFolders = children.filter(function(x){return x.name === 'photos' && x.mimeType === 'application/vnd.google-apps.folder';});
+    var queue = photoFolders.map(function(x){return {id:x.id,depth:0};}), filesByName = new Map();
+    while (queue.length) {
+      var folder = queue.shift(), entries = await listGdriveChildren(folder.id);
+      for (var entry of entries) {
+        if (entry.mimeType === 'application/vnd.google-apps.folder') { if (folder.depth < 5) queue.push({id:entry.id,depth:folder.depth+1}); }
+        else { var list = filesByName.get(entry.name) || []; list.push(entry); filesByName.set(entry.name,list); }
+      }
+    }
+    var db = await openPhotoDb();
+    if (!db) throw new Error('เปิดที่เก็บข้อมูลมือถือไม่ได้');
+    var existing = await mobilePhotos.catalog(), byKey = new Map(), byId = new Map();
+    for (var item of existing) {
+      if (item.branch && String(item.branch) !== String(pack.branch)) continue;
+      var key = item.unitId + '|' + item.filename, list = byKey.get(key) || [];
+      list.push(item); byKey.set(key,list); byId.set(item.id,item);
+    }
+    var stageIds = [], restored = 0, skipped = 0;
+    for (var index = 0; index < data.photoMetadata.length; index++) {
+      var meta = data.photoMetadata[index], key = meta.unitId + '|' + meta.filename, local = byKey.get(key) || [], matching = false, replaceId = '';
+      for (var current of local) {
+        var original = null;
+        try { original = await mobilePhotos.original(current.id); } catch (e) { if (!String(e.message).startsWith('ไม่พบภาพต้นฉบับ')) throw e; }
+        if (original && await fieldBundleTools.sha(original) === meta.originalSha256) { matching = true; break; }
+        if (!original) replaceId = current.id;
+        else throw new Error('ภาพชื่อเดียวกันในเครื่องมีเนื้อหาต่างจาก Drive: ' + meta.filename);
+      }
+      if (matching) { skipped++; continue; }
+      if (byId.has(meta.id) && byId.get(meta.id).unitId + '|' + byId.get(meta.id).filename !== key) throw new Error('ID ภาพในเครื่องชนกับภาพของอีกหน่วย: ' + meta.filename);
+      var candidates = filesByName.get(meta.filename) || [], chosenBlob = null;
+      for (var candidate of candidates) {
+        var response = await gdriveFetch('https://www.googleapis.com/drive/v3/files/' + candidate.id + '?alt=media');
+        var candidateBlob = await response.blob();
+        if (candidateBlob.size === meta.bytes && await fieldBundleTools.sha(candidateBlob) === meta.originalSha256) { chosenBlob = candidateBlob; break; }
+      }
+      if (!chosenBlob) throw new Error('ภาพใน Drive ขาดหรือ hash ไม่ตรง: ' + meta.filename);
+      var mime = await fieldBundleTools.imageType(chosenBlob);
+      if (meta.mime && meta.mime !== mime) throw new Error('ชนิดภาพใน Drive ไม่ตรงบัญชี: ' + meta.filename);
+      var blob = chosenBlob.slice(0,chosenBlob.size,mime);
+      var record = Object.assign({},meta,{id:replaceId || meta.id,branch:pack.branch,bytes:blob.size,mime:mime,thumbnailBlob:await mobilePhotos.thumbnail(blob),restoredAt:new Date().toISOString()});
+      delete record.dataUrl; delete record.path; delete record.sha256;
+      var stageId = 'drive-restore:' + fileId + ':' + meta.id;
+      await new Promise(function(resolve,reject){var tx=db.transaction('exports','readwrite');tx.objectStore('exports').put({id:stageId,record:record,blob:blob});tx.oncomplete=resolve;tx.onabort=tx.onerror=function(){reject(tx.error || Error('พื้นที่พักภาพ Drive ไม่พอ'));};});
+      stageIds.push(stageId); restored++;
+      setGdriveStatus('📥 ตรวจและพักภาพจาก Drive ' + (index+1) + '/' + data.photoMetadata.length + ' ภาพ · ยังไม่เปลี่ยนข้อมูลเดิม');
+    }
+    var values = {}, surveyStorageKey = SURVEY_PREFIX + pack.province + '_' + pack.branch;
+    values[surveyStorageKey] = JSON.stringify(records);
+    values[DISCOVERY_PREFIX + (pack.province || 'p') + '_' + (pack.branch || 'b')] = JSON.stringify(discoveryRecords);
+    await mobileBackup.commitStorageChange(db,values,function(tx){
+      var stage = tx.objectStore('exports'), photos = tx.objectStore('photos'), originals = tx.objectStore('originals');
+      for (var stageId of stageIds) {
+        let request = stage.get(stageId);
+        request.onsuccess = function(){
+          if (!request.result) { try { tx.abort(); } catch(e) {} return; }
+          try {
+            photos.put(request.result.record);
+            originals.put({id:request.result.record.id,blob:request.result.blob});
+            stage.delete(request.result.id);
+          } catch(e) { try { tx.abort(); } catch(ignore) {} }
+        };
+      }
+    });
+    finishGdriveRestore();
+    try {
+      loadSurveys();
+      if (typeof reloadDiscoveries === 'function') reloadDiscoveries();
+      refreshPhotoCounts(function(){renderList();drawOverviewMap();if(currentUnit)renderUnitPhotos(currentUnit.id);});
+    } catch (e) {
+      // Storage committed; a failed redraw must not report the restore as rolled back.
+      setGdriveStatus('✓ กู้คืนข้อมูลครบแล้ว กรุณาเปิดแอปใหม่เพื่อแสดงผลล่าสุด');
+    }
+    return {restored:restored,skipped:skipped,unmatched:0,missing:0};
+  }
   function gdriveRestoreSummary(hasJson, jsonStats, phStats) {
     var complete = Boolean(hasJson && jsonStats && phStats.missing === 0 && phStats.unmatched === 0 && !jsonStats.unmatched);
     var details = 'ภาพใหม่ ' + phStats.restored + ' ภาพ' + (phStats.skipped ? ' · มีอยู่แล้ว ' + phStats.skipped + ' ภาพ' : '')
@@ -4753,7 +4862,6 @@
     if (gdriveBusy || mobilePhotos.isBusy() || packImportBusy) { setGdriveStatus('กรุณารอให้งานปัจจุบันเสร็จก่อนกู้คืน'); return; }
     if (!flushAutoSave()) { alert('บันทึกร่างปัจจุบันไม่สำเร็จ จึงยังไม่เริ่มกู้คืน'); return; }
     gdriveBusy = true;
-    var driveRestoreApplied = false;
     setGdriveStatus('กำลังค้นหาข้อมูลและภาพใน Google Drive…');
     requestGdriveToken(true).then(async function () {
       gdriveFolderCache = Object.create(null);
@@ -4767,40 +4875,21 @@
       var q = "trashed=false and (name='" + fileName.replace(/'/g, "\'") + "' or appProperties has { key='surveyBackup' and value='device-json' }) and '" + branchId + "' in parents";
       var findRes = await gdriveFetch('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&fields=files(id,modifiedTime)&pageSize=1&orderBy=modifiedTime%20desc');
       var found = await findRes.json();
-      var hasJson = Boolean(pending?.fileId || (found && found.files && found.files.length));
-      var jsonFileId = pending?.fileId || (hasJson ? found.files[0].id : '');
-      var jsonStats = null;
-      if (hasJson) {
-        setGdriveStatus('📥 กำลังกู้คืนข้อมูลผลสำรวจ (.json)…');
-        var dlRes = await gdriveFetch('https://www.googleapis.com/drive/v3/files/' + jsonFileId + '?alt=media');
-        var text = await dlRes.text();
-        var restoreData = JSON.parse(text);
-        if (!restoreData || typeof restoreData !== 'object' || !(
-          (restoreData.format === 'mobile-survey-backup-v1' && restoreData.surveys && typeof restoreData.surveys === 'object' && !Array.isArray(restoreData.surveys)) ||
-          Array.isArray(restoreData.results) || Array.isArray(restoreData.items)
-        )) throw new Error('ไฟล์ Drive ไม่ใช่ผลสำรวจที่ระบบรองรับ');
-        if (restoreData.branch && String(restoreData.branch) !== String(pack.branch)) throw new Error('ไฟล์ Drive เป็นคนละสาขา');
-        beginGdriveRestore(pack.branch, gdriveAccountId, jsonFileId);
-        jsonStats=restoreBackupJsonText(text);
-        if (jsonStats === null) { if (!pending) finishGdriveRestore(); setGdriveStatus('ยกเลิกกู้คืน ข้อมูลเดิมยังอยู่'); return; }
-        if(!jsonStats) throw new Error('กู้คืน JSON ไม่สำเร็จ จึงยังไม่แจ้งว่ากู้คืนครบ');
-        driveRestoreApplied = true;
-      }
-      driveRestoreApplied = true;
-      var phStats = await restorePhotosFromGdrive(branchId,hasJson?JSON.parse(text).photoMetadata:null);
-      refreshPhotoCounts(function () { renderList(); drawOverviewMap(); if (currentUnit) renderUnitPhotos(currentUnit.id); });
+      var jsonFileId = pending?.fileId || (found && found.files && found.files.length ? found.files[0].id : '');
+      if (!jsonFileId) throw new Error('ไม่พบไฟล์ข้อมูลสำรองของสาขา ' + pack.branch + ' ใน Google Drive นี้');
+      setGdriveStatus('📥 กำลังตรวจข้อมูลสำรองจาก Drive…');
+      var dlRes = await gdriveFetch('https://www.googleapis.com/drive/v3/files/' + jsonFileId + '?alt=media');
+      var restoreData = JSON.parse(await dlRes.text());
+      if (restoreData.branch && String(restoreData.branch) !== String(pack.branch)) throw new Error('ไฟล์ Drive เป็นคนละสาขา');
+      var phStats = await restoreGdriveAtomically(restoreData,branchId,jsonFileId);
+      if (phStats === null) { setGdriveStatus('ยกเลิกกู้คืน ข้อมูลเดิมยังอยู่'); return; }
       closeToolsMenu();
-      if (!hasJson && phStats.restored === 0 && phStats.skipped === 0) {
-        setGdriveStatus('ไม่พบข้อมูลหรือภาพของสาขา ' + pack.branch + ' ใน Google Drive นี้');
-        alert('ไม่พบข้อมูลหรือภาพของสาขา ' + pack.branch + ' ใน Google Drive ของบัญชีนี้');
-      } else {
-        var summary = gdriveRestoreSummary(hasJson, jsonStats, phStats);
-        if (summary.complete || (hasJson && phStats.missing === null && phStats.unmatched === 0 && !jsonStats?.unmatched)) finishGdriveRestore();
-        setGdriveStatus(summary.message);
-        alert(summary.message);
-      }
+      var message = '✓ กู้คืนจาก Drive ครบตามบัญชีสำรอง: ภาพใหม่ ' + phStats.restored + ' ภาพ' + (phStats.skipped ? ' · มีอยู่แล้ว ' + phStats.skipped + ' ภาพ' : '');
+      setGdriveStatus(message);
+      alert(message);
     }).catch(function (e) {
-      var errorMessage = (driveRestoreApplied ? 'กู้คืนถูกขัดจังหวะ อาจมีข้อมูลหรือภาพบางส่วนในเครื่อง กรุณาเปิดกู้คืนซ้ำและตรวจจำนวน: ' : 'กู้คืนจาก Google Drive ไม่สำเร็จ: ') + (e && e.message ? e.message : '');
+      if (!mobileBackup.hasPendingRestore()) finishGdriveRestore();
+      var errorMessage = (mobileBackup.hasPendingRestore() ? 'กู้คืนค้างหลังบันทึกภาพ กรุณาเปิดแอปใหม่เพื่อดำเนินการต่อ: ' : 'กู้คืนจาก Google Drive ไม่สำเร็จ ข้อมูลเดิมยังอยู่: ') + (e && e.message ? e.message : '');
       setGdriveStatus(errorMessage);
       alert(errorMessage);
     }).finally(function () { gdriveBusy = false; });
