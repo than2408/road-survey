@@ -229,7 +229,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v113</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v114</div>
       </nav>
     </details>
     </div>
@@ -4258,6 +4258,7 @@
   var GDRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
   var GDRIVE_AUTO_PHOTO_KEY = 'road_mobile_gdrive_auto_photos_v1';
   var GDRIVE_SYNCED_PHOTOS_KEY = 'road_mobile_gdrive_synced_photos_v1';
+  var GDRIVE_RESTORE_PENDING_KEY = 'road_mobile_gdrive_restore_pending_v1';
   var gdriveToken = '';
   var gdriveTokenExp = 0;
   var gdriveTokenClient = null;
@@ -4286,6 +4287,27 @@
     if ($('btn-gdrive-connect')) $('btn-gdrive-connect').textContent = connected ? '✓ เชื่อมต่อ Drive แล้ว' : '☁️ เชื่อมต่อ Google Drive';
     if ($('btn-gdrive-sync')) $('btn-gdrive-sync').hidden = !connected;
     if ($('btn-gdrive-disconnect')) $('btn-gdrive-disconnect').hidden = !connected;
+  }
+  function pendingGdriveRestore() {
+    try {
+      var value = localStorage.getItem(GDRIVE_RESTORE_PENDING_KEY);
+      return value ? JSON.parse(value) : null;
+    } catch (e) { return { invalid: true }; }
+  }
+  function beginGdriveRestore(branch, accountId, fileId) {
+    var pending = pendingGdriveRestore();
+    if (pending) {
+      if (pending.invalid || pending.branch !== branch || pending.accountId !== accountId || !pending.fileId) {
+        throw new Error('มีงานกู้คืน Drive ค้างจากอีกบัญชีหรือสาขา กรุณากลับไปกู้คืนด้วยบัญชีและสาขาเดิม');
+      }
+      return pending.fileId;
+    }
+    if (!fileId) throw new Error('ไม่พบไฟล์ข้อมูลผลสำรวจสำหรับเริ่มกู้คืน');
+    localStorage.setItem(GDRIVE_RESTORE_PENDING_KEY, JSON.stringify({ branch: branch, accountId: accountId, fileId: fileId, startedAt: new Date().toISOString() }));
+    return fileId;
+  }
+  function finishGdriveRestore() {
+    localStorage.removeItem(GDRIVE_RESTORE_PENDING_KEY);
   }
   function getSyncedPhotoMap() {
     if (!gdriveAccountId || !pack || !pack.branch) return {};
@@ -4735,20 +4757,32 @@
     setGdriveStatus('กำลังค้นหาข้อมูลและภาพใน Google Drive…');
     requestGdriveToken(true).then(async function () {
       gdriveFolderCache = Object.create(null);
+      var pending = pendingGdriveRestore();
+      if (pending && (pending.invalid || pending.branch !== pack.branch || pending.accountId !== gdriveAccountId)) {
+        throw new Error('มีงานกู้คืน Drive ค้างจากอีกบัญชีหรือสาขา กรุณากลับไปกู้คืนด้วยบัญชีและสาขาเดิม');
+      }
       var rootId = await ensureGdriveFolder('RoadSurvey_Backup', null);
       var branchId = await ensureGdriveFolder(String(pack.branch), rootId);
       var fileName = 'survey-backup-' + pack.branch + '.json';
       var q = "trashed=false and (name='" + fileName.replace(/'/g, "\'") + "' or appProperties has { key='surveyBackup' and value='device-json' }) and '" + branchId + "' in parents";
       var findRes = await gdriveFetch('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&fields=files(id,modifiedTime)&pageSize=1&orderBy=modifiedTime%20desc');
       var found = await findRes.json();
-      var hasJson = Boolean(found && found.files && found.files.length);
+      var hasJson = Boolean(pending?.fileId || (found && found.files && found.files.length));
+      var jsonFileId = pending?.fileId || (hasJson ? found.files[0].id : '');
       var jsonStats = null;
       if (hasJson) {
         setGdriveStatus('📥 กำลังกู้คืนข้อมูลผลสำรวจ (.json)…');
-        var dlRes = await gdriveFetch('https://www.googleapis.com/drive/v3/files/' + found.files[0].id + '?alt=media');
+        var dlRes = await gdriveFetch('https://www.googleapis.com/drive/v3/files/' + jsonFileId + '?alt=media');
         var text = await dlRes.text();
+        var restoreData = JSON.parse(text);
+        if (!restoreData || typeof restoreData !== 'object' || !(
+          (restoreData.format === 'mobile-survey-backup-v1' && restoreData.surveys && typeof restoreData.surveys === 'object' && !Array.isArray(restoreData.surveys)) ||
+          Array.isArray(restoreData.results) || Array.isArray(restoreData.items)
+        )) throw new Error('ไฟล์ Drive ไม่ใช่ผลสำรวจที่ระบบรองรับ');
+        if (restoreData.branch && String(restoreData.branch) !== String(pack.branch)) throw new Error('ไฟล์ Drive เป็นคนละสาขา');
+        beginGdriveRestore(pack.branch, gdriveAccountId, jsonFileId);
         jsonStats=restoreBackupJsonText(text);
-        if (jsonStats === null) { setGdriveStatus('ยกเลิกกู้คืน ข้อมูลเดิมยังอยู่'); return; }
+        if (jsonStats === null) { if (!pending) finishGdriveRestore(); setGdriveStatus('ยกเลิกกู้คืน ข้อมูลเดิมยังอยู่'); return; }
         if(!jsonStats) throw new Error('กู้คืน JSON ไม่สำเร็จ จึงยังไม่แจ้งว่ากู้คืนครบ');
         driveRestoreApplied = true;
       }
@@ -4761,6 +4795,7 @@
         alert('ไม่พบข้อมูลหรือภาพของสาขา ' + pack.branch + ' ใน Google Drive ของบัญชีนี้');
       } else {
         var summary = gdriveRestoreSummary(hasJson, jsonStats, phStats);
+        if (summary.complete || (hasJson && phStats.missing === null && phStats.unmatched === 0 && !jsonStats?.unmatched)) finishGdriveRestore();
         setGdriveStatus(summary.message);
         alert(summary.message);
       }
@@ -5993,6 +6028,9 @@
     });
   } else {
     bootSurvey();
+  }
+  if (pendingGdriveRestore()) {
+    setGdriveStatus('⚠️ มีงานกู้คืน Drive ค้าง กรุณาเชื่อมต่อบัญชีเดิมและกดกู้คืนซ้ำจนตรวจภาพครบ');
   }
 })();
 </script>
