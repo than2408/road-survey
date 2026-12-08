@@ -223,7 +223,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v101 · ตรวจคุณภาพเต็มระบบ</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v102 · ปักหมุดและขีดเส้นบนแผนที่ทางอากาศตัวหลัก</div>
       </nav>
     </details>
     </div>
@@ -648,31 +648,6 @@
     </div>
   </section>
 
-  <div id="disc-map-modal" class="aerial-modal" hidden>
-    <canvas id="disc-map-canvas"></canvas>
-    <div class="aerial-top-left">
-      <div id="disc-map-toast" class="aerial-toast">แตะบนแผนที่เพื่อระบุตำแหน่ง</div>
-      <div id="disc-road-tools" class="aerial-layers" hidden>
-        <button type="button" class="btn btn-sm" id="btn-draw-free" style="min-height:30px;padding:3px 8px;font-size:11.5px;margin:0;background:#be185d;">✏️ ขีดเส้น</button>
-        <button type="button" class="btn btn-sec btn-sm" id="btn-draw-tap" style="min-height:30px;padding:3px 8px;font-size:11.5px;margin:0;">📍 แตะจุด</button>
-        <button type="button" class="btn btn-sec btn-sm" id="btn-draw-pan" style="min-height:30px;padding:3px 8px;font-size:11.5px;margin:0;">✋ เลื่อนแผนที่</button>
-        <button type="button" class="btn btn-sec btn-sm" id="btn-draw-gps" style="min-height:30px;padding:3px 8px;font-size:11.5px;margin:0;">🚗 เก็บ GPS</button>
-      </div>
-    </div>
-    <div class="aerial-ctrl-top">
-      <button type="button" class="map-ctrl-btn" id="btn-disc-map-close" aria-label="ปิดแผนที่วาด">✕ ปิด</button>
-      <button type="button" class="map-ctrl-btn" id="btn-disc-map-zin">+</button>
-      <button type="button" class="map-ctrl-btn" id="btn-disc-map-zout">−</button>
-      <button type="button" class="map-ctrl-btn" id="btn-disc-map-me" title="ตำแหน่งฉัน">🎯</button>
-      <button type="button" class="map-ctrl-btn" id="btn-disc-map-undo" title="ย้อนจุด">↩️</button>
-      <button type="button" class="map-ctrl-btn" id="btn-disc-map-clear" title="ล้าง">🗑️</button>
-    </div>
-    <div class="aerial-ctrl-bottom">
-      <button type="button" class="btn btn-sec" id="btn-disc-map-gpspin">📍 ปักที่ GPS ฉัน</button>
-      <button type="button" class="btn" id="btn-disc-map-done" style="background:#be185d;">✓ ใช้ตำแหน่ง/แนวนี้</button>
-    </div>
-  </div>
-
   <section id="photo-export-parts" class="card" hidden></section>
 </div>
 
@@ -688,7 +663,14 @@
       <label id="aerial-layer-ex-w-wrap" hidden><input type="checkbox" id="aerial-layer-ex-w"> <span style="display:inline-block;width:12px;border-top:2px dashed #38bdf8" aria-hidden="true"></span> แหล่งน้ำ</label>
       <label id="aerial-layer-ex-o-wrap" hidden><input type="checkbox" id="aerial-layer-ex-o"> <span style="display:inline-block;width:12px;border-top:2px dashed #c084fc" aria-hidden="true"></span> ยกเว้นอื่น</label>
       <label><input type="checkbox" id="aerial-layer-gps" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff" aria-hidden="true"></span> GPS ฉัน</label>
-      <label><input type="checkbox" id="aerial-save-dl"> 💾 เซฟลงเครื่องด้วย</label>
+      <label id="aerial-save-dl-wrap"><input type="checkbox" id="aerial-save-dl"> 💾 เซฟลงเครื่องด้วย</label>
+    </div>
+    <div class="aerial-layers" id="aerial-road-tools" hidden>
+      <button type="button" class="btn btn-sm" id="btn-draw-tap" style="min-height:30px;padding:3px 8px;font-size:11.5px;margin:0;background:#be185d;">📍 แตะจุด</button>
+      <button type="button" class="btn btn-sec btn-sm" id="btn-draw-free" style="min-height:30px;padding:3px 8px;font-size:11.5px;margin:0;">✏️ ขีดเส้น</button>
+      <button type="button" class="btn btn-sec btn-sm" id="btn-draw-gps" style="min-height:30px;padding:3px 8px;font-size:11.5px;margin:0;">🚗 เก็บ GPS</button>
+      <button type="button" class="btn btn-sec btn-sm" id="btn-aerial-undo" style="min-height:30px;padding:3px 8px;font-size:11.5px;margin:0;">↩️ ย้อน</button>
+      <button type="button" class="btn btn-sec btn-sm" id="btn-aerial-clear" style="min-height:30px;padding:3px 8px;font-size:11.5px;margin:0;">🗑️ ล้าง</button>
     </div>
   </div>
   <div class="aerial-ctrl-top">
@@ -700,6 +682,8 @@
   </div>
   <div class="aerial-ctrl-bottom">
     <button type="button" class="btn" id="btn-aerial-capture">📸 แคปภาพถ่ายทางอากาศ</button>
+    <button type="button" class="btn btn-sec" id="btn-aerial-gpspin" hidden>📍 ปักที่ GPS ฉัน</button>
+    <button type="button" class="btn" id="btn-aerial-disc-done" hidden style="background:#be185d;">✓ ใช้ตำแหน่ง/แนวนี้</button>
   </div>
 </div>
 
@@ -747,6 +731,9 @@
   var showRoadLayer = true, showSalesLayer = true, showGridLayer = true, showGpsLayer = true;
   var redrawAerialIfOpen = function () {};
   var openAerialModalRef = null;
+  var openAerialEditRef = null;
+  var closeAerialModalRef = null;
+  var aerialEditSession = null;
   var refreshDiscoveryPhotoGrid = function () {};
   var drawDiscoveriesOnCtx = function () {};
   var getDiscoveriesSnapshot = function () { return {}; };
@@ -3297,6 +3284,7 @@
       }
       function tapped(p){
         if(canvas.id==='mini-map' && pinDropMode){cancelPendingTap();if(onTap)onTap(p.x,p.y);return;}
+        if(canvas.id==='aerial-canvas' && aerialEditSession && (aerialEditSession.mode==='pin' || aerialEditSession.drawMode==='tap')){cancelPendingTap();if(onTap)onTap(p.x,p.y);return;}
         var now=Date.now();
         if(pendingTap && now-pendingTap.at<=300 && Math.hypot(p.x-pendingTap.x,p.y-pendingTap.y)<=28){
           pendingTap.count++;pendingTap.at=now;pendingTap.x=p.x;pendingTap.y=p.y;
@@ -3487,21 +3475,45 @@
     var aerialShowGps = true;
     function renderAerialNow(fitUnit) {
       var canvas = $('aerial-canvas');
-      if (!canvas || !canvas.getContext || !currentUnit) return;
-      var w = window.innerWidth || canvas.clientWidth || 360;
-      var h = window.innerHeight || canvas.clientHeight || 640;
+      if (!canvas || !canvas.getContext || (!currentUnit && !aerialEditSession)) return;
+      var w = canvas.clientWidth || window.innerWidth || 360;
+      var h = canvas.clientHeight || window.innerHeight || 640;
       var dpr = Math.max(2, Math.min(3, window.devicePixelRatio || 2));
       var pw = Math.round(w * dpr), ph = Math.round(h * dpr);
       if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
       if (fitUnit || !aerialView) {
-        var b = currentUnit.bbox;
-        if (b && b.length === 4) {
-          var z = fitZoomForBbox({ clientWidth: w, clientHeight: h }, b[0], b[1], b[2], b[3], 19);
-          aerialView = { lat: (b[0] + b[2]) / 2, lng: (b[1] + b[3]) / 2, zoom: z };
-        } else if (currentUnit.c && currentUnit.c.length === 2) {
-          aerialView = { lat: currentUnit.c[1], lng: currentUnit.c[0], zoom: 18 };
+        if (aerialEditSession) {
+          var tg = aerialEditSession.tempGeom;
+          if (tg && tg.type === 'Point') {
+            aerialView = { lat: tg.coordinates[1], lng: tg.coordinates[0], zoom: 18 };
+          } else if (tg && tg.type === 'LineString' && tg.coordinates.length) {
+            var sMinLat = Infinity, sMinLng = Infinity, sMaxLat = -Infinity, sMaxLng = -Infinity;
+            for (var si = 0; si < tg.coordinates.length; si++) {
+              var sp = tg.coordinates[si];
+              if (sp[1] < sMinLat) sMinLat = sp[1]; if (sp[1] > sMaxLat) sMaxLat = sp[1];
+              if (sp[0] < sMinLng) sMinLng = sp[0]; if (sp[0] > sMaxLng) sMaxLng = sp[0];
+            }
+            var sz = tg.coordinates.length >= 2 ? fitZoomForBbox({ clientWidth: w, clientHeight: h }, sMinLat, sMinLng, sMaxLat, sMaxLng, 18.5) : 18;
+            aerialView = { lat: (sMinLat + sMaxLat) / 2, lng: (sMinLng + sMaxLng) / 2, zoom: sz };
+          } else if (aerialEditSession.disc && aerialEditSession.disc.passbyLat != null && aerialEditSession.disc.passbyLng != null) {
+            aerialView = { lat: aerialEditSession.disc.passbyLat, lng: aerialEditSession.disc.passbyLng, zoom: 18 };
+          } else if (gpsPos) {
+            aerialView = { lat: gpsPos.lat, lng: gpsPos.lng, zoom: 18 };
+          } else {
+            aerialView = { lat: ovView.lat, lng: ovView.lng, zoom: Math.max(16, ovView.zoom) };
+          }
         } else {
-          aerialView = { lat: ovView.lat, lng: ovView.lng, zoom: 17 };
+          var b = currentUnit.bbox;
+          if (b && b.length === 4) {
+            var z = fitZoomForBbox({ clientWidth: w, clientHeight: h }, b[0], b[1], b[2], b[3], 19);
+            aerialView = { lat: (b[0] + b[2]) / 2, lng: (b[1] + b[3]) / 2, zoom: z };
+          } else if (currentUnit.c && currentUnit.c.length === 2) {
+            aerialView = { lat: currentUnit.c[1], lng: currentUnit.c[0], zoom: 18 };
+          } else if (gpsPos) {
+            aerialView = { lat: gpsPos.lat, lng: gpsPos.lng, zoom: 18 };
+          } else {
+            aerialView = { lat: ovView.lat, lng: ovView.lng, zoom: Math.max(16, ovView.zoom) };
+          }
         }
       }
       var ctx = canvas.getContext('2d');
@@ -3611,7 +3623,33 @@
         ctx.strokeStyle = '#ff3b30';
         ctx.stroke();
       }
-      if (currentUnit && currentUnit._isDiscovery) {
+      if (aerialEditSession) {
+        var edDisc = aerialEditSession.disc;
+        var edGeom = aerialEditSession.tempGeom;
+        if (edDisc && edDisc.passbyLat != null && edDisc.passbyLng != null) {
+          var p0x = lngToWorldX(edDisc.passbyLng, zoom) - topLeftX;
+          var p0y = latToWorldY(edDisc.passbyLat, zoom) - topLeftY;
+          ctx.beginPath(); ctx.arc(p0x, p0y, 7, 0, Math.PI * 2);
+          ctx.fillStyle = '#f59e0b'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+          if (edGeom && edGeom.type === 'Point') {
+            var p1x = lngToWorldX(edGeom.coordinates[0], zoom) - topLeftX;
+            var p1y = latToWorldY(edGeom.coordinates[1], zoom) - topLeftY;
+            ctx.save(); ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.moveTo(p0x, p0y); ctx.lineTo(p1x, p1y);
+            ctx.lineWidth = 2; ctx.strokeStyle = '#fde047'; ctx.stroke(); ctx.restore();
+          }
+        }
+        if (edGeom) {
+          drawDiscoveriesOnCtx(ctx, zoom, topLeftX, topLeftY, w, h, { geometry: edGeom });
+          if (edGeom.type === 'LineString') {
+            for (var evi = 0; evi < edGeom.coordinates.length; evi++) {
+              var evx = lngToWorldX(edGeom.coordinates[evi][0], zoom) - topLeftX;
+              var evy = latToWorldY(edGeom.coordinates[evi][1], zoom) - topLeftY;
+              ctx.beginPath(); ctx.arc(evx, evy, 5, 0, Math.PI * 2);
+              ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#be185d'; ctx.stroke();
+            }
+          }
+        }
+      } else if (currentUnit && currentUnit._isDiscovery) {
         drawDiscoveriesOnCtx(ctx, zoom, topLeftX, topLeftY, w, h, currentUnit._discovery);
       }
       // Officer live GPS position marker (so Point A / Point B along long roads is clearly visible in capture)
@@ -3636,11 +3674,14 @@
         }
       }
     }
-    function openAerialModal() {
-      if (!currentUnit || !$('aerial-modal')) return;
-      var isSalesTarget = Boolean(currentUnit.sales || salesPack(pack));
+    function openAerialModal(editOpts) {
+      if (!currentUnit && !editOpts) return;
+      if (!$('aerial-modal')) return;
+      aerialEditSession = editOpts || null;
+      var isEdit = Boolean(aerialEditSession);
+      var isSalesTarget = Boolean((currentUnit && currentUnit.sales) || salesPack(pack));
       aerialShowRoads = true;
-      aerialShowSales = isSalesTarget;
+      aerialShowSales = isEdit ? true : isSalesTarget;
       aerialShowGrid = activeGrid4000().length > 0;
       aerialShowExcludedCats = Object.assign({}, showExcludedCats);
       aerialShowGps = showGpsLayer;
@@ -3656,6 +3697,11 @@
       if ($('aerial-layer-ex-w')) $('aerial-layer-ex-w').checked = aerialShowExcludedCats.w;
       if ($('aerial-layer-ex-o')) $('aerial-layer-ex-o').checked = aerialShowExcludedCats.o;
       if ($('aerial-layer-gps')) $('aerial-layer-gps').checked = aerialShowGps;
+      if ($('aerial-save-dl-wrap')) $('aerial-save-dl-wrap').hidden = isEdit;
+      if ($('aerial-road-tools')) $('aerial-road-tools').hidden = !(isEdit && aerialEditSession.mode === 'road');
+      if ($('btn-aerial-capture')) $('btn-aerial-capture').hidden = isEdit;
+      if ($('btn-aerial-gpspin')) $('btn-aerial-gpspin').hidden = !(isEdit && aerialEditSession.mode === 'pin');
+      if ($('btn-aerial-disc-done')) $('btn-aerial-disc-done').hidden = !isEdit;
       var aerialSaveDlKey = 'road_mobile_aerial_dl_v1';
       var aerialSaveDl = false;
       try {
@@ -3670,11 +3716,19 @@
           try { localStorage.setItem(aerialSaveDlKey, aerialSaveDl ? '1' : '0'); } catch (e) {}
         };
       }
+      aerialView = null;
       $('aerial-modal').hidden = false;
-      if ($('aerial-toast')) { $('aerial-toast').textContent = (currentUnit.code || currentUnit.id) + ' · จัดมุมแล้วกดแคป'; $('aerial-toast').hidden = false; }
+      if (isEdit && typeof aerialEditSession.onRefreshToast === 'function') {
+        aerialEditSession.onRefreshToast();
+      } else if ($('aerial-toast')) {
+        $('aerial-toast').textContent = ((currentUnit && (currentUnit.code || currentUnit.id)) || '') + ' · จัดมุมแล้วกดแคป';
+        $('aerial-toast').hidden = false;
+      }
       renderAerialNow(true);
     }
     function closeAerialModal() {
+      if (aerialEditSession && typeof aerialEditSession.onClose === 'function') aerialEditSession.onClose();
+      aerialEditSession = null;
       if ($('aerial-modal')) $('aerial-modal').hidden = true;
     }
     redrawAerialIfOpen = function () {
@@ -3687,10 +3741,72 @@
     if ($('aerial-layer-ex-w')) $('aerial-layer-ex-w').onchange = function () { aerialShowExcludedCats.w = this.checked; renderAerialNow(false); };
     if ($('aerial-layer-ex-o')) $('aerial-layer-ex-o').onchange = function () { aerialShowExcludedCats.o = this.checked; renderAerialNow(false); };
     if ($('aerial-layer-gps')) $('aerial-layer-gps').onchange = function () { aerialShowGps = this.checked; renderAerialNow(false); };
-    bindCanvasNav($('aerial-canvas'), function () { return aerialView; }, function () { renderAerialNow(false); }, null);
-    if ($('btn-open-aerial')) $('btn-open-aerial').onclick = openAerialModal;
-    if ($('btn-open-aerial-2')) $('btn-open-aerial-2').onclick = openAerialModal;
-    openAerialModalRef = openAerialModal;
+    function aerialXYToLngLat(x, y) {
+      var canvas = $('aerial-canvas');
+      if (!canvas || !aerialView) return null;
+      var w = canvas.clientWidth || window.innerWidth || 360;
+      var h = canvas.clientHeight || window.innerHeight || 640;
+      var zoom = clampZoom(aerialView.zoom);
+      var topLeftX = lngToWorldX(aerialView.lng, zoom) - w / 2;
+      var topLeftY = latToWorldY(aerialView.lat, zoom) - h / 2;
+      return [worldXToLng(topLeftX + x, zoom), worldYToLat(topLeftY + y, zoom)];
+    }
+    // Freehand drawing interceptor on #aerial-canvas (ONLY active in road + freehand mode with 1 finger; 2-finger pinch still zooms!)
+    (function () {
+      var ac = $('aerial-canvas');
+      if (!ac) return;
+      var drawing = false;
+      function clientToPt(clientX, clientY) {
+        var r = ac.getBoundingClientRect();
+        return aerialXYToLngLat(clientX - r.left, clientY - r.top);
+      }
+      function isFreeRoad() { return Boolean(aerialEditSession && aerialEditSession.mode === 'road' && aerialEditSession.drawMode === 'free'); }
+      ac.addEventListener('touchstart', function (ev) {
+        if (!isFreeRoad() || ev.touches.length !== 1) { drawing = false; return; }
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        drawing = true;
+        var pt = clientToPt(ev.touches[0].clientX, ev.touches[0].clientY);
+        if (pt && aerialEditSession.onFreePoint) aerialEditSession.onFreePoint(pt, true);
+      }, { passive: false, capture: true });
+      ac.addEventListener('touchmove', function (ev) {
+        if (!drawing || !isFreeRoad() || ev.touches.length !== 1) { drawing = false; return; }
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        var pt = clientToPt(ev.touches[0].clientX, ev.touches[0].clientY);
+        if (pt && aerialEditSession.onFreePoint) aerialEditSession.onFreePoint(pt, false);
+      }, { passive: false, capture: true });
+      ac.addEventListener('touchend', function (ev) {
+        if (!drawing) return;
+        drawing = false;
+        if (aerialEditSession && aerialEditSession.onFreeEnd) aerialEditSession.onFreeEnd();
+      }, { capture: true });
+      ac.addEventListener('mousedown', function (ev) {
+        if (!isFreeRoad() || ev.button !== 0) return;
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        drawing = true;
+        var pt = clientToPt(ev.clientX, ev.clientY);
+        if (pt && aerialEditSession.onFreePoint) aerialEditSession.onFreePoint(pt, true);
+      }, true);
+      window.addEventListener('mousemove', function (ev) {
+        if (!drawing || !isFreeRoad()) return;
+        var pt = clientToPt(ev.clientX, ev.clientY);
+        if (pt && aerialEditSession.onFreePoint) aerialEditSession.onFreePoint(pt, false);
+      });
+      window.addEventListener('mouseup', function () {
+        if (!drawing) return;
+        drawing = false;
+        if (aerialEditSession && aerialEditSession.onFreeEnd) aerialEditSession.onFreeEnd();
+      });
+    })();
+    bindCanvasNav($('aerial-canvas'), function () { return aerialView; }, function () { renderAerialNow(false); }, function (x, y) {
+      if (!aerialEditSession || !aerialEditSession.onTapLngLat) return;
+      var pt = aerialXYToLngLat(x, y);
+      if (pt) aerialEditSession.onTapLngLat(pt);
+    });
+    if ($('btn-open-aerial')) $('btn-open-aerial').onclick = function () { openAerialModal(null); };
+    if ($('btn-open-aerial-2')) $('btn-open-aerial-2').onclick = function () { openAerialModal(null); };
+    openAerialModalRef = function () { openAerialModal(null); };
+    openAerialEditRef = function (opts) { openAerialModal(opts); };
+    closeAerialModalRef = closeAerialModal;
     if ($('btn-aerial-close')) $('btn-aerial-close').onclick = closeAerialModal;
     if ($('btn-aerial-center')) $('btn-aerial-center').onclick = function () { renderAerialNow(true); };
     if ($('btn-aerial-me')) $('btn-aerial-me').onclick = function () {
@@ -5167,7 +5283,7 @@
       }
     }
 
-    // --- Interactive Full-Screen Satellite Drawing / Pinning Modal ---
+    // --- Reuse the proven full-screen #aerial-modal (pinch-zoom, pan, layers, exact center) ---
     function stopDiscGpsTrack() {
       if (discGpsWatchId != null && navigator.geolocation) {
         try { navigator.geolocation.clearWatch(discGpsWatchId); } catch (e) {}
@@ -5180,7 +5296,7 @@
     }
 
     function updateDrawModeButtons() {
-      var map = { free: 'btn-draw-free', tap: 'btn-draw-tap', pan: 'btn-draw-pan', gps: 'btn-draw-gps' };
+      var map = { tap: 'btn-draw-tap', free: 'btn-draw-free', gps: 'btn-draw-gps' };
       Object.keys(map).forEach(function (k) {
         var b = $(map[k]);
         if (!b) return;
@@ -5188,244 +5304,90 @@
         b.className = active ? 'btn btn-sm' : 'btn btn-sec btn-sm';
         b.style.background = active ? (k === 'gps' ? '#dc2626' : '#be185d') : '';
       });
-      if ($('disc-map-toast') && currentDisc) {
+      if ($('aerial-toast') && currentDisc && aerialEditSession) {
+        $('aerial-toast').hidden = false;
         if (currentDisc.kind === 'new_sale_parcel') {
-          $('disc-map-toast').textContent = discTempGeom
-            ? ('📍 หมุดแปลง: ' + discTempGeom.coordinates[1].toFixed(5) + ', ' + discTempGeom.coordinates[0].toFixed(5) + ' (แตะเพื่อย้าย)')
-            : 'แตะบนภาพดาวเทียมเพื่อปักหมุดแปลงขาย หรือกด "📍 ปักที่ GPS ฉัน"';
+          $('aerial-toast').textContent = discTempGeom
+            ? ('📍 หมุดแปลง: ' + discTempGeom.coordinates[1].toFixed(5) + ', ' + discTempGeom.coordinates[0].toFixed(5) + ' · แตะเพื่อย้าย · หุบ/กางซูมได้')
+            : 'แตะจุดที่ต้องการปักหมุดแปลงขาย (เลื่อนและหุบ/กางนิ้วซูมได้เหมือนแผนที่ปกติ)';
         } else {
           var len = discTempGeom && discTempGeom.coordinates ? Math.round(lineLenM(discTempGeom.coordinates)) : 0;
           var cnt = discTempGeom && discTempGeom.coordinates ? discTempGeom.coordinates.length : 0;
-          var hint = discDrawMode === 'free' ? 'ลากนิ้วขีดเส้นตามแนวถนน'
-            : (discDrawMode === 'tap' ? 'แตะทีละจุดตามโค้งถนน' : (discDrawMode === 'gps' ? 'กำลังเก็บเส้น GPS (เปิดจอค้างไว้ขณะขับ/เดิน)' : 'เลื่อน/ซูมแผนที่ แล้วกด "✏️ ขีดเส้น" เพื่อวาดต่อ'));
-          $('disc-map-toast').textContent = hint + (cnt >= 2 ? (' · ยาว ~' + len + ' ม. (' + cnt + ' จุด)') : '');
+          var hint = discDrawMode === 'free' ? '✏️ ลาก 1 นิ้วขีดเส้น (2 นิ้วหุบ/กางซูม)'
+            : (discDrawMode === 'gps' ? '🚗 กำลังเก็บเส้น GPS (เปิดจอค้างไว้)' : '📍 แตะทีละจุดตามแนวถนน (ลากเลื่อน/หุบ-กางซูมได้)');
+          $('aerial-toast').textContent = hint + (cnt >= 2 ? (' · ยาว ~' + len + ' ม. (' + cnt + ' จุด)') : '');
         }
       }
-    }
-
-    function scheduleDiscMapRender() {
-      if (typeof window.requestAnimationFrame !== 'function') { renderDiscMapModal(); return; }
-      if (discMapRaf) return;
-      discMapRaf = window.requestAnimationFrame(function () {
-        discMapRaf = 0;
-        renderDiscMapModal();
-      });
-    }
-
-    function renderDiscMapModal() {
-      var canvas = $('disc-map-canvas');
-      if (!canvas || !canvas.getContext || !discMapView || $('disc-map-modal').hidden) return;
-      var w = window.innerWidth || 360, h = window.innerHeight || 640;
-      var dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
-      var pw = Math.round(w * dpr), ph = Math.round(h * dpr);
-      if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
-      var ctx = canvas.getContext('2d');
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      var zoom = clampZoom(discMapView.zoom);
-      var scale = Math.pow(2, zoom);
-      var topLeftX = lngToWorldX(discMapView.lng, zoom) - w / 2;
-      var topLeftY = latToWorldY(discMapView.lat, zoom) - h / 2;
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(0, 0, w, h);
-      var tileZ = Math.max(7, Math.min(20, Math.round(zoom)));
-      var tilePx = 256 * Math.pow(2, zoom - tileZ);
-      var drawSz = Math.ceil(tilePx) + 1;
-      var maxTile = Math.pow(2, tileZ);
-      var tx0 = Math.floor(topLeftX / tilePx), tx1 = Math.floor((topLeftX + w) / tilePx);
-      var ty0 = Math.floor(topLeftY / tilePx), ty1 = Math.floor((topLeftY + h) / tilePx);
-      for (var tx = tx0; tx <= tx1; tx++) {
-        for (var ty = ty0; ty <= ty1; ty++) {
-          if (ty < 0 || ty >= maxTile) continue;
-          var wxTile = ((tx % maxTile) + maxTile) % maxTile;
-          var tile = getMapTile('sat_hd', tileZ, wxTile, ty, scheduleDiscMapRender);
-          if (tile.loaded) ctx.drawImage(tile.img, Math.floor(tx * tilePx - topLeftX), Math.floor(ty * tilePx - topLeftY), drawSz, drawSz);
-        }
-      }
-      // Context roads & parcels
-      var viewWest = worldXToLng(topLeftX - 32, zoom), viewEast = worldXToLng(topLeftX + w + 32, zoom);
-      var viewNorth = worldYToLat(topLeftY - 32, zoom), viewSouth = worldYToLat(topLeftY + h + 32, zoom);
-      var ctxPacks = [pack, companionPack].filter(function (p) { return p && Array.isArray(p.units); });
-      for (var pi = 0; pi < ctxPacks.length; pi++) {
-        var cp = ctxPacks[pi];
-        ctx.beginPath();
-        for (var ui = 0; ui < cp.units.length; ui++) {
-          var u = cp.units[ui];
-          if (!u.bbox || u.bbox[3] < viewWest || u.bbox[1] > viewEast || u.bbox[2] < viewSouth || u.bbox[0] > viewNorth) continue;
-          var uRings = projectedUnitRings(u);
-          for (var uri = 0; uri < uRings.length; uri++) {
-            var ur = uRings[uri];
-            if (ur.length < 2) continue;
-            ctx.moveTo(ur[0][0] * scale - topLeftX, ur[0][1] * scale - topLeftY);
-            for (var uk = 1; uk < ur.length; uk++) ctx.lineTo(ur[uk][0] * scale - topLeftX, ur[uk][1] * scale - topLeftY);
-          }
-        }
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = salesPack(cp) ? 'rgba(103,232,249,0.75)' : 'rgba(250,204,21,0.85)';
-        ctx.stroke();
-      }
-      // Pass-by reference dot + dashed line
-      if (currentDisc && currentDisc.passbyLat != null && currentDisc.passbyLng != null) {
-        var px0 = lngToWorldX(currentDisc.passbyLng, zoom) - topLeftX;
-        var py0 = latToWorldY(currentDisc.passbyLat, zoom) - topLeftY;
-        ctx.beginPath(); ctx.arc(px0, py0, 7, 0, Math.PI * 2);
-        ctx.fillStyle = '#f59e0b'; ctx.fill();
-        ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
-        if (discTempGeom && discTempGeom.type === 'Point') {
-          var px1 = lngToWorldX(discTempGeom.coordinates[0], zoom) - topLeftX;
-          var py1 = latToWorldY(discTempGeom.coordinates[1], zoom) - topLeftY;
-          ctx.save(); ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.moveTo(px0, py0); ctx.lineTo(px1, py1);
-          ctx.lineWidth = 2; ctx.strokeStyle = '#fde047'; ctx.stroke(); ctx.restore();
-        }
-      }
-      // Current drawn geometry
-      if (discTempGeom) {
-        drawDiscoveriesOnCtx(ctx, zoom, topLeftX, topLeftY, w, h, { geometry: discTempGeom });
-        if (discTempGeom.type === 'LineString') {
-          for (var vi = 0; vi < discTempGeom.coordinates.length; vi++) {
-            var vx = lngToWorldX(discTempGeom.coordinates[vi][0], zoom) - topLeftX;
-            var vy = latToWorldY(discTempGeom.coordinates[vi][1], zoom) - topLeftY;
-            ctx.beginPath(); ctx.arc(vx, vy, 4.5, 0, Math.PI * 2);
-            ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#be185d'; ctx.stroke();
-          }
-        }
-      }
-      // Live GPS dot
-      if (gpsPos) {
-        var gx = lngToWorldX(gpsPos.lng, zoom) - topLeftX;
-        var gy = latToWorldY(gpsPos.lat, zoom) - topLeftY;
-        ctx.beginPath(); ctx.arc(gx, gy, 7, 0, Math.PI * 2);
-        ctx.fillStyle = '#2563eb'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
-      }
-    }
-
-    function screenToLngLat(clientX, clientY) {
-      var canvas = $('disc-map-canvas');
-      var rect = canvas.getBoundingClientRect();
-      var x = clientX - rect.left, y = clientY - rect.top;
-      var zoom = clampZoom(discMapView.zoom);
-      var topLeftX = lngToWorldX(discMapView.lng, zoom) - rect.width / 2;
-      var topLeftY = latToWorldY(discMapView.lat, zoom) - rect.height / 2;
-      return [worldXToLng(topLeftX + x, zoom), worldYToLat(topLeftY + y, zoom)];
     }
 
     function openDiscMapModal() {
-      if (!currentDisc || !$('disc-map-modal')) return;
+      if (!currentDisc || typeof openAerialEditRef !== 'function') return;
       discTempGeom = currentDisc.geometry ? JSON.parse(JSON.stringify(currentDisc.geometry)) : null;
       var isRoad = currentDisc.kind === 'new_road_unit';
-      discDrawMode = isRoad ? 'free' : 'tap';
-      if ($('disc-road-tools')) $('disc-road-tools').hidden = !isRoad;
-      if ($('btn-disc-map-gpspin')) $('btn-disc-map-gpspin').hidden = isRoad;
-      if ($('btn-disc-map-undo')) $('btn-disc-map-undo').hidden = !isRoad;
-      if (discTempGeom && discTempGeom.type === 'Point') {
-        discMapView = { lat: discTempGeom.coordinates[1], lng: discTempGeom.coordinates[0], zoom: 18 };
-      } else if (discTempGeom && discTempGeom.type === 'LineString' && discTempGeom.coordinates.length) {
-        var mid = discTempGeom.coordinates[Math.floor(discTempGeom.coordinates.length / 2)];
-        discMapView = { lat: mid[1], lng: mid[0], zoom: 17.5 };
-      } else if (currentDisc.passbyLat != null && currentDisc.passbyLng != null) {
-        discMapView = { lat: currentDisc.passbyLat, lng: currentDisc.passbyLng, zoom: 18 };
-      } else if (gpsPos) {
-        discMapView = { lat: gpsPos.lat, lng: gpsPos.lng, zoom: 18 };
-      } else {
-        discMapView = { lat: ovView.lat, lng: ovView.lng, zoom: Math.max(16, ovView.zoom) };
-      }
-      $('disc-map-modal').hidden = false;
-      updateDrawModeButtons();
-      renderDiscMapModal();
-    }
-
-    function closeDiscMapModal() {
-      stopDiscGpsTrack();
-      if ($('disc-map-modal')) $('disc-map-modal').hidden = true;
-    }
-
-    // Canvas pointer handling for pin / freehand draw / tap vertices / pan (single active pointer prevents multi-touch jump lines)
-    (function () {
-      var canvas = $('disc-map-canvas');
-      if (!canvas) return;
-      var dragStart = null, moved = false, activePointerId = null, activePointers = new Set();
-      canvas.addEventListener('pointerdown', function (ev) {
-        if (!currentDisc || !discMapView) return;
-        activePointers.add(ev.pointerId);
-        if (activePointers.size > 1) {
-          discDrawingStroke = false; dragStart = null; activePointerId = null;
-          return;
-        }
-        activePointerId = ev.pointerId;
-        try { canvas.setPointerCapture(ev.pointerId); } catch (e) {}
-        moved = false;
-        if (currentDisc.kind === 'new_road_unit' && discDrawMode === 'free') {
-          discDrawingStroke = true;
-          var pt = screenToLngLat(ev.clientX, ev.clientY);
-          if (!discTempGeom || discTempGeom.type !== 'LineString') discTempGeom = { type: 'LineString', coordinates: [pt] };
-          else discTempGeom.coordinates.push(pt);
-          updateDrawModeButtons();
-          scheduleDiscMapRender();
-        } else {
-          dragStart = { x: ev.clientX, y: ev.clientY, lat: discMapView.lat, lng: discMapView.lng };
-        }
-      });
-      canvas.addEventListener('pointermove', function (ev) {
-        if (!currentDisc || !discMapView || ev.pointerId !== activePointerId) return;
-        if (discDrawingStroke && currentDisc.kind === 'new_road_unit' && discDrawMode === 'free') {
-          var pt = screenToLngLat(ev.clientX, ev.clientY);
-          var coords = discTempGeom.coordinates;
-          var last = coords[coords.length - 1];
-          if (!last || haversineM(last[1], last[0], pt[1], pt[0]) >= 2) {
-            coords.push(pt);
-            updateDrawModeButtons();
-            scheduleDiscMapRender();
-          }
-          return;
-        }
-        if (dragStart) {
-          var dx = ev.clientX - dragStart.x, dy = ev.clientY - dragStart.y;
-          if (Math.hypot(dx, dy) > 5) moved = true;
-          var zoom = clampZoom(discMapView.zoom);
-          discMapView.lng = worldXToLng(lngToWorldX(dragStart.lng, zoom) - dx, zoom);
-          discMapView.lat = worldYToLat(latToWorldY(dragStart.lat, zoom) - dy, zoom);
-          scheduleDiscMapRender();
-        }
-      });
-      function endPointer(ev, cancelled) {
-        activePointers.delete(ev.pointerId);
-        if (ev.pointerId !== activePointerId) return;
-        activePointerId = null;
-        if (discDrawingStroke) {
-          discDrawingStroke = false;
-          if (!cancelled && discTempGeom && discTempGeom.type === 'LineString' && discTempGeom.coordinates.length > 3) {
-            discTempGeom.coordinates = simplifyRoadLine(discTempGeom.coordinates, 0.000022);
-          }
-          updateDrawModeButtons();
-          scheduleDiscMapRender();
-          return;
-        }
-        if (!cancelled && dragStart && !moved) {
-          var pt = screenToLngLat(ev.clientX, ev.clientY);
+      discDrawMode = isRoad ? 'tap' : 'tap';
+      var session = {
+        mode: isRoad ? 'road' : 'pin',
+        drawMode: discDrawMode,
+        disc: currentDisc,
+        tempGeom: discTempGeom,
+        onRefreshToast: updateDrawModeButtons,
+        onClose: stopDiscGpsTrack,
+        onTapLngLat: function (pt) {
           if (currentDisc.kind === 'new_sale_parcel') {
             discTempGeom = { type: 'Point', coordinates: pt };
+            session.tempGeom = discTempGeom;
             updateDrawModeButtons();
-            scheduleDiscMapRender();
+            redrawAerialIfOpen();
           } else if (currentDisc.kind === 'new_road_unit' && discDrawMode === 'tap') {
             if (!discTempGeom || discTempGeom.type !== 'LineString') discTempGeom = { type: 'LineString', coordinates: [pt] };
             else discTempGeom.coordinates.push(pt);
+            session.tempGeom = discTempGeom;
             updateDrawModeButtons();
-            scheduleDiscMapRender();
+            redrawAerialIfOpen();
           }
+        },
+        onFreePoint: function (pt, isStart) {
+          if (!discTempGeom || discTempGeom.type !== 'LineString') discTempGeom = { type: 'LineString', coordinates: [pt] };
+          else {
+            var coords = discTempGeom.coordinates;
+            var last = coords[coords.length - 1];
+            if (isStart || !last || haversineM(last[1], last[0], pt[1], pt[0]) >= 2) coords.push(pt);
+          }
+          session.tempGeom = discTempGeom;
+          updateDrawModeButtons();
+          redrawAerialIfOpen();
+        },
+        onFreeEnd: function () {
+          if (discTempGeom && discTempGeom.type === 'LineString' && discTempGeom.coordinates.length > 3) {
+            discTempGeom.coordinates = simplifyRoadLine(discTempGeom.coordinates, 0.000022);
+            session.tempGeom = discTempGeom;
+          }
+          updateDrawModeButtons();
+          redrawAerialIfOpen();
         }
-        dragStart = null;
-      }
-      canvas.addEventListener('pointerup', function (ev) { endPointer(ev, false); });
-      canvas.addEventListener('pointercancel', function (ev) { endPointer(ev, true); });
-    })();
+      };
+      openAerialEditRef(session);
+    }
 
-    // Bind buttons
-    if ($('btn-draw-free')) $('btn-draw-free').onclick = function () { stopDiscGpsTrack(); discDrawMode = 'free'; updateDrawModeButtons(); };
-    if ($('btn-draw-tap')) $('btn-draw-tap').onclick = function () { stopDiscGpsTrack(); discDrawMode = 'tap'; updateDrawModeButtons(); };
-    if ($('btn-draw-pan')) $('btn-draw-pan').onclick = function () { stopDiscGpsTrack(); discDrawMode = 'pan'; updateDrawModeButtons(); };
+    if ($('btn-draw-tap')) $('btn-draw-tap').onclick = function () {
+      stopDiscGpsTrack(); discDrawMode = 'tap';
+      if (aerialEditSession) aerialEditSession.drawMode = 'tap';
+      updateDrawModeButtons();
+    };
+    if ($('btn-draw-free')) $('btn-draw-free').onclick = function () {
+      stopDiscGpsTrack(); discDrawMode = 'free';
+      if (aerialEditSession) aerialEditSession.drawMode = 'free';
+      updateDrawModeButtons();
+    };
     if ($('btn-draw-gps')) $('btn-draw-gps').onclick = function () {
-      if (discDrawMode === 'gps') { stopDiscGpsTrack(); discDrawMode = 'pan'; updateDrawModeButtons(); return; }
+      if (discDrawMode === 'gps') {
+        stopDiscGpsTrack(); discDrawMode = 'tap';
+        if (aerialEditSession) aerialEditSession.drawMode = 'tap';
+        updateDrawModeButtons(); return;
+      }
       if (!navigator.geolocation) { alert('อุปกรณ์นี้ไม่รองรับ GPS'); return; }
       discDrawMode = 'gps';
+      if (aerialEditSession) aerialEditSession.drawMode = 'gps';
       if (navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
         navigator.wakeLock.request('screen').then(function (wl) { discWakeLock = wl; }).catch(function () {});
       }
@@ -5436,35 +5398,38 @@
           var last = discTempGeom.coordinates[discTempGeom.coordinates.length - 1];
           if (!last || haversineM(last[1], last[0], pt[1], pt[0]) >= 5) discTempGeom.coordinates.push(pt);
         }
-        discMapView.lat = pt[1]; discMapView.lng = pt[0];
+        if (aerialEditSession) aerialEditSession.tempGeom = discTempGeom;
         updateDrawModeButtons();
-        renderDiscMapModal();
+        redrawAerialIfOpen();
       }, function () {}, { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 });
       updateDrawModeButtons();
     };
-    if ($('btn-disc-map-close')) $('btn-disc-map-close').onclick = closeDiscMapModal;
-    if ($('btn-disc-map-zin')) $('btn-disc-map-zin').onclick = function () { if (discMapView) { discMapView.zoom = Math.min(20, discMapView.zoom + 0.5); renderDiscMapModal(); } };
-    if ($('btn-disc-map-zout')) $('btn-disc-map-zout').onclick = function () { if (discMapView) { discMapView.zoom = Math.max(7, discMapView.zoom - 0.5); renderDiscMapModal(); } };
-    if ($('btn-disc-map-me')) $('btn-disc-map-me').onclick = function () { if (gpsPos && discMapView) { discMapView.lat = gpsPos.lat; discMapView.lng = gpsPos.lng; discMapView.zoom = Math.max(17.5, discMapView.zoom); renderDiscMapModal(); } else requestGps(false); };
-    if ($('btn-disc-map-undo')) $('btn-disc-map-undo').onclick = function () {
+    if ($('btn-aerial-undo')) $('btn-aerial-undo').onclick = function () {
       if (discTempGeom && discTempGeom.type === 'LineString' && discTempGeom.coordinates.length) {
         discTempGeom.coordinates.pop();
         if (!discTempGeom.coordinates.length) discTempGeom = null;
-        updateDrawModeButtons(); renderDiscMapModal();
+        if (aerialEditSession) aerialEditSession.tempGeom = discTempGeom;
+        updateDrawModeButtons(); redrawAerialIfOpen();
       }
     };
-    if ($('btn-disc-map-clear')) $('btn-disc-map-clear').onclick = function () { discTempGeom = null; updateDrawModeButtons(); renderDiscMapModal(); };
-    if ($('btn-disc-map-gpspin')) $('btn-disc-map-gpspin').onclick = function () {
+    if ($('btn-aerial-clear')) $('btn-aerial-clear').onclick = function () {
+      discTempGeom = null;
+      if (aerialEditSession) aerialEditSession.tempGeom = null;
+      updateDrawModeButtons(); redrawAerialIfOpen();
+    };
+    if ($('btn-aerial-gpspin')) $('btn-aerial-gpspin').onclick = function () {
       if (!gpsPos) { requestGps(false); alert('กำลังรับสัญญาณ GPS กรุณารอสักครู่แล้วกดอีกครั้ง'); return; }
       discTempGeom = { type: 'Point', coordinates: [Number(gpsPos.lng.toFixed(6)), Number(gpsPos.lat.toFixed(6))] };
       currentDisc.locationOrigin = 'field_gps';
-      discMapView.lat = gpsPos.lat; discMapView.lng = gpsPos.lng;
-      updateDrawModeButtons(); renderDiscMapModal();
+      if (aerialEditSession) aerialEditSession.tempGeom = discTempGeom;
+      updateDrawModeButtons();
+      if ($('btn-aerial-me')) $('btn-aerial-me').click();
+      else redrawAerialIfOpen();
     };
-    if ($('btn-disc-map-done')) $('btn-disc-map-done').onclick = function () {
+    if ($('btn-aerial-disc-done')) $('btn-aerial-disc-done').onclick = function () {
       if (!currentDisc) return;
       if (currentDisc.kind === 'new_road_unit' && (!discTempGeom || discTempGeom.coordinates.length < 2)) {
-        alert('กรุณาขีดเส้นหรือแตะอย่างน้อย 2 จุดสำหรับแนวถนนใหม่');
+        alert('กรุณาแตะหรือขีดเส้นอย่างน้อย 2 จุดสำหรับแนวถนนใหม่');
         return;
       }
       if (currentDisc.kind === 'new_sale_parcel' && (!discTempGeom || discTempGeom.type !== 'Point')) {
@@ -5483,7 +5448,7 @@
       currentUnit = makeVirtualDiscoveryUnit(currentDisc);
       updateDiscPosSummary(currentDisc);
       saveCurrentDiscovery(false, true);
-      closeDiscMapModal();
+      if (typeof closeAerialModalRef === 'function') closeAerialModalRef();
     };
 
     // Quick buttons on Overview Map
