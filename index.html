@@ -227,7 +227,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v104 · ปุ่มรีเฟรชในแสดงชั้นข้อมูล + หัวเว็บไม่ล้น</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v105 · ภาพย่อพบใหม่เป็นกรอบ thumbnail 2 คอลัมน์</div>
       </nav>
     </details>
     </div>
@@ -5136,7 +5136,7 @@
           for (var i = 0; i < list.length; i++) {
             (function (ph) {
               var wrap = document.createElement('div');
-              wrap.className = 'photo-item';
+              wrap.className = 'photo-card';
               wrap.style.position = 'relative';
               var img = document.createElement('img');
               if (ph.thumbnailBlob) {
@@ -5183,7 +5183,7 @@
               };
               var cap = document.createElement('div');
               cap.className = 'muted';
-              cap.style.fontSize = '10px';
+              cap.style.cssText = 'font-size:10.5px;padding:4px 6px;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
               cap.textContent = (ph.captureKind === 'aerial' ? '🛰️ ' : '📷 ') + (ph.filename || '').slice(-18);
               wrap.appendChild(img);
               wrap.appendChild(del);
