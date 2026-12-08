@@ -119,8 +119,9 @@
   .aerial-layers label { display: inline-flex; align-items: center; gap: 4px; margin: 0; color: #fff; font-size: 11.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
   .aerial-layers input { width: auto; min-height: auto; margin: 0; accent-color: #22c55e; }
 .head-right-group { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
-.backup-head-badge { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; min-height: 36px; border-radius: 999px; border: 1.5px solid #fcd34d; background: #fef3c7; color: #92400e; font: 700 12px/1.1 inherit; cursor: pointer; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,0.2); }
+.backup-head-badge { display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; min-height: 36px; border-radius: 999px; border: 1.5px solid #fcd34d; background: #fef3c7; color: #92400e; font: 700 12px/1.1 inherit; cursor: pointer; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,0.2); }
 .backup-head-badge[hidden] { display: none !important; }
+@media (max-width: 380px) { .backup-head-badge .bh-label { display: none; } .backup-head-badge { padding: 5px 8px; } }
 .backup-modal-backdrop { position: fixed; inset: 0; z-index: 260; background: rgba(15,23,42,0.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .backup-modal-backdrop[hidden] { display: none !important; }
 .backup-modal-box { width: 100%; max-width: 380px; background: #fffbeb; border: 2px solid #d97706; border-radius: 14px; padding: 14px 16px; box-shadow: 0 16px 40px rgba(0,0,0,0.35); }
@@ -173,7 +174,7 @@
       <div class="head-sub" id="head-sub">พร้อมใช้งานออฟไลน์บนมือถือและแท็บเล็ต</div>
     </div>
     <div class="head-right-group">
-      <button type="button" id="backup-head-badge" class="backup-head-badge" hidden aria-label="มีงานยังไม่ได้สำรอง แตะเพื่อเปิดหน้าต่างสำรอง">⚠️ ยังไม่สำรอง (<span id="backup-head-count">0</span>)</button>
+      <button type="button" id="backup-head-badge" class="backup-head-badge" hidden aria-label="มีงานยังไม่ได้สำรอง แตะเพื่อเปิดหน้าต่างสำรอง">⚠️<span class="bh-label"> ยังไม่สำรอง</span> (<span id="backup-head-count">0</span>)</button>
       <details id="mobile-tools-menu" class="mobile-tools-menu">
       <summary aria-label="เปิดหรือปิดเมนูเครื่องมือ"><span class="menu-open-label" style="font-size:20px;line-height:1;">☰</span><span class="menu-close-label">✕ ปิด</span></summary>
       <nav class="mobile-tools-panel" aria-label="เครื่องมือสำรวจ">
@@ -222,7 +223,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v100 · แจ้งเตือนสำรองบนแถบหัว + เด้งเมื่อกด</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v101 · ตรวจคุณภาพเต็มระบบ</div>
       </nav>
     </details>
     </div>
@@ -754,6 +755,7 @@
   var mergeRestoredDiscoveries = function () { return 0; };
   var flushDiscoveryAutoSave = function () { return true; };
   var onGpsFixForDiscovery = function () {};
+  var ensureCurrentDiscoverySaved = function () {};
   var showExcludedCats = { a: false, w: false, o: false };
   var overlayGrid4000 = [];
   var overlayExcludedUnits = [];
@@ -1333,6 +1335,7 @@
     if(busy || localBackupBusy){alert('กรุณารอให้บันทึกภาพหรือเตรียมชุดส่งออกเสร็จก่อน');return;}
     if (!currentUnit) return;
     busy = true;
+    if (currentUnit._isDiscovery && typeof ensureCurrentDiscoverySaved === 'function') ensureCurrentDiscoverySaved();
     var unit = Object.assign({},currentUnit), localPack = pack;
     var position=gpsPos ? Object.assign({},gpsPos) : null, pin=customPin ? Object.assign({},customPin) : null;
     var succeeded = 0;
@@ -1377,6 +1380,7 @@
     if (busy || localBackupBusy) throw Error('กรุณารอให้บันทึกภาพหรือเตรียมชุดส่งออกเสร็จก่อน');
     if (!currentUnit) throw Error('ยังไม่ได้เลือกหน่วยหรือแปลง');
     busy = true;
+    if (currentUnit._isDiscovery && typeof ensureCurrentDiscoverySaved === 'function') ensureCurrentDiscoverySaved();
     var unit = Object.assign({}, currentUnit), localPack = pack;
     var position = gpsPos ? Object.assign({}, gpsPos) : null, pin = customPin ? Object.assign({}, customPin) : null;
     try {
@@ -3783,15 +3787,13 @@
   if ($('btn-kind-sales')) $('btn-kind-sales').onclick = function () { if (companionPack && !isSalesPack()) $('switch-survey-kind').onclick(); };
   function closeToolsMenu() { $('mobile-tools-menu').removeAttribute('open'); }
   $('mobile-tools-menu').onclick = function(ev) { if(ev.target === this) closeToolsMenu(); };
-  window.addEventListener('keydown',function(ev){ if(ev.key === 'Escape') closeToolsMenu(); });
+  window.addEventListener('keydown',function(ev){ if(ev.key === 'Escape') { closeToolsMenu(); if ($('backup-reminder-bar')) $('backup-reminder-bar').hidden = true; } });
   $('btn-export-top').onclick = function() { closeToolsMenu(); exportResultsJson(); };
-  var backupDismissed = false;
   function backupKey() {
     return 'road_mobile_last_backup_v1_' + ((pack && pack.branch) || 'default');
   }
   function markBackupDoneNow() {
     try { localStorage.setItem(backupKey(), new Date().toISOString()); } catch (e) {}
-    backupDismissed = false;
     refreshBackupReminder();
   }
   function refreshBackupReminder() {
@@ -4777,6 +4779,10 @@
       saveCurrentDiscovery(false, true);
       return true;
     };
+    ensureCurrentDiscoverySaved = function () {
+      if (!currentDisc) return;
+      if (!discoveries[currentDisc.id]) saveCurrentDiscovery(false, true);
+    };
     onGpsFixForDiscovery = function (pos) {
       if (!pos || !currentDisc) return;
       if (currentDisc.locationOrigin === 'driveby_pending' && currentDisc.passbyLat == null) {
@@ -5154,6 +5160,7 @@
       if (!saveDiscoveries()) return;
       renderDiscoveryList();
       drawOverviewMap();
+      if (typeof refreshBackupReminder === 'function') refreshBackupReminder();
       if (!quiet) {
         $('disc-save-msg').textContent = ready ? '✓ บันทึกเสร็จหน้างานแล้ว' : '✓ บันทึกร่างแล้ว';
         $('disc-save-msg').hidden = false;
@@ -5522,6 +5529,12 @@
       if ($('disc-list-card')) $('disc-list-card').hidden = !$('disc-list-card').hidden;
       renderDiscoveryList();
     };
+    if ($('disc-drawer')) $('disc-drawer').addEventListener('toggle', function () {
+      if (this.open) {
+        renderDiscoveryList();
+        if ($('disc-list-card') && Object.keys(discoveries).length > 0) $('disc-list-card').hidden = false;
+      }
+    });
     if ($('btn-disc-kind-sale')) $('btn-disc-kind-sale').onclick = function () {
       if (!currentDisc) return;
       if (currentDisc.kind !== 'new_sale_parcel') {
@@ -5589,7 +5602,20 @@
       drawOverviewMap();
     };
     if ($('btn-disc-back')) $('btn-disc-back').onclick = function () {
-      if (currentDisc) saveCurrentDiscovery(false, true);
+      if (discAutoSaveTimer) { clearTimeout(discAutoSaveTimer); discAutoSaveTimer = null; }
+      if (currentDisc) {
+        var hasContent = Boolean(
+          discoveries[currentDisc.id] ||
+          currentDisc.geometry ||
+          currentDisc.passbyLat != null ||
+          ($('disc-title') && $('disc-title').value.trim()) ||
+          ($('disc-note') && $('disc-note').value.trim()) ||
+          ($('disc-price') && $('disc-price').value.trim()) ||
+          ($('disc-surface') && $('disc-surface').value) ||
+          (photoCountsByUnit[currentDisc.id] > 0)
+        );
+        if (hasContent) saveCurrentDiscovery(false, true);
+      }
       currentDisc = null; currentUnit = null;
       $('view-discovery').hidden = true;
       $('view-list').hidden = false;
