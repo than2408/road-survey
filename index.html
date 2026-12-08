@@ -210,7 +210,7 @@
           </div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v89</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v90</div>
       </nav>
     </details>
   </div>
@@ -3420,6 +3420,12 @@
     var incoming = {};
     if (data.format === 'mobile-survey-backup-v1' && data.surveys && typeof data.surveys === 'object' && !Array.isArray(data.surveys)) {
       incoming = data.surveys;
+    } else if (Array.isArray(data.results)) {
+      for (var rIdx = 0; rIdx < data.results.length; rIdx++) {
+        var rIt = data.results[rIdx];
+        var rId = rIt && (rIt.unitId || rIt.parcelId || rIt.id);
+        if (rId) incoming[rId] = rIt;
+      }
     } else if (Array.isArray(data.items)) {
       for (var i = 0; i < data.items.length; i++) {
         var it = data.items[i];
@@ -3463,8 +3469,8 @@
   if ($('btn-backup-dismiss')) $('btn-backup-dismiss').onclick = function () { backupDismissed = true; if ($('backup-reminder-bar')) $('backup-reminder-bar').hidden = true; };
   if ($('btn-restore-json')) $('btn-restore-json').onclick = function () { if ($('restore-results-input')) $('restore-results-input').click(); };
   function matchUnitForFilename(filename, folderHint) {
-    var fname = String(filename || '').trim();
-    var fhint = String(folderHint || '').trim();
+    var fname = String(filename || '').normalize('NFC').trim();
+    var fhint = String(folderHint || '').normalize('NFC').trim();
     var packs = [pack, companionPack].filter(function (p) { return p && Array.isArray(p.units); });
     var best = null, bestLen = 0;
     for (var pi = 0; pi < packs.length; pi++) {
@@ -3474,10 +3480,16 @@
         if (!u) continue;
         var keys = [];
         if (u.photoBase) keys.push(String(u.photoBase));
+        if (u.code && u.name) {
+          var rawFull = String(u.code) + '_' + String(u.name);
+          keys.push(rawFull);
+          try { keys.push(fieldBundleTools.component(rawFull)); } catch (e) {}
+          keys.push(rawFull.replace(/[\/:*?"<>|]+/g, '_').replace(/s+/g, ' ').trim().slice(0, 80));
+        }
         if (u.code) keys.push(String(u.code));
         if (u.id) keys.push(String(u.id));
         for (var ki = 0; ki < keys.length; ki++) {
-          var k = keys[ki].trim();
+          var k = keys[ki].normalize('NFC').trim();
           if (!k || k.length <= bestLen) continue;
           if (fname === k || fname.indexOf(k + '_') === 0 || fname.indexOf(k + '.') === 0 ||
               fhint === k || fhint.indexOf(k + '_') === 0) {
@@ -3512,7 +3524,7 @@
         existSet.add(key);
         okCount++;
       }
-      refreshPhotoCounts(function () { renderList(); drawOverviewMap(); });
+      refreshPhotoCounts(function () { renderList(); drawOverviewMap(); if (currentUnit) renderUnitPhotos(currentUnit.id); });
       alert('✓ กู้คืนภาพเข้าแอปสำเร็จ ' + okCount + ' ภาพ' + (skipDup ? (' (ข้ามภาพซ้ำ ' + skipDup + ')') : '') + (unmatched ? (' (จับคู่ชื่อหน่วย/แปลงไม่ได้ ' + unmatched + ' ภาพ)') : ''));
     } catch (e) {
       alert('กู้คืนภาพไม่สำเร็จ: ' + (e && e.message ? e.message : e));
@@ -3742,7 +3754,7 @@
       var p = packs[pi];
       if (!p || !Array.isArray(p.units)) continue;
       for (var ui = 0; ui < p.units.length; ui++) {
-        if (p.units[ui] && p.units[ui].id === uid) return { unit: p.units[ui], isSales: Boolean(p.units[ui].sales || salesPack(p)) };
+        if (p.units[ui] && p.units[ui].id === uid) return { unit: p.units[ui], pack: p, isSales: Boolean(p.units[ui].sales || salesPack(p)) };
       }
     }
     return null;
@@ -3889,30 +3901,23 @@
   }
   async function restorePhotosFromGdrive(branchId, manifest) {
     var children = await listGdriveChildren(branchId);
-    var photosFolder = null;
+    var photosFolders = [];
     for (var i = 0; i < children.length; i++) {
-      if (children[i].name === 'photos' && children[i].mimeType === 'application/vnd.google-apps.folder') { photosFolder = children[i]; break; }
+      if (children[i].name === 'photos' && children[i].mimeType === 'application/vnd.google-apps.folder') { photosFolders.push(children[i]); }
     }
-    if (!photosFolder) return { restored: 0, skipped: 0, unmatched: 0 };
+    if (!photosFolders.length) return { restored: 0, skipped: 0, unmatched: 0, missing: Array.isArray(manifest) ? manifest.length : null };
     var driveFiles = [];
-    var lvl1 = await listGdriveChildren(photosFolder.id);
-    for (var a = 0; a < lvl1.length; a++) {
-      var e1 = lvl1[a];
-      if (e1.mimeType === 'application/vnd.google-apps.folder') {
-        var lvl2 = await listGdriveChildren(e1.id);
-        for (var b = 0; b < lvl2.length; b++) {
-          var e2 = lvl2[b];
-          if (e2.mimeType === 'application/vnd.google-apps.folder') {
-            var lvl3 = await listGdriveChildren(e2.id);
-            for (var c = 0; c < lvl3.length; c++) {
-              if (lvl3[c].mimeType !== 'application/vnd.google-apps.folder') driveFiles.push({ file: lvl3[c], folder: e2.name });
-            }
-          } else {
-            driveFiles.push({ file: e2, folder: e1.name });
-          }
+    var queue = photosFolders.map(function (pf) { return { id: pf.id, folder: '', depth: 0 }; });
+    while (queue.length) {
+      var curDir = queue.shift();
+      var entries = await listGdriveChildren(curDir.id);
+      for (var ei0 = 0; ei0 < entries.length; ei0++) {
+        var entry = entries[ei0];
+        if (entry.mimeType === 'application/vnd.google-apps.folder') {
+          if (curDir.depth < 5) queue.push({ id: entry.id, folder: entry.name, depth: curDir.depth + 1 });
+        } else {
+          driveFiles.push({ file: entry, folder: curDir.folder });
         }
-      } else {
-        driveFiles.push({ file: e1, folder: '' });
       }
     }
     if (!driveFiles.length) return { restored: 0, skipped: 0, unmatched: 0, missing:Array.isArray(manifest)?manifest.length:null };
@@ -3928,14 +3933,35 @@
     var restored = 0, skipped = 0, unmatched = 0;
     for (var di = 0; di < driveFiles.length; di++) {
       var df = driveFiles[di].file;
-      var m = matchUnitForFilename(df.name, driveFiles[di].folder);
+      var folderName = driveFiles[di].folder || '';
+      var meta = null;
+      var m = null;
+      if (Array.isArray(manifest)) {
+        var cands = manifest.filter(function (ph) { return ph && ph.filename === df.name; });
+        if (cands.length === 1) {
+          var exact = findPackUnitById(cands[0].unitId);
+          if (exact) { m = exact; meta = cands[0]; }
+        } else if (cands.length > 1) {
+          var byFolder = matchUnitForFilename(df.name, folderName);
+          var picked = byFolder ? cands.find(function (ph) { return ph.unitId === byFolder.unit.id; }) : cands[0];
+          if (picked) {
+            var exact2 = findPackUnitById(picked.unitId);
+            if (exact2) { m = exact2; meta = picked; }
+          }
+        }
+      }
+      if (!m) {
+        m = matchUnitForFilename(df.name, folderName);
+        if (m && Array.isArray(manifest)) {
+          meta = manifest.find(function (ph) { return ph && ph.unitId === m.unit.id && ph.filename === df.name; }) || null;
+        }
+      }
       if (!m) { unmatched++; continue; }
       var key = m.unit.id + '|' + df.name;
       if (existSet.has(key)) { skipped++; continue; }
       setGdriveStatus('📥 กำลังกู้คืนภาพจาก Drive… (' + (di + 1) + '/' + driveFiles.length + ')');
       var blobRes = await gdriveFetch('https://www.googleapis.com/drive/v3/files/' + df.id + '?alt=media');
       var blob = await blobRes.blob();
-      var meta=Array.isArray(manifest)?manifest.find(function(ph){return ph.unitId===m.unit.id && ph.filename===df.name;}):null;
       var rec = await mobilePhotos.restorePhotoBlob(m.unit, m.pack, blob, df.name, Object.assign({},meta || {},{replaceId:brokenPhotos.get(key)}));
       if(!rec) throw new Error('ไฟล์ภาพว่างหรือกู้คืนไม่สำเร็จ: '+df.name);
       if (rec && rec.id) markPhotoSynced(rec.id, df.id);
@@ -3981,16 +4007,14 @@
         if(!jsonStats) throw new Error('กู้คืน JSON ไม่สำเร็จ จึงยังไม่แจ้งว่ากู้คืนครบ');
       }
       var phStats = await restorePhotosFromGdrive(branchId,hasJson?JSON.parse(text).photoMetadata:null);
-      refreshPhotoCounts(function () { renderList(); drawOverviewMap(); });
+      refreshPhotoCounts(function () { renderList(); drawOverviewMap(); if (currentUnit) renderUnitPhotos(currentUnit.id); });
       closeToolsMenu();
       if (!hasJson && phStats.restored === 0 && phStats.skipped === 0) {
         setGdriveStatus('ไม่พบข้อมูลหรือภาพของสาขา ' + pack.branch + ' ใน Google Drive นี้');
         alert('ไม่พบข้อมูลหรือภาพของสาขา ' + pack.branch + ' ใน Google Drive ของบัญชีนี้');
       } else {
         setGdriveStatus('กู้คืนรายการที่พบจาก Drive แล้ว · ภาพใหม่ ' + phStats.restored + ' ภาพ' + (phStats.unmatched ? ' · มีภาพจับคู่ไม่ได้ '+phStats.unmatched+' ภาพ' : '') + (jsonStats && jsonStats.unmatched ? ' · มีผลสำรวจที่ไม่ตรงชุดงาน '+jsonStats.unmatched+' รายการ' : '') + (phStats.missing>0?' · ภาพที่ขาดตามบัญชีสำรอง '+phStats.missing+' ภาพ':phStats.missing===null?' · ไฟล์สำรองรุ่นเก่า ไม่มีบัญชีภาพสำหรับยืนยันความครบ':'') + ' · ตรวจจำนวนเทียบต้นฉบับก่อนใช้งาน');
-        if (phStats.restored > 0 || phStats.skipped > 0) {
-          alert('✓ กู้คืนภาพจาก Google Drive เข้าแอปสำเร็จ ' + phStats.restored + ' ภาพ' + (phStats.skipped ? (' (มีอยู่แล้วในเครื่อง ' + phStats.skipped + ' ภาพ)') : ''));
-        }
+        alert('✓ กู้คืนภาพจาก Google Drive เข้าแอปสำเร็จ ' + phStats.restored + ' ภาพ' + (phStats.skipped ? (' · มีอยู่แล้ว ' + phStats.skipped + ' ภาพ') : '') + (phStats.unmatched ? (' · จับคู่หน่วยไม่ได้ ' + phStats.unmatched + ' ภาพ') : '') + (phStats.missing > 0 ? (' · ขาดตามบัญชีสำรอง ' + phStats.missing + ' ภาพ') : ''));
       }
     }).catch(function (e) {
       setGdriveStatus('กู้คืนไม่สำเร็จ: ' + (e && e.message ? e.message : ''));
