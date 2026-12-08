@@ -214,7 +214,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v98 · พบใหม่หน้างาน + รวมผลหลายคน + Audit ครบ</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v99 · พับเมนูพบใหม่ไม่ให้บังงานหลัก</div>
       </nav>
     </details>
   </div>
@@ -269,18 +269,6 @@
           <button type="button" class="btn btn-sm" id="btn-map-pick-open" style="flex:0 0 auto;">เปิดแบบ</button>
         </div>
       </div>
-      <div class="row" id="disc-quick-bar" style="gap:6px;margin:6px 0;">
-        <button type="button" class="btn btn-amber btn-sm" id="btn-disc-passby" style="margin:0;">📌 จดไว้ก่อน</button>
-        <button type="button" class="btn btn-sm" id="btn-disc-new" style="margin:0;background:#be185d;">➕ พบใหม่หน้างาน</button>
-        <button type="button" class="btn btn-sec btn-sm" id="btn-disc-list-toggle" style="margin:0;">📋 พบใหม่ (<span id="disc-count-badge">0</span>)</button>
-      </div>
-      <div class="card" id="disc-list-card" hidden style="margin:6px 0;padding:10px;border:1.5px solid #f472b6;background:#fdf2f8;">
-        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <strong style="font-size:13.5px;color:#9d174d;">📍 รายการพบใหม่หน้างาน (แปลงขาย / ถนนตัดใหม่)</strong>
-          <button type="button" class="btn btn-sm" id="btn-disc-export" style="flex:0 0 auto;background:#9d174d;min-height:34px;padding:4px 10px;">📤 ส่งออกพบใหม่</button>
-        </div>
-        <div id="disc-list-body" class="muted">ยังไม่มีรายการพบใหม่หน้างาน</div>
-      </div>
       <fieldset class="map-layer-controls">
         <legend>แสดงชั้นข้อมูล</legend>
         <label><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
@@ -305,6 +293,21 @@
       </div>
       <p class="muted">เคาะ 2 ครั้งซูมเข้า · เคาะ 3 ครั้งซูมออก · ใช้ปุ่ม +/− หรือหุบ/กางนิ้วได้ด้วย · ปุ่มตามตำแหน่งฉันเปิด/ปิดการตาม GPS</p>
       <p class="muted">แนวหน่วยและ GPS ใช้ออฟไลน์ได้ ภาพดาวเทียมและแผนที่ถนนต้องใช้อินเทอร์เน็ต</p>
+      <details id="disc-drawer" style="margin-top:8px;border-top:1px solid #e2e8f0;padding-top:6px;">
+        <summary style="cursor:pointer;font-size:12.5px;color:#475569;font-weight:600;padding:4px 2px;">➕ พบใหม่หน้างาน (แปลงประกาศขาย / ถนนตัดใหม่) · <span id="disc-count-badge">0</span> รายการ</summary>
+        <div class="row" id="disc-quick-bar" style="gap:6px;margin:6px 0;">
+          <button type="button" class="btn btn-sec btn-sm" id="btn-disc-passby" style="margin:0;min-height:36px;font-size:12.5px;">📌 จดไว้ก่อน</button>
+          <button type="button" class="btn btn-sec btn-sm" id="btn-disc-new" style="margin:0;min-height:36px;font-size:12.5px;">➕ เพิ่มพบใหม่</button>
+          <button type="button" class="btn btn-sec btn-sm" id="btn-disc-list-toggle" style="margin:0;min-height:36px;font-size:12.5px;">📋 รายการ</button>
+        </div>
+        <div class="card" id="disc-list-card" hidden style="margin:6px 0;padding:8px;border:1px solid #cbd5e1;background:#f8fafc;">
+          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="font-size:12.5px;color:#334155;">รายการพบใหม่หน้างาน</strong>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-disc-export" style="flex:0 0 auto;min-height:32px;padding:4px 10px;font-size:12px;">📤 ส่งออกพบใหม่</button>
+          </div>
+          <div id="disc-list-body" class="muted">ยังไม่มีรายการพบใหม่หน้างาน</div>
+        </div>
+      </details>
     </div>
 
     <div class="card">
