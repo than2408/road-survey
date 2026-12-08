@@ -214,7 +214,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v96 · พบใหม่หน้างาน + รวมผลหลายคน + สำรองครบทุกภาพ</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v97 · พบใหม่หน้างาน + รวมผลหลายคน + Audit ครบ</div>
       </nav>
     </details>
   </div>
@@ -4701,7 +4701,10 @@
     var discGpsWatchId = null;
     var discWakeLock = null;
     var discThumbUrls = [];
+    var discLightboxUrl = null;
     var discMapRaf = 0;
+    var discExportBusy = false;
+    var discAutoSaveTimer = null;
 
     function discStorageKey() {
       return DISCOVERY_PREFIX + ((pack && pack.province) || 'p') + '_' + ((pack && pack.branch) || 'b');
@@ -4945,18 +4948,17 @@
               img.style.cursor = 'pointer';
               img.onclick = function () {
                 mobilePhotos.original(ph.id).then(function (origBlob) {
-                  var fullUrl = URL.createObjectURL(origBlob);
+                  if (discLightboxUrl) { try { URL.revokeObjectURL(discLightboxUrl); } catch (e) {} discLightboxUrl = null; }
+                  discLightboxUrl = URL.createObjectURL(origBlob);
                   var lb = $('photo-lightbox'), lbImg = $('lb-img'), lbTitle = $('lb-title'), lbFoot = $('lb-foot');
                   if (lb && lbImg) {
-                    lbImg.src = fullUrl;
+                    lbImg.src = discLightboxUrl;
                     if (lbTitle) lbTitle.textContent = ph.filename || 'ภาพถ่าย';
                     if (lbFoot) lbFoot.textContent = (ph.captureKind === 'aerial' ? '🛰️ ภาพถ่ายทางอากาศ' : '📷 ภาพภาคสนาม') + (ph.takenAt ? (' · ' + ph.takenAt) : '');
                     lb.hidden = false;
-                    var prevClose = $('lb-close') ? $('lb-close').onclick : null;
                     if ($('lb-close')) $('lb-close').onclick = function () {
                       lb.hidden = true;
-                      try { URL.revokeObjectURL(fullUrl); } catch (e) {}
-                      if (prevClose) $('lb-close').onclick = prevClose;
+                      if (discLightboxUrl) { try { URL.revokeObjectURL(discLightboxUrl); } catch (e) {} discLightboxUrl = null; }
                     };
                   }
                 }).catch(function (e) { alert('เปิดภาพต้นฉบับไม่ได้: ' + e.message); });
@@ -5051,16 +5053,34 @@
       currentDisc.deviceId = currentDisc.deviceId || getDeviceId();
       currentDisc.branchCode = (pack && pack.branch) || currentDisc.branchCode || '';
       currentDisc.provinceCode = (pack && pack.province) || currentDisc.provinceCode || '';
+      var rawPrice = ($('disc-price').value || '').trim();
+      var numPrice = rawPrice !== '' ? Number(rawPrice) : null;
+      if (numPrice != null && (!isFinite(numPrice) || numPrice < 0)) {
+        if (!quiet) alert('ราคาประกาศขายต้องเป็นตัวเลขไม่ติดลบ');
+        return;
+      }
+      var rawCw = ($('disc-cw').value || '').trim();
+      var numCw = rawCw !== '' ? Number(rawCw) : null;
+      if (numCw != null && (!isFinite(numCw) || numCw < 0 || numCw > 500)) {
+        if (!quiet) alert('ความกว้างผิวจราจรโดยประมาณต้องอยู่ระหว่าง 0 ถึง 500 เมตร');
+        return;
+      }
+      var rawRow = ($('disc-row').value || '').trim();
+      var numRow = rawRow !== '' ? Number(rawRow) : null;
+      if (numRow != null && (!isFinite(numRow) || numRow < 0 || numRow > 500)) {
+        if (!quiet) alert('ความกว้างเขตทางโดยประมาณต้องอยู่ระหว่าง 0 ถึง 500 เมตร');
+        return;
+      }
       currentDisc.title = ($('disc-title').value || '').trim();
-      currentDisc.askingPrice = $('disc-price').value !== '' ? Number($('disc-price').value) : null;
+      currentDisc.askingPrice = numPrice;
       currentDisc.priceUnit = $('disc-price-unit').value || 'total';
       currentDisc.areaText = ($('disc-area').value || '').trim();
       currentDisc.sellerPhone = ($('disc-phone').value || '').trim();
       currentDisc.landCondition = $('disc-land-cond').value || '';
       currentDisc.constrStatus = $('disc-constr-status').value || '';
       currentDisc.roadSurface = $('disc-surface').value || '';
-      currentDisc.estCarriagewayM = $('disc-cw').value !== '' ? Number($('disc-cw').value) : null;
-      currentDisc.estRowM = $('disc-row').value !== '' ? Number($('disc-row').value) : null;
+      currentDisc.estCarriagewayM = numCw;
+      currentDisc.estRowM = numRow;
       currentDisc.note = ($('disc-note').value || '').trim();
       if (currentDisc.geometry && currentDisc.geometry.type === 'LineString') {
         currentDisc.lengthM = lineLenM(currentDisc.geometry.coordinates);
@@ -5254,14 +5274,20 @@
       if ($('disc-map-modal')) $('disc-map-modal').hidden = true;
     }
 
-    // Canvas pointer handling for pin / freehand draw / tap vertices / pan
+    // Canvas pointer handling for pin / freehand draw / tap vertices / pan (single active pointer prevents multi-touch jump lines)
     (function () {
       var canvas = $('disc-map-canvas');
       if (!canvas) return;
-      var dragStart = null, moved = false;
+      var dragStart = null, moved = false, activePointerId = null, activePointers = new Set();
       canvas.addEventListener('pointerdown', function (ev) {
         if (!currentDisc || !discMapView) return;
-        canvas.setPointerCapture(ev.pointerId);
+        activePointers.add(ev.pointerId);
+        if (activePointers.size > 1) {
+          discDrawingStroke = false; dragStart = null; activePointerId = null;
+          return;
+        }
+        activePointerId = ev.pointerId;
+        try { canvas.setPointerCapture(ev.pointerId); } catch (e) {}
         moved = false;
         if (currentDisc.kind === 'new_road_unit' && discDrawMode === 'free') {
           discDrawingStroke = true;
@@ -5269,13 +5295,13 @@
           if (!discTempGeom || discTempGeom.type !== 'LineString') discTempGeom = { type: 'LineString', coordinates: [pt] };
           else discTempGeom.coordinates.push(pt);
           updateDrawModeButtons();
-          renderDiscMapModal();
+          scheduleDiscMapRender();
         } else {
           dragStart = { x: ev.clientX, y: ev.clientY, lat: discMapView.lat, lng: discMapView.lng };
         }
       });
       canvas.addEventListener('pointermove', function (ev) {
-        if (!currentDisc || !discMapView) return;
+        if (!currentDisc || !discMapView || ev.pointerId !== activePointerId) return;
         if (discDrawingStroke && currentDisc.kind === 'new_road_unit' && discDrawMode === 'free') {
           var pt = screenToLngLat(ev.clientX, ev.clientY);
           var coords = discTempGeom.coordinates;
@@ -5296,31 +5322,36 @@
           scheduleDiscMapRender();
         }
       });
-      canvas.addEventListener('pointerup', function (ev) {
+      function endPointer(ev, cancelled) {
+        activePointers.delete(ev.pointerId);
+        if (ev.pointerId !== activePointerId) return;
+        activePointerId = null;
         if (discDrawingStroke) {
           discDrawingStroke = false;
-          if (discTempGeom && discTempGeom.type === 'LineString' && discTempGeom.coordinates.length > 3) {
+          if (!cancelled && discTempGeom && discTempGeom.type === 'LineString' && discTempGeom.coordinates.length > 3) {
             discTempGeom.coordinates = simplifyRoadLine(discTempGeom.coordinates, 0.000022);
           }
           updateDrawModeButtons();
-          renderDiscMapModal();
+          scheduleDiscMapRender();
           return;
         }
-        if (dragStart && !moved) {
+        if (!cancelled && dragStart && !moved) {
           var pt = screenToLngLat(ev.clientX, ev.clientY);
           if (currentDisc.kind === 'new_sale_parcel') {
             discTempGeom = { type: 'Point', coordinates: pt };
             updateDrawModeButtons();
-            renderDiscMapModal();
+            scheduleDiscMapRender();
           } else if (currentDisc.kind === 'new_road_unit' && discDrawMode === 'tap') {
             if (!discTempGeom || discTempGeom.type !== 'LineString') discTempGeom = { type: 'LineString', coordinates: [pt] };
             else discTempGeom.coordinates.push(pt);
             updateDrawModeButtons();
-            renderDiscMapModal();
+            scheduleDiscMapRender();
           }
         }
         dragStart = null;
-      });
+      }
+      canvas.addEventListener('pointerup', function (ev) { endPointer(ev, false); });
+      canvas.addEventListener('pointercancel', function (ev) { endPointer(ev, true); });
     })();
 
     // Bind buttons
@@ -5527,9 +5558,26 @@
         r.readAsDataURL(blob);
       });
     }
+    // Auto-save discovery draft on input so closing/navigating away never silently loses field notes
+    ['disc-title', 'disc-price', 'disc-price-unit', 'disc-area', 'disc-phone', 'disc-land-cond', 'disc-constr-status', 'disc-surface', 'disc-cw', 'disc-row', 'disc-note'].forEach(function (id) {
+      if (!$(id)) return;
+      var onChange = function () {
+        if (!currentDisc) return;
+        if (discAutoSaveTimer) clearTimeout(discAutoSaveTimer);
+        discAutoSaveTimer = setTimeout(function () { discAutoSaveTimer = null; saveCurrentDiscovery(false, true); }, 600);
+      };
+      $(id).addEventListener('input', onChange);
+      $(id).addEventListener('change', onChange);
+    });
+
     if ($('btn-disc-export')) $('btn-disc-export').onclick = function () {
+      if (discExportBusy) return;
       var list = Object.keys(discoveries).map(function (k) { return Object.assign({}, discoveries[k]); });
       if (!list.length) { alert('ยังไม่มีรายการพบใหม่หน้างานให้ส่งออก'); return; }
+      discExportBusy = true;
+      var expBtn = $('btn-disc-export');
+      if (expBtn) { expBtn.disabled = true; expBtn.textContent = 'กำลังเตรียมไฟล์…'; }
+      var missingOriginals = 0;
       openPhotoDb().then(function (db) {
         var tasks = list.map(function (d) {
           if (!db) return Promise.resolve(d);
@@ -5548,12 +5596,12 @@
                   var oReq = tx.objectStore('originals').get(p.id);
                   oReq.onsuccess = function () {
                     var orig = oReq.result;
-                    if (!orig || !orig.blob) { resP(null); return; }
+                    if (!orig || !orig.blob) { missingOriginals++; resP(null); return; }
                     blobToDataUrl(orig.blob).then(function (dataUrl) {
                       resP({ filename: p.filename, captureKind: p.captureKind || 'field', takenAt: p.takenAt || '', gpsLat: p.gpsLat, gpsLng: p.gpsLng, gpsAccuracyM: p.gpsAccuracyM, locationSource: p.locationSource || 'none', reviewer: p.reviewer || d.reviewer || '', deviceId: getDeviceId(), dataUrl: dataUrl });
-                    }, function () { resP(null); });
+                    }, function () { missingOriginals++; resP(null); });
                   };
-                  oReq.onerror = function () { resP(null); };
+                  oReq.onerror = function () { missingOriginals++; resP(null); };
                 });
               })).then(function (photos) {
                 d.photos = photos.filter(Boolean);
@@ -5563,7 +5611,7 @@
             req.onerror = function () { resolve(d); };
           });
         });
-        Promise.all(tasks).then(function (outList) {
+        return Promise.all(tasks).then(function (outList) {
           var MAX_PART_CHARS = 24 * 1024 * 1024;
           var chunks = [[]], curChars = 0;
           for (var ci = 0; ci < outList.length; ci++) {
@@ -5600,7 +5648,15 @@
             a.remove();
             setTimeout(function () { try { URL.revokeObjectURL(a.href); } catch (e) {} }, 3000);
           });
+          if (missingOriginals > 0) {
+            alert('คำเตือน: มีภาพต้นฉบับหายไป ' + missingOriginals + ' ภาพ ไม่สามารถรวมในไฟล์ส่งออกได้ กรุณาตรวจสอบก่อนล้างข้อมูล');
+          }
         });
+      }).catch(function (err) {
+        alert('ส่งออกรายการพบใหม่ไม่สำเร็จ: ' + (err && err.message ? err.message : err));
+      }).finally(function () {
+        discExportBusy = false;
+        if (expBtn) { expBtn.disabled = false; expBtn.textContent = '📤 ส่งออกพบใหม่'; }
       });
     };
 
