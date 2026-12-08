@@ -84,9 +84,9 @@
   .photo-card-acts .del-btn { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
   .sticky-save { position: sticky; bottom: 0; background: #e2e8f0; border-top: 1.5px solid #94a3b8; box-shadow: 0 -4px 12px rgba(15,23,42,0.12); padding: 8px 10px calc(22px + env(safe-area-inset-bottom, 0px)); margin: 12px -13px -13px; border-radius: 0 0 12px 12px; display: flex; flex-direction: column; gap: 6px; z-index: 15; }
   .sticky-save-row { display: flex; gap: 6px; }
-  .sticky-save-row .btn { flex: 1; min-height: 34px; padding: 6px 6px; font-size: 13px; border-radius: 8px; white-space: nowrap; }
-  .sticky-nav-row { display: flex; gap: 4px; flex-wrap: nowrap; }
-  .sticky-nav-row .btn { flex: 1 1 auto; min-height: 30px; padding: 4px 5px; font-size: 11.5px; border-radius: 7px; white-space: nowrap; }
+  .sticky-save-row .btn { flex: 1; min-height: 44px; padding: 6px 6px; font-size: 13px; border-radius: 8px; white-space: nowrap; }
+  .sticky-nav-row { display: flex; gap: 4px; flex-wrap: wrap; }
+  .sticky-nav-row .btn { flex: 1 1 auto; min-height: 44px; padding: 4px 5px; font-size: 11.5px; border-radius: 7px; white-space: nowrap; }
   [hidden] { display: none !important; }
   @media (min-width: 720px) {
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -107,13 +107,13 @@
   #overview-map, #mini-map { height: clamp(280px, 58vh, 620px); height: clamp(280px, 58svh, 620px); }
   .map-layer-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 2px 6px; margin-top: 6px; }
   .map-layer-controls legend { font-size: 11.5px; }
-  .map-layer-controls label { min-height: 30px; font-size: 11px; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; margin: 0; }
+  .map-layer-controls label { min-height: 44px; font-size: 11px; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; margin: 0; }
   .legend-sale-tag { position: relative; display: inline-block; width: 15px; height: 10px; background: #6d28d9; clip-path: polygon(0 0, 68% 0, 100% 50%, 68% 100%, 0 100%); }
   .legend-sale-tag::after { content: ''; position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; top: 3.5px; right: 4px; }
   .map-layer-controls .btn { margin-left: auto; }
   .map-layer-actions { flex: 1 0 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0 4px; }
-  .map-layer-controls #btn-app-refresh { margin-left: 0; flex: 0 0 auto; min-height: 28px; min-width: 32px; padding: 2px 8px; font-size: 14px; line-height: 1; border-radius: 6px; }
-  #switch-survey-kind { margin-left: auto; flex: 0 0 auto; white-space: nowrap; min-height: 26px; padding: 3px 7px; font-size: 11px; border-radius: 6px; }
+  .map-layer-controls #btn-app-refresh { margin-left: 0; flex: 0 0 auto; min-height: 44px; min-width: 44px; padding: 2px 8px; font-size: 14px; line-height: 1; border-radius: 6px; }
+  #switch-survey-kind { margin-left: auto; flex: 0 0 auto; white-space: nowrap; min-height: 44px; padding: 3px 7px; font-size: 11px; border-radius: 6px; }
   .aerial-modal { position: fixed; inset: 0; z-index: 200; background: #0f172a; touch-action: none; }
   #aerial-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   .aerial-ctrl-top { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 6px; z-index: 201; }
@@ -145,7 +145,7 @@
   .map-pick-banner { flex-wrap: wrap; background: #fff1f2; color: #881337; border-top: 3px solid #ff3b30; }
   #map-pick-text { flex: 1 1 150px; overflow-wrap: anywhere; }
   .map-ctrl-left { right: 52px; }
-  .map-ctrl-btn { min-height: 40px; font-size: 12px; padding: 4px 7px; }
+  .map-ctrl-btn { min-width: 44px; min-height: 44px; font-size: 12px; padding: 4px 7px; }
   @media (min-width: 768px) { #overview-map, #mini-map { height: clamp(380px, 64vh, 720px); height: clamp(380px, 64svh, 720px); } }
   @media (max-height: 500px) and (orientation: landscape) {
     header { position: relative; }
@@ -154,7 +154,7 @@
 
 
   .mobile-tools-menu { flex: 0 0 auto; }
-  .mobile-tools-menu > summary { list-style: none; display: flex; align-items: center; justify-content: center; min-height: 34px; min-width: 34px; padding: 4px 6px; border: 1px solid #8bc9b5; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700; }
+  .mobile-tools-menu > summary { list-style: none; display: flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 4px 6px; border: 1px solid #8bc9b5; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700; }
   .mobile-tools-menu > summary::-webkit-details-marker { display: none; }
   .menu-close-label { display: none; }
   .mobile-tools-menu[open] > summary { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); right: 12px; z-index: 102; background: #0f4c3a; }
@@ -229,7 +229,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v111</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v112</div>
       </nav>
     </details>
     </div>
@@ -1734,6 +1734,23 @@
     if(!db)throw Error('เปิดที่เก็บข้อมูลเพื่อทำการกู้คืนต่อไม่สำเร็จ');
     await finishPendingRestore(db);
   }
+  async function commitStorageChange(db, values, write) {
+    if(hasPendingRestore()) throw Error('มีงานกู้คืนค้าง กรุณาเปิดแอปใหม่ก่อนเปลี่ยนข้อมูล');
+    localStorage.setItem(restoreMarker,'pending');
+    try {
+      await new Promise(function(resolve,reject) {
+        var tx=db.transaction(['photos','originals','exports'],'readwrite');
+        tx.oncomplete=resolve;
+        tx.onabort=tx.onerror=function(){reject(tx.error || Error('ที่เก็บข้อมูลปฏิเสธการเปลี่ยนชุดงาน'));};
+        try {
+          write(tx);
+          tx.objectStore('exports').put({id:restoreRecord,values:values});
+        } catch(e) {try{tx.abort();}catch(ignore){} reject(e);}
+      });
+    } catch(e) {localStorage.removeItem(restoreMarker);throw e;}
+    try { await finishPendingRestore(db); }
+    catch(e) { throw Error('การเปลี่ยนชุดงานยังไม่ครบ กรุณาเปิดแอปใหม่เพื่อดำเนินการต่อ: '+e.message); }
+  }
   async function prepare() {
     await mobilePhotos.restore();
     if (mobilePhotos.isBusy() || gdriveBusy || packImportBusy) throw Error('กรุณารอให้งานภาพ นำเข้าชุดงาน หรือ Drive เสร็จก่อนสำรอง');
@@ -1822,17 +1839,11 @@
         var prevDiscs={};try{var rawD=localStorage.getItem(discKey);if(rawD)prevDiscs=JSON.parse(rawD)||{};}catch(e){}
         values[discKey]=JSON.stringify(Object.assign({},prevDiscs,incomingDiscs));
       }
-      localStorage.setItem(restoreMarker,'pending');
-      try {
-        await new Promise(function(resolve,reject){var tx=db.transaction(['photos','originals','exports'],'readwrite');
-          var st=tx.objectStore('exports');st.put({id:'pack:primary',data:data.primaryPack});if(data.companionPack)st.put({id:'pack:companion',data:data.companionPack});else st.delete('pack:companion');
-          st.put({id:restoreRecord,values:values});
-          st.put({id:'overlay:grid4000',data:(data.overlays || {}).grid4000 || []});st.put({id:'overlay:excludedUnits',data:(data.overlays || {}).excludedUnits || []});
-          for(var ph of prepared){tx.objectStore('photos').put(ph.metadata);tx.objectStore('originals').put({id:ph.metadata.id,blob:ph.blob});}
-          tx.oncomplete=resolve;tx.onerror=tx.onabort=function(){reject(tx.error || Error('กู้คืนไม่สำเร็จ ข้อมูลเดิมยังอยู่'));};});
-      } catch(e) {localStorage.removeItem(restoreMarker);throw e;}
-      try { await finishPendingRestore(db); }
-      catch(e) { throw Error('กู้คืนภาพแล้ว แต่ข้อมูลสำรวจยังรอเขียนลงเครื่อง กรุณาเปิดแอปใหม่เพื่อกู้คืนต่อ: '+e.message); }
+      await commitStorageChange(db,values,function(tx){
+        var st=tx.objectStore('exports');st.put({id:'pack:primary',data:data.primaryPack});if(data.companionPack)st.put({id:'pack:companion',data:data.companionPack});else st.delete('pack:companion');
+        st.put({id:'overlay:grid4000',data:(data.overlays || {}).grid4000 || []});st.put({id:'overlay:excludedUnits',data:(data.overlays || {}).excludedUnits || []});
+        for(var ph of prepared){tx.objectStore('photos').put(ph.metadata);tx.objectStore('originals').put({id:ph.metadata.id,blob:ph.blob});}
+      });
       // The transaction has committed. UI setup is synchronous and must not treat this restore as another pending job.
       localBackupBusy=false;companionPack=null;currentUnit=null;
       overlayGrid4000=(data.overlays || {}).grid4000 || [];overlayExcludedUnits=(data.overlays || {}).excludedUnits || [];
@@ -1845,7 +1856,7 @@
     } finally {localBackupBusy=hasPendingRestore();}
   }
   function hasPendingRestore(){try{return localStorage.getItem(restoreMarker)!==null;}catch(e){return false;}}
-  return {prepare,preparePart,restore,recoverPendingRestore,hasPendingRestore,reset:function(){release();plan=null;requested={};}};
+  return {prepare,preparePart,restore,commitStorageChange,recoverPendingRestore,hasPendingRestore,reset:function(){release();plan=null;requested={};}};
 })((function createLocalBackupTools(tools) {
   const format = 'mobile-survey-backup-v2';
   const hashJson = value => tools.sha(new Blob([JSON.stringify(value)]));
@@ -2175,33 +2186,49 @@
       seen[u.id] = true;
     }
   }
+  function workspaceResetValues(state, includeReviewer) {
+    var changes = {};
+    for (var i = 0; i < localStorage.length; i++) {
+      var key = localStorage.key(i);
+      if (key === COMPANION_KEY || key === PACK_KEY || (includeReviewer && key === REVIEWER_KEY) ||
+          key.indexOf(SURVEY_PREFIX) === 0 || key.indexOf(DISCOVERY_PREFIX) === 0 ||
+          key.indexOf('road_mobile_last_export_v1_') === 0) changes[key] = null;
+    }
+    changes[PACK_STATE_KEY] = JSON.stringify(state);
+    return changes;
+  }
+  async function commitWorkspaceChange(state, primary, companion) {
+    localBackupBusy = true;
+    try {
+      var db = await openPhotoDb();
+      if (!db) throw new Error('เปิดที่เก็บข้อมูลไม่ได้ จึงยังไม่ลบข้อมูลเดิม');
+      var changes = workspaceResetValues(state, !primary);
+      await mobileBackup.commitStorageChange(db, changes, function (tx) {
+        tx.objectStore('photos').clear();
+        tx.objectStore('originals').clear();
+        var store = tx.objectStore('exports');
+        store.clear();
+        if (primary) store.put({ id: 'pack:primary', data: primary });
+        if (companion) store.put({ id: 'pack:companion', data: companion });
+      });
+      if (autoSaveTimer) clearTimeout(autoSaveTimer);
+      autoSaveTimer = null;
+      draftNeedsSave = false;
+    } finally {
+      localBackupBusy = mobileBackup.hasPendingRestore();
+    }
+  }
   function clearMobileData(cb) {
-    if(mobilePhotos.isBusy() || gdriveBusy || packImportBusy){cb(new Error('กรุณารอให้บันทึกภาพ นำเข้า ส่งออก หรือทำงานกับ Drive เสร็จก่อน'));return;}
-    if (autoSaveTimer) clearTimeout(autoSaveTimer);
-    autoSaveTimer = null;
-    openPhotoDb().then(function (db) {
-      function finish() {
-        try {
-          var keys = [];
-          for (var i = 0; i < localStorage.length; i++) {
-            var key = localStorage.key(i);
-            if (key === COMPANION_KEY || key === PACK_KEY || key === PACK_STATE_KEY || key === REVIEWER_KEY || key.indexOf(SURVEY_PREFIX) === 0 || key.indexOf(DISCOVERY_PREFIX) === 0 || key.indexOf('road_mobile_last_export_v1_') === 0) keys.push(key);
-          }
-          keys.forEach(function (key) { localStorage.removeItem(key); });
-          mobilePhotos.reset();
-          mobileBackup.reset();
-          cb(null);
-        } catch (e) { cb(new Error('ล้างข้อมูลในเครื่องไม่สำเร็จ: ' + e.message)); }
-      }
-      if (!db) { finish(); return; }
-      try {
-        var tx = db.transaction(['photos','originals','exports'], 'readwrite');
-        tx.objectStore('photos').clear(); tx.objectStore('originals').clear(); tx.objectStore('exports').clear();
-        tx.oncomplete = finish;
-        tx.onerror = function () { cb(new Error('ล้างภาพเก่าไม่สำเร็จ')); };
-        tx.onabort = function () { cb(new Error('ล้างภาพเก่าไม่สำเร็จ')); };
-      } catch (e) { cb(new Error('ล้างภาพเก่าไม่สำเร็จ: ' + e.message)); }
-    });
+    if (mobilePhotos.isBusy() || gdriveBusy || packImportBusy) {
+      cb(new Error('กรุณารอให้งานภาพ นำเข้า ส่งออก หรือ Drive เสร็จก่อน'));
+      return;
+    }
+    var state = { mode: 'cleared', embeddedPackId: (EMBEDDED_PACK && EMBEDDED_PACK.packId) || '' };
+    commitWorkspaceChange(state).then(function () {
+      mobilePhotos.reset();
+      mobileBackup.reset();
+      cb(null);
+    }, function (error) { cb(new Error('ล้างข้อมูลในเครื่องไม่สำเร็จ: ' + error.message)); });
   }
   async function replaceImportedPacks(primary, companion) {
     validatePack(primary);
@@ -2211,35 +2238,7 @@
       if (!sameScope(primary, companion) || salesPack(primary) === salesPack(companion) || companion.units.some(function(u) { return ids.has(u.id); })) throw new Error('สองไฟล์ต้องเป็นชุดหน่วยและชุดแปลงของสำนักงานเดียวกัน โดยรหัสรายการไม่ซ้ำกัน');
     }
     if (mobilePhotos.isBusy() || gdriveBusy) throw new Error('กรุณารอให้เก็บภาพหรือส่งไฟล์เสร็จก่อนนำเข้า JSON');
-    var db = await openPhotoDb();
-    if (!db) throw new Error('เปิดที่เก็บข้อมูลไม่ได้ จึงยังไม่นำเข้าหรือลบข้อมูลเดิม');
-    if (mobilePhotos.isBusy() || gdriveBusy) throw new Error('มีงานภาพหรือ Drive เริ่มทำงาน กรุณารอให้เสร็จก่อนนำเข้า JSON');
-    var oldMarker = localStorage.getItem(PACK_STATE_KEY);
-    // Only a small state marker is stored in localStorage; new packs and photo
-    // deletion share one IndexedDB transaction. No backup files are produced.
-    localStorage.setItem(PACK_STATE_KEY, JSON.stringify({mode:'manual',storage:'idb',packId:primary.packId || ''}));
-    try {
-      await new Promise(function(resolve,reject) {
-        var tx = db.transaction(['photos','originals','exports'], 'readwrite');
-        tx.objectStore('photos').clear(); tx.objectStore('originals').clear();
-        var st = tx.objectStore('exports'); st.clear();
-        st.put({id:'pack:primary',data:primary});
-        if (companion) st.put({id:'pack:companion',data:companion});
-        tx.oncomplete = resolve;
-        tx.onerror = tx.onabort = function() { reject(new Error('นำเข้า JSON ไม่สำเร็จ ที่เก็บข้อมูลปฏิเสธการเปลี่ยนชุดงาน')); };
-      });
-    } catch (error) {
-      try { if (oldMarker === null) localStorage.removeItem(PACK_STATE_KEY); else localStorage.setItem(PACK_STATE_KEY, oldMarker); } catch (ignore) {}
-      throw error;
-    }
-    if (autoSaveTimer) clearTimeout(autoSaveTimer);
-    autoSaveTimer = null; draftNeedsSave = false;
-    var keys=[];
-    for(var i=0;i<localStorage.length;i++) {
-      var key=localStorage.key(i);
-      if(key===PACK_KEY || key===COMPANION_KEY || key.indexOf(SURVEY_PREFIX)===0 || key.indexOf(DISCOVERY_PREFIX)===0 || key.indexOf('road_mobile_last_export_v1_')===0) keys.push(key);
-    }
-    keys.forEach(function(key) { localStorage.removeItem(key); });
+    await commitWorkspaceChange({ mode: 'manual', storage: 'idb', packId: primary.packId || '' }, primary, companion);
     pack=null; companionPack=null; surveys={}; companionSurveyCache={}; currentUnit=null;
     overlayGrid4000=[]; overlayExcludedUnits=[]; photoCountsByUnit={};
     mobilePhotos.reset();
@@ -4800,12 +4799,6 @@
     }
     clearMobileData(function (error) {
       if (error) { alert(error.message); return; }
-      try {
-        localStorage.setItem(PACK_STATE_KEY, JSON.stringify({
-          mode: 'cleared',
-          embeddedPackId: (EMBEDDED_PACK && EMBEDDED_PACK.packId) ? EMBEDDED_PACK.packId : ''
-        }));
-      } catch (e) {}
       pack = null;
       companionPack = null;
       overlayGrid4000 = [];
