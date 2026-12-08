@@ -123,8 +123,6 @@
   .aerial-layers label { display: inline-flex; align-items: center; gap: 4px; margin: 0; color: #fff; font-size: 11.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
   .aerial-layers input { width: auto; min-height: auto; margin: 0; accent-color: #22c55e; }
 .head-right-group { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; }
-.head-refresh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; min-width: 34px; padding: 4px 6px; border: 1px solid #8bc9b5; border-radius: 8px; background: transparent; color: #fff; font-size: 15px; line-height: 1; cursor: pointer; flex: 0 0 auto; }
-.head-refresh-btn:active { background: rgba(255,255,255,0.16); }
 .backup-head-badge { display: inline-flex; align-items: center; gap: 3px; padding: 4px 8px; min-height: 34px; border-radius: 999px; border: 1.5px solid #fcd34d; background: #fef3c7; color: #92400e; font: 700 11.5px/1.1 inherit; cursor: pointer; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,0.2); }
 .backup-head-badge[hidden] { display: none !important; }
 @media (max-width: 520px) { .backup-head-badge .bh-label { display: none; } .backup-head-badge { padding: 4px 7px; } }
@@ -229,7 +227,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v108</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v109</div>
       </nav>
     </details>
     </div>
@@ -291,7 +289,6 @@
       </div>
       <fieldset class="map-layer-controls">
         <legend>แสดงชั้นข้อมูล</legend>
-        <button type="button" class="btn btn-sec btn-sm" id="btn-app-refresh" title="รีเฟรชหน้าเว็บ">🔄 รีเฟรช</button>
         <label><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
         <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #67e8f9;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
         <label><input type="checkbox" id="layer-discoveries" checked> <span class="legend-sale-tag" aria-hidden="true"></span> แปลงขาย <span style="display:inline-block;width:10px;border-top:3px solid #d946ef" aria-hidden="true"></span> ถนนใหม่</label>
@@ -302,6 +299,9 @@
         <label><input type="checkbox" id="layer-gps" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff;box-shadow:0 0 0 1px #94a3b8;vertical-align:middle" aria-hidden="true"></span> GPS ฉัน</label>
         <button type="button" class="btn btn-sm" id="switch-survey-kind">สลับรายการ</button>
       </fieldset>
+      <div class="map-quick-actions" style="display:flex;align-items:center;gap:8px;margin:6px 0 2px;">
+        <button type="button" class="btn btn-sec btn-sm" id="btn-app-refresh" title="รีเฟรชหน้าเว็บ" style="min-height:32px;padding:4px 10px;font-size:12.5px;">🔄 รีเฟรชหน้าเว็บ</button>
+      </div>
       <p class="muted" id="joint-pack-status" role="status"></p>
       <div class="map-legend">
         <span><i class="lg-dot" style="background:#ff3b30;border-color:#fff;"></i>กำลังเลือก (ขอบแดง)</span>
