@@ -229,7 +229,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v112</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v113</div>
       </nav>
     </details>
     </div>
@@ -4700,6 +4700,16 @@
     var missing=Array.isArray(manifest)?manifest.filter(function(ph){return !existSet.has(ph.unitId+'|'+ph.filename);}).length:null;
     return { restored: restored, skipped: skipped, unmatched: unmatched, missing:missing };
   }
+  function gdriveRestoreSummary(hasJson, jsonStats, phStats) {
+    var complete = Boolean(hasJson && jsonStats && phStats.missing === 0 && phStats.unmatched === 0 && !jsonStats.unmatched);
+    var details = 'ภาพใหม่ ' + phStats.restored + ' ภาพ' + (phStats.skipped ? ' · มีอยู่แล้ว ' + phStats.skipped + ' ภาพ' : '')
+      + (phStats.unmatched ? ' · จับคู่หน่วยไม่ได้ ' + phStats.unmatched + ' ภาพ' : '')
+      + (jsonStats && jsonStats.unmatched ? ' · ผลสำรวจไม่ตรงชุดงาน ' + jsonStats.unmatched + ' รายการ' : '')
+      + (phStats.missing > 0 ? ' · ขาดตามบัญชีสำรอง ' + phStats.missing + ' ภาพ' : '')
+      + (phStats.missing === null ? ' · ไม่มีบัญชีภาพให้ยืนยันความครบ' : '')
+      + (!hasJson ? ' · ไม่พบไฟล์ข้อมูลผลสำรวจ' : '');
+    return { complete: complete, message: (complete ? '✓ กู้คืนจาก Drive ครบตามบัญชีสำรอง: ' : '⚠️ กู้คืนได้บางส่วนหรือยังยืนยันความครบไม่ได้: ') + details };
+  }
   if (typeof window !== 'undefined') {
     window.uploadExportZipToGdrive = async function (blob, filename) {
       if (!blob || !blob.size) throw new Error('ไม่พบไฟล์ ZIP');
@@ -4721,6 +4731,7 @@
     if (gdriveBusy || mobilePhotos.isBusy() || packImportBusy) { setGdriveStatus('กรุณารอให้งานปัจจุบันเสร็จก่อนกู้คืน'); return; }
     if (!flushAutoSave()) { alert('บันทึกร่างปัจจุบันไม่สำเร็จ จึงยังไม่เริ่มกู้คืน'); return; }
     gdriveBusy = true;
+    var driveRestoreApplied = false;
     setGdriveStatus('กำลังค้นหาข้อมูลและภาพใน Google Drive…');
     requestGdriveToken(true).then(async function () {
       gdriveFolderCache = Object.create(null);
@@ -4739,7 +4750,9 @@
         jsonStats=restoreBackupJsonText(text);
         if (jsonStats === null) { setGdriveStatus('ยกเลิกกู้คืน ข้อมูลเดิมยังอยู่'); return; }
         if(!jsonStats) throw new Error('กู้คืน JSON ไม่สำเร็จ จึงยังไม่แจ้งว่ากู้คืนครบ');
+        driveRestoreApplied = true;
       }
+      driveRestoreApplied = true;
       var phStats = await restorePhotosFromGdrive(branchId,hasJson?JSON.parse(text).photoMetadata:null);
       refreshPhotoCounts(function () { renderList(); drawOverviewMap(); if (currentUnit) renderUnitPhotos(currentUnit.id); });
       closeToolsMenu();
@@ -4747,12 +4760,14 @@
         setGdriveStatus('ไม่พบข้อมูลหรือภาพของสาขา ' + pack.branch + ' ใน Google Drive นี้');
         alert('ไม่พบข้อมูลหรือภาพของสาขา ' + pack.branch + ' ใน Google Drive ของบัญชีนี้');
       } else {
-        setGdriveStatus('กู้คืนรายการที่พบจาก Drive แล้ว · ภาพใหม่ ' + phStats.restored + ' ภาพ' + (phStats.unmatched ? ' · มีภาพจับคู่ไม่ได้ '+phStats.unmatched+' ภาพ' : '') + (jsonStats && jsonStats.unmatched ? ' · มีผลสำรวจที่ไม่ตรงชุดงาน '+jsonStats.unmatched+' รายการ' : '') + (phStats.missing>0?' · ภาพที่ขาดตามบัญชีสำรอง '+phStats.missing+' ภาพ':phStats.missing===null?' · ไฟล์สำรองรุ่นเก่า ไม่มีบัญชีภาพสำหรับยืนยันความครบ':'') + ' · ตรวจจำนวนเทียบต้นฉบับก่อนใช้งาน');
-        alert('✓ กู้คืนภาพจาก Google Drive เข้าแอปสำเร็จ ' + phStats.restored + ' ภาพ' + (phStats.skipped ? (' · มีอยู่แล้ว ' + phStats.skipped + ' ภาพ') : '') + (phStats.unmatched ? (' · จับคู่หน่วยไม่ได้ ' + phStats.unmatched + ' ภาพ') : '') + (phStats.missing > 0 ? (' · ขาดตามบัญชีสำรอง ' + phStats.missing + ' ภาพ') : ''));
+        var summary = gdriveRestoreSummary(hasJson, jsonStats, phStats);
+        setGdriveStatus(summary.message);
+        alert(summary.message);
       }
     }).catch(function (e) {
-      setGdriveStatus('กู้คืนไม่สำเร็จ: ' + (e && e.message ? e.message : ''));
-      alert('กู้คืนจาก Google Drive ไม่สำเร็จ: ' + (e && e.message ? e.message : ''));
+      var errorMessage = (driveRestoreApplied ? 'กู้คืนถูกขัดจังหวะ อาจมีข้อมูลหรือภาพบางส่วนในเครื่อง กรุณาเปิดกู้คืนซ้ำและตรวจจำนวน: ' : 'กู้คืนจาก Google Drive ไม่สำเร็จ: ') + (e && e.message ? e.message : '');
+      setGdriveStatus(errorMessage);
+      alert(errorMessage);
     }).finally(function () { gdriveBusy = false; });
   };
   $('btn-load-pack-toggle').onclick = function () { closeToolsMenu(); $('pack-loader-card').hidden = !$('pack-loader-card').hidden; if (!$('pack-loader-card').hidden) window.scrollTo(0,0); };
