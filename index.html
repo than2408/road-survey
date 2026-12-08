@@ -229,7 +229,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v117</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v118</div>
       </nav>
     </details>
     </div>
@@ -1761,25 +1761,36 @@
       status('กำลังตรวจข้อมูลและบัญชีภาพ…');
       var records=Object.assign({},companionSurveyCache || {},surveys || {});
       var discRecords=(typeof getDiscoveriesSnapshot==='function') ? getDiscoveriesSnapshot() : {};
+      // A restored older ZIP, a pack swap, or another open tab can leave records and
+      // photos for units that are no longer in this pack. They cannot be exported, but
+      // they must never block the whole backup: exclude and report them instead.
+      var packUnits={};
+      [pack,companionPack].filter(Boolean).forEach(function(p){p.units.forEach(function(u){packUnits[u.id]=u;});});
+      var outOfPackRecords=0;
+      Object.keys(records).forEach(function(id){if(!packUnits[id]){delete records[id];outOfPackRecords++;}});
       var data={primaryPack:pack,companionPack:companionPack || null,
         surveys:records,reviewer:localStorage.getItem(REVIEWER_KEY) || '',exportedAt:new Date().toISOString(),
         overlays:{grid4000:overlayGrid4000 || [],excludedUnits:overlayExcludedUnits || []}};
       if(Object.keys(discRecords).length) data.discoveries=discRecords;
       var all=await mobilePhotos.catalog(), photos=[];
+      var outOfPackPhotos=0, otherBranchPhotos=0;
       for(var ph of all) {
         var match=findPackUnitById(ph.unitId) || (typeof findDiscoveryById==='function' ? findDiscoveryById(ph.unitId) : null);
-        if(ph.branch && ph.branch!==pack.branch) continue;
-        if(!match) { if(ph.branch===pack.branch)throw Error('พบภาพที่ไม่ตรงชุดงาน: '+ph.filename);continue; }
+        if(ph.branch && ph.branch!==pack.branch) { otherBranchPhotos++; continue; }
+        if(!match) { outOfPackPhotos++; continue; }
         photos.push(Object.assign({},ph,{branch:pack.branch}));
       }
+      var excludedNote=(outOfPackRecords||outOfPackPhotos||otherBranchPhotos)
+        ? ' · ข้าม '+outOfPackRecords+' รายการ และ '+(outOfPackPhotos+otherBranchPhotos)+' ภาพที่ไม่อยู่ในชุดงานนี้ (ไม่ถูกเก็บใน ZIP แต่ยังอยู่ในเครื่อง)'
+        : '';
       var totalRecs=Object.keys(records).length+Object.keys(discRecords).length;
-      if(!totalRecs && !photos.length)throw Error('ยังไม่มีผลสำรวจหรือภาพให้สำรอง');
-      plan=await tools.plan(data,photos);requested={};release();
+      if(!totalRecs && !photos.length)throw Error('ยังไม่มีผลสำรวจหรือภาพของชุดงานนี้ให้สำรอง'+excludedNote);
+      plan=await tools.plan(data,photos);plan.excludedNote=excludedNote;requested={};release();
       var box=$('local-backup-files');box.hidden=false;box.innerHTML='';
-      status('ข้อมูล '+Object.keys(records).length+' รายการ'+(Object.keys(discRecords).length?(' · พบใหม่ '+Object.keys(discRecords).length+' รายการ'):'')+' · ภาพจริง '+photos.length+' ภาพ · ZIP '+plan.parts.length+' ชุด ต้องบันทึกให้ครบ');
+      status('ข้อมูล '+Object.keys(records).length+' รายการ'+(Object.keys(discRecords).length?(' · พบใหม่ '+Object.keys(discRecords).length+' รายการ'):'')+' · ภาพจริง '+photos.length+' ภาพ · ZIP '+plan.parts.length+' ชุด ต้องบันทึกให้ครบ'+excludedNote);
       plan.parts.forEach(function(_,i){var b=document.createElement('button');b.type='button';b.className='btn btn-sec btn-sm';b.textContent='เตรียม ZIP '+(i+1)+'/'+plan.parts.length;b.onclick=function(){preparePart(i).catch(function(e){alert(e.message);});};box.appendChild(b);});
       var done=document.createElement('button');done.type='button';done.className='btn btn-sec btn-sm';done.textContent='ตรวจไฟล์ในเครื่องแล้ว ครบทุกชุด';
-      done.onclick=function(){if(plan.parts.some(function(_,i){return !requested[i];})){alert('ยังไม่ได้กดบันทึกหรือแชร์ ZIP ครบทุกชุด');return;}if(confirm('ตรวจใน Files/Downloads แล้วว่ามี ZIP ครบ '+plan.parts.length+' ชุดใช่หรือไม่?')){markBackupDoneNow();status('ยืนยันเก็บ ZIP ครบ '+plan.parts.length+' ชุดแล้ว · ควรทดลองกู้คืนก่อนล้างข้อมูล');}};
+      done.onclick=function(){var note=plan.excludedNote||'';if(plan.parts.some(function(_,i){return !requested[i];})){alert('ยังไม่ได้กดบันทึกหรือแชร์ ZIP ครบทุกชุด');return;}if(confirm('ตรวจใน Files/Downloads แล้วว่ามี ZIP ครบ '+plan.parts.length+' ชุดใช่หรือไม่?'+(note?'\n\nหมายเหตุ: ZIP นี้ไม่รวมข้อมูล'+note.replace(/^ · /,'')+'' :''))){markBackupDoneNow();status('ยืนยันเก็บ ZIP ครบ '+plan.parts.length+' ชุดแล้ว · ควรทดลองกู้คืนก่อนล้างข้อมูล'+note);}};
       box.appendChild(done);
     } finally {localBackupBusy=false;}
     await preparePart(0);
@@ -1800,7 +1811,7 @@
         if(navigator.canShare({files:[file]})){var share=document.createElement('button');share.type='button';share.className='btn btn-sec';share.textContent='แชร์ ZIP / บันทึกไปยัง Files';
           share.onclick=async function(){try{await navigator.share({files:[file]});requested[index]=true;}catch(e){if(e.name!=='AbortError')alert('แชร์ไม่ได้ กรุณากดบันทึก ZIP แทน: '+e.message);}};box.appendChild(share);}
       }
-      status('ZIP '+(index+1)+' พร้อมแล้ว กด “บันทึก ZIP” เพื่อเก็บข้อมูลและภาพจริงลงเครื่อง');
+      status('ZIP '+(index+1)+' พร้อมแล้ว กด “บันทึก ZIP” เพื่อเก็บข้อมูลและภาพจริงลงเครื่อง'+(plan.excludedNote||''));
       $('mobile-tools-menu').setAttribute('open','');
       if(box.scrollIntoView)box.scrollIntoView({block:'center',behavior:'smooth'});
     } finally {localBackupBusy=false;}
@@ -2110,9 +2121,28 @@
   function persistSurveys() {
     vectorCacheRev++;
     try {
+      var key = surveyKey();
+      // Another open tab can save a different unit while this tab holds an older
+      // in-memory snapshot. Merge by updatedAt instead of replacing the whole key,
+      // otherwise the other tab's record vanishes with no warning.
+      var merged = Object.assign({}, surveys);
+      var latest = null;
+      try { latest = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { latest = null; }
+      if (latest && typeof latest === 'object' && !Array.isArray(latest)) {
+        Object.keys(latest).forEach(function (id) {
+          var incoming = latest[id];
+          if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) return;
+          var current = merged[id];
+          if (!current) { merged[id] = incoming; return; }
+          var currentMs = Date.parse(current.updatedAt || current.surveyedAt || '') || 0;
+          var incomingMs = Date.parse(incoming.updatedAt || incoming.surveyedAt || '') || 0;
+          if (incomingMs > currentMs) merged[id] = incoming;
+        });
+      }
+      surveys = merged;
       var value = JSON.stringify(surveys);
-      localStorage.setItem(surveyKey(), value);
-      var ok = localStorage.getItem(surveyKey()) === value;
+      localStorage.setItem(key, value);
+      var ok = localStorage.getItem(key) === value;
       if (ok && typeof refreshBackupReminder === 'function') refreshBackupReminder();
       if (ok && typeof scheduleGdriveJsonSync === 'function') scheduleGdriveJsonSync();
       return ok;
@@ -4858,7 +4888,6 @@
       form.append('metadata', new Blob([JSON.stringify({ name: filename || 'export.zip', parents: [exportsId] })], { type: 'application/json' }));
       form.append('file', blob);
       await gdriveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: form });
-      markBackupDoneNow();
       alert('✓ ส่งไฟล์ ' + (filename || 'ZIP') + ' ขึ้น Google Drive (RoadSurvey_Backup/' + branch + '/exports/) เรียบร้อยแล้ว');
     };
   }
