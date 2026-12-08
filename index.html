@@ -229,7 +229,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v116</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v117</div>
       </nav>
     </details>
     </div>
@@ -4777,17 +4777,21 @@
     }
     var stageIds = [], restored = 0, skipped = 0;
     for (var index = 0; index < data.photoMetadata.length; index++) {
-      var meta = data.photoMetadata[index], key = meta.unitId + '|' + meta.filename, local = byKey.get(key) || [], matching = false, replaceId = '';
+      var meta = data.photoMetadata[index], key = meta.unitId + '|' + meta.filename, local = byKey.get(key) || [], matching = false, replaceId = '', reusableBlob = null;
       for (var current of local) {
         var original = null;
         try { original = await mobilePhotos.original(current.id); } catch (e) { if (!String(e.message).startsWith('ไม่พบภาพต้นฉบับ')) throw e; }
-        if (original && await fieldBundleTools.sha(original) === meta.originalSha256) { matching = true; break; }
+        if (original && await fieldBundleTools.sha(original) === meta.originalSha256) {
+          if (String(current.branch) === String(pack.branch) && Number(current.geometryVersion) === Number(meta.geometryVersion) && (!meta.geometryHash || current.geometryHash === meta.geometryHash)) matching = true;
+          else { replaceId = current.id; reusableBlob = original; }
+          break;
+        }
         if (!original) replaceId = current.id;
         else throw new Error('ภาพชื่อเดียวกันในเครื่องมีเนื้อหาต่างจาก Drive: ' + meta.filename);
       }
       if (matching) { skipped++; continue; }
       if (byId.has(meta.id) && ((byId.get(meta.id).branch && String(byId.get(meta.id).branch) !== String(pack.branch)) || byId.get(meta.id).unitId + '|' + byId.get(meta.id).filename !== key)) throw new Error('ID ภาพในเครื่องชนกับภาพของอีกสาขาหรือหน่วย: ' + meta.filename);
-      var candidates = filesByName.get(meta.filename) || [], chosenBlob = null;
+      var candidates = filesByName.get(meta.filename) || [], chosenBlob = reusableBlob;
       for (var candidate of candidates) {
         var response = await gdriveFetch('https://www.googleapis.com/drive/v3/files/' + candidate.id + '?alt=media');
         var candidateBlob = await response.blob();
