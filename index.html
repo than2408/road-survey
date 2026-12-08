@@ -119,6 +119,8 @@
   .aerial-layers label { display: inline-flex; align-items: center; gap: 4px; margin: 0; color: #fff; font-size: 11.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
   .aerial-layers input { width: auto; min-height: auto; margin: 0; accent-color: #22c55e; }
 .head-right-group { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.head-refresh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; min-width: 38px; padding: 4px 8px; border: 1px solid #8bc9b5; border-radius: 8px; background: transparent; color: #fff; font-size: 16px; line-height: 1; cursor: pointer; flex: 0 0 auto; }
+.head-refresh-btn:active { background: rgba(255,255,255,0.16); }
 .backup-head-badge { display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; min-height: 36px; border-radius: 999px; border: 1.5px solid #fcd34d; background: #fef3c7; color: #92400e; font: 700 12px/1.1 inherit; cursor: pointer; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,0.2); }
 .backup-head-badge[hidden] { display: none !important; }
 @media (max-width: 380px) { .backup-head-badge .bh-label { display: none; } .backup-head-badge { padding: 5px 8px; } }
@@ -175,6 +177,7 @@
     </div>
     <div class="head-right-group">
       <button type="button" id="backup-head-badge" class="backup-head-badge" hidden aria-label="มีงานยังไม่ได้สำรอง แตะเพื่อเปิดหน้าต่างสำรอง">⚠️<span class="bh-label"> ยังไม่สำรอง</span> (<span id="backup-head-count">0</span>)</button>
+      <button type="button" id="btn-app-refresh" class="head-refresh-btn" aria-label="รีเฟรชหน้าเว็บ" title="รีเฟรชหน้าเว็บ">🔄</button>
       <details id="mobile-tools-menu" class="mobile-tools-menu">
       <summary aria-label="เปิดหรือปิดเมนูเครื่องมือ"><span class="menu-open-label" style="font-size:20px;line-height:1;">☰</span><span class="menu-close-label">✕ ปิด</span></summary>
       <nav class="mobile-tools-panel" aria-label="เครื่องมือสำรวจ">
@@ -223,7 +226,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v102 · ปักหมุดและขีดเส้นบนแผนที่ทางอากาศตัวหลัก</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v103 · ปุ่มรีเฟรชบนแถบหัว + แผนที่ทางอากาศตัวหลัก</div>
       </nav>
     </details>
     </div>
@@ -3902,6 +3905,24 @@
   if ($('btn-kind-road')) $('btn-kind-road').onclick = function () { if (companionPack && isSalesPack()) $('switch-survey-kind').onclick(); };
   if ($('btn-kind-sales')) $('btn-kind-sales').onclick = function () { if (companionPack && !isSalesPack()) $('switch-survey-kind').onclick(); };
   function closeToolsMenu() { $('mobile-tools-menu').removeAttribute('open'); }
+  if ($('btn-app-refresh')) $('btn-app-refresh').onclick = function () {
+    if (mobilePhotos.isBusy() || localBackupBusy || gdriveBusy) {
+      alert('กรุณารอให้งานบันทึกภาพหรือสำรองข้อมูลเสร็จก่อนรีเฟรช');
+      return;
+    }
+    flushAutoSave();
+    var btn = $('btn-app-refresh');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
+    var doReload = function () { window.location.reload(); };
+    if (navigator.serviceWorker && typeof navigator.serviceWorker.getRegistration === 'function') {
+      Promise.race([
+        navigator.serviceWorker.getRegistration().then(function (reg) { return reg ? reg.update() : null; }).catch(function () {}),
+        new Promise(function (resolve) { setTimeout(resolve, 600); })
+      ]).then(doReload, doReload);
+    } else {
+      doReload();
+    }
+  };
   $('mobile-tools-menu').onclick = function(ev) { if(ev.target === this) closeToolsMenu(); };
   window.addEventListener('keydown',function(ev){ if(ev.key === 'Escape') { closeToolsMenu(); if ($('backup-reminder-bar')) $('backup-reminder-bar').hidden = true; } });
   $('btn-export-top').onclick = function() { closeToolsMenu(); exportResultsJson(); };
