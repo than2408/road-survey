@@ -214,7 +214,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v94 · ข้อ 6–7 เลือกจากรายการ</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v95 · พบใหม่หน้างาน + รวมผลหลายคน</div>
       </nav>
     </details>
   </div>
@@ -269,10 +269,23 @@
           <button type="button" class="btn btn-sm" id="btn-map-pick-open" style="flex:0 0 auto;">เปิดแบบ</button>
         </div>
       </div>
+      <div class="row" id="disc-quick-bar" style="gap:6px;margin:6px 0;">
+        <button type="button" class="btn btn-amber btn-sm" id="btn-disc-passby" style="margin:0;">📌 จดไว้ก่อน</button>
+        <button type="button" class="btn btn-sm" id="btn-disc-new" style="margin:0;background:#be185d;">➕ พบใหม่หน้างาน</button>
+        <button type="button" class="btn btn-sec btn-sm" id="btn-disc-list-toggle" style="margin:0;">📋 พบใหม่ (<span id="disc-count-badge">0</span>)</button>
+      </div>
+      <div class="card" id="disc-list-card" hidden style="margin:6px 0;padding:10px;border:1.5px solid #f472b6;background:#fdf2f8;">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong style="font-size:13.5px;color:#9d174d;">📍 รายการพบใหม่หน้างาน (แปลงขาย / ถนนตัดใหม่)</strong>
+          <button type="button" class="btn btn-sm" id="btn-disc-export" style="flex:0 0 auto;background:#9d174d;min-height:34px;padding:4px 10px;">📤 ส่งออกพบใหม่</button>
+        </div>
+        <div id="disc-list-body" class="muted">ยังไม่มีรายการพบใหม่หน้างาน</div>
+      </div>
       <fieldset class="map-layer-controls">
         <legend>แสดงชั้นข้อมูล</legend>
         <label><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
         <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #67e8f9;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
+        <label><input type="checkbox" id="layer-discoveries" checked> <span style="display:inline-block;width:10px;border-top:3px solid #ec4899;vertical-align:middle" aria-hidden="true"></span> พบใหม่</label>
         <label id="layer-grid-wrap" hidden><input type="checkbox" id="layer-grid" checked> <span style="display:inline-block;width:10px;border-top:1.5px solid #94a3b8;vertical-align:middle" aria-hidden="true"></span> ระวาง</label>
         <label id="layer-ex-a-wrap" hidden><input type="checkbox" id="layer-ex-a"> <span style="display:inline-block;width:11px;border-top:2px dashed #fb923c;vertical-align:middle" aria-hidden="true"></span> ซอยทาง</label>
         <label id="layer-ex-w-wrap" hidden><input type="checkbox" id="layer-ex-w"> <span style="display:inline-block;width:11px;border-top:2px dashed #38bdf8;vertical-align:middle" aria-hidden="true"></span> แหล่งน้ำ</label>
@@ -500,6 +513,149 @@
       </div>
     </div>
   </section>
+  <section id="view-discovery" hidden>
+    <div class="card" style="border:1.5px solid #f472b6;">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong id="disc-form-title" style="font-size:15px;color:#9d174d;">➕ รายการพบใหม่หน้างาน</strong>
+        <button type="button" class="btn btn-sec btn-sm" id="btn-disc-back" style="flex:0 0 auto;">← กลับแผนที่</button>
+      </div>
+      <div class="row" style="gap:6px;margin-bottom:8px;">
+        <button type="button" class="btn btn-sm" id="btn-disc-kind-sale" style="margin:0;">🏷️ แปลงประกาศขายใหม่ (ปักหมุด)</button>
+        <button type="button" class="btn btn-sec btn-sm" id="btn-disc-kind-road" style="margin:0;">🛣️ ถนนตัดใหม่ (ขีดเส้น)</button>
+      </div>
+      <div id="disc-pos-card" style="padding:8px 10px;border-radius:10px;background:#fdf2f8;border:1px solid #fbcfe8;margin-bottom:8px;">
+        <div id="disc-pos-summary" style="font-size:12.5px;font-weight:700;color:#831843;">ยังไม่ได้ระบุตำแหน่ง</div>
+        <div class="row" style="gap:6px;margin-top:6px;">
+          <button type="button" class="btn btn-sm" id="btn-disc-open-map" style="margin:0;background:#be185d;">🗺️ ปักหมุด / ขีดเส้นบนภาพทางอากาศ</button>
+          <button type="button" class="btn btn-sec btn-sm" id="btn-disc-gps-here" style="margin:0;flex:0 0 auto;">📍 ปัก GPS ฉัน</button>
+        </div>
+      </div>
+      <label for="disc-title">ชื่อจุดสังเกต / ชื่อถนนใหม่</label>
+      <input id="disc-title" placeholder="เช่น ป้ายขายติดวัด / ซอยตัดใหม่เชื่อมทางหลวง" />
+
+      <div id="disc-sale-fields">
+        <div class="row" style="gap:8px;">
+          <div style="flex:1;">
+            <label for="disc-price">ราคาประกาศขาย (บาท)</label>
+            <input id="disc-price" type="number" inputmode="decimal" min="0" placeholder="เช่น 2500000" />
+          </div>
+          <div style="flex:1;">
+            <label for="disc-price-unit">หน่วยราคา</label>
+            <select id="disc-price-unit">
+              <option value="total">ราคารวมทั้งแปลง</option>
+              <option value="per_rai">บาท / ไร่</option>
+              <option value="per_wah">บาท / ตร.วา</option>
+            </select>
+          </div>
+        </div>
+        <div class="row" style="gap:8px;">
+          <div style="flex:1;">
+            <label for="disc-area">เนื้อที่ตามป้าย</label>
+            <input id="disc-area" placeholder="เช่น 2 ไร่ 1 งาน" />
+          </div>
+          <div style="flex:1;">
+            <label for="disc-phone">เบอร์โทรผู้ขาย (ไม่ใส่ในชื่อไฟล์)</label>
+            <input id="disc-phone" type="tel" inputmode="tel" placeholder="เช่น 08x-xxx-xxxx" />
+          </div>
+        </div>
+        <div class="row" style="gap:8px;">
+          <div style="flex:1;">
+            <label for="disc-land-cond">สภาพที่ดิน</label>
+            <select id="disc-land-cond">
+              <option value="">— เลือก —</option>
+              <option value="ถมแล้ว">ถมแล้ว</option>
+              <option value="ยังไม่ถม">ยังไม่ถม</option>
+              <option value="ที่นา/เกษตร">ที่นา/เกษตร</option>
+              <option value="บ่อ/ที่ลุ่ม">บ่อ/ที่ลุ่ม</option>
+            </select>
+          </div>
+          <div style="flex:1;">
+            <label for="disc-constr-status">สิ่งปลูกสร้าง</label>
+            <select id="disc-constr-status">
+              <option value="">— เลือก —</option>
+              <option value="ที่ดินเปล่า">ที่ดินเปล่า</option>
+              <option value="มีสิ่งปลูกสร้าง">มีสิ่งปลูกสร้าง</option>
+              <option value="กำลังก่อสร้าง">กำลังก่อสร้าง</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="disc-road-fields" hidden>
+        <label for="disc-surface">ชนิดผิวทาง</label>
+        <select id="disc-surface">
+          <option value="">— เลือกชนิดผิวทาง —</option>
+          <option value="คอนกรีต">คอนกรีต</option>
+          <option value="ลาดยาง">ลาดยาง</option>
+          <option value="หินคลุก/ลูกรัง">หินคลุก/ลูกรัง</option>
+          <option value="ดิน">ดิน</option>
+        </select>
+        <div class="row" style="gap:8px;">
+          <div style="flex:1;">
+            <label for="disc-cw">ผิวจราจรโดยประมาณ (ม.)</label>
+            <input id="disc-cw" type="number" inputmode="decimal" step="0.1" min="0" max="500" placeholder="เช่น 6" />
+          </div>
+          <div style="flex:1;">
+            <label for="disc-row">เขตทางโดยประมาณ (ม.)</label>
+            <input id="disc-row" type="number" inputmode="decimal" step="0.1" min="0" max="500" placeholder="ไม่ทราบเว้นว่าง" />
+          </div>
+        </div>
+      </div>
+
+      <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px;margin-bottom:4px;">
+        <label for="disc-note" style="margin:0;">รายละเอียดเพิ่มเติม (พิมพ์หรือกดพูดใส่ได้)</label>
+        <button type="button" class="btn btn-sec btn-sm" id="btn-disc-voice" style="flex:0 0 auto;padding:6px 10px;">🎤 พูดใส่ข้อความ</button>
+      </div>
+      <textarea id="disc-note" rows="3" style="width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;resize:vertical;" placeholder="เช่น ป้ายขายติดถนนใหญ่ หน้ากว้าง 20 ม. / ถนนคอนกรีตตัดใหม่เชื่อมซอย..."></textarea>
+      <div class="muted" id="disc-voice-status" hidden style="margin-top:3px;"></div>
+
+      <div class="photo-box" id="disc-photo-box" style="margin-top:10px;">
+        <div class="row" style="margin-bottom:4px;">
+          <strong style="font-size:13.5px;color:#9d174d;">📷 ภาพถ่ายประกอบ (ถ่ายเอง / คลังภาพ / แคปทางอากาศ)</strong>
+        </div>
+        <div class="row">
+          <label class="btn btn-sm" for="in-photo-cam" style="margin:0;color:#fff;cursor:pointer;">📷 ถ่ายภาพจากกล้อง</label>
+          <label class="btn btn-sec btn-sm" for="in-photo-gal" style="margin:0;color:#0f4c3a;cursor:pointer;">🖼️ เลือกจากคลังภาพ</label>
+          <button type="button" class="btn btn-sec btn-sm" id="btn-disc-aerial" style="margin:0;">🛰️ แคปทางอากาศ</button>
+        </div>
+        <div id="disc-photo-count" class="muted" style="margin-top:6px;">ยังไม่มีภาพ</div>
+        <div id="disc-photo-grid" class="photo-grid"></div>
+      </div>
+
+      <div id="disc-save-msg" class="ok-box" hidden style="margin-top:8px;"></div>
+      <div class="row" style="gap:6px;margin-top:10px;">
+        <button type="button" class="btn btn-sec" id="btn-disc-save-draft">บันทึกร่าง</button>
+        <button type="button" class="btn" id="btn-disc-save-ready" style="background:#be185d;">เสร็จหน้างาน</button>
+        <button type="button" class="btn btn-sec btn-sm" id="btn-disc-delete" style="flex:0 0 auto;color:#dc2626;">🗑️ ลบ</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="disc-map-modal" class="aerial-modal" hidden>
+    <canvas id="disc-map-canvas"></canvas>
+    <div class="aerial-top-left">
+      <div id="disc-map-toast" class="aerial-toast">แตะบนแผนที่เพื่อระบุตำแหน่ง</div>
+      <div id="disc-road-tools" class="aerial-layers" hidden>
+        <button type="button" class="btn btn-sm" id="btn-draw-free" style="min-height:30px;padding:3px 8px;font-size:11.5px;margin:0;background:#be185d;">✏️ ขีดเส้น</button>
+        <button type="button" class="btn btn-sec btn-sm" id="btn-draw-tap" style="min-height:30px;padding:3px 8px;font-size:11.5px;margin:0;">📍 แตะจุด</button>
+        <button type="button" class="btn btn-sec btn-sm" id="btn-draw-pan" style="min-height:30px;padding:3px 8px;font-size:11.5px;margin:0;">✋ เลื่อนแผนที่</button>
+        <button type="button" class="btn btn-sec btn-sm" id="btn-draw-gps" style="min-height:30px;padding:3px 8px;font-size:11.5px;margin:0;">🚗 เก็บ GPS</button>
+      </div>
+    </div>
+    <div class="aerial-ctrl-top">
+      <button type="button" class="map-ctrl-btn" id="btn-disc-map-close" aria-label="ปิดแผนที่วาด">✕ ปิด</button>
+      <button type="button" class="map-ctrl-btn" id="btn-disc-map-zin">+</button>
+      <button type="button" class="map-ctrl-btn" id="btn-disc-map-zout">−</button>
+      <button type="button" class="map-ctrl-btn" id="btn-disc-map-me" title="ตำแหน่งฉัน">🎯</button>
+      <button type="button" class="map-ctrl-btn" id="btn-disc-map-undo" title="ย้อนจุด">↩️</button>
+      <button type="button" class="map-ctrl-btn" id="btn-disc-map-clear" title="ล้าง">🗑️</button>
+    </div>
+    <div class="aerial-ctrl-bottom">
+      <button type="button" class="btn btn-sec" id="btn-disc-map-gpspin">📍 ปักที่ GPS ฉัน</button>
+      <button type="button" class="btn" id="btn-disc-map-done" style="background:#be185d;">✓ ใช้ตำแหน่ง/แนวนี้</button>
+    </div>
+  </div>
+
   <section id="photo-export-parts" class="card" hidden></section>
 </div>
 
@@ -549,13 +705,33 @@
   var PACK_KEY = 'road_mobile_pack_v1';
   var PACK_STATE_KEY = 'road_mobile_pack_state_v1';
   var SURVEY_PREFIX = 'road_mobile_surveys_v1_';
+  var DISCOVERY_PREFIX = 'road_mobile_discoveries_v1_';
   var REVIEWER_KEY = 'road_mobile_reviewer_v1';
+  var DEVICE_ID_KEY = 'road_mobile_device_id_v1';
+  function getDeviceId() {
+    try {
+      var id = localStorage.getItem(DEVICE_ID_KEY) || '';
+      if (/^[a-zA-Z0-9._-]{3,80}$/.test(id)) return id;
+      var rand = (window.crypto && typeof window.crypto.randomUUID === 'function')
+        ? window.crypto.randomUUID().replace(/-/g, '').slice(0, 12)
+        : (Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+      id = 'dev-' + rand;
+      localStorage.setItem(DEVICE_ID_KEY, id);
+      return id;
+    } catch (e) {
+      return 'dev-local';
+    }
+  }
+  var showDiscoveryLayer = true;
 
   var pack = null;
   var companionPack = null;
   var COMPANION_KEY = 'road_mobile_companion_v1';
   var showRoadLayer = true, showSalesLayer = true, showGridLayer = true, showGpsLayer = true;
   var redrawAerialIfOpen = function () {};
+  var openAerialModalRef = null;
+  var refreshDiscoveryPhotoGrid = function () {};
+  var drawDiscoveriesOnCtx = function () {};
   var showExcludedCats = { a: false, w: false, o: false };
   var overlayGrid4000 = [];
   var overlayExcludedUnits = [];
@@ -2409,6 +2585,11 @@
       }
     }
 
+    // 4b. Field Discoveries layer (new sale parcels & new cut roads)
+    if (showDiscoveryLayer) {
+      drawDiscoveriesOnCtx(ctx, zoom, topLeftX, topLeftY, w, h, null);
+    }
+
     // 5. Officer manually dropped pin (red/amber pin for navigation / Street View)
     if (customPin) {
       var cp = proj(customPin.lng, customPin.lat);
@@ -2722,8 +2903,26 @@
       if (!quiet) alert('ราคาตลาดต่อ ตร.ว. ต้องเป็นตัวเลขไม่ติดลบ');
       return;
     }
+    var prevEdited = (previous && previous.editedFields && typeof previous.editedFields === 'object') ? Object.assign({}, previous.editedFields) : {};
+    var trackedPairs = salesMode
+      ? [['landCondition', salesMode && $('in-sales-land-cond') ? $('in-sales-land-cond').value : ''], ['constrStatus', salesMode && $('in-sales-constr-status') ? $('in-sales-constr-status').value : ''], ['marketPricePWah', salesMode ? numMarket : '']]
+      : [['f1', $('in-f1').value], ['f2', $('in-f2').value], ['f3', $('in-f3').value], ['f4', numF4], ['f5', numF5], ['f6', $('in-f6').value], ['f7', $('in-f7').value]];
+    for (var ti = 0; ti < trackedPairs.length; ti++) {
+      var tk = trackedPairs[ti][0], tv = trackedPairs[ti][1];
+      var pv = previous ? previous[tk] : '';
+      var hasVal = tv !== '' && tv != null;
+      var hadVal = pv !== '' && pv != null;
+      if (hasVal && (!hadVal || String(pv) !== String(tv) || !prevEdited[tk])) {
+        prevEdited[tk] = { state: 'set', at: now, reviewer: reviewer };
+      } else if (!hasVal && hadVal) {
+        prevEdited[tk] = { state: 'cleared', at: now, reviewer: reviewer };
+      }
+    }
     var rec = {
       unitId: currentUnit.id,
+      deviceId: (previous && previous.originDeviceId) ? previous.originDeviceId : getDeviceId(),
+      editedByDeviceId: getDeviceId(),
+      editedFields: prevEdited,
       photoBase: currentUnit.photoBase || '',
       geometryVersion: currentUnit.gv,
       geometryHash: currentUnit.gh || '',
@@ -2947,6 +3146,7 @@
         base.f7EvidenceStatus = f7EvidenceDetails(base).status;
         base.code=currentUnits[uid].code || base.code || '';
         base.name=currentUnits[uid].name || base.name || '';
+        base.deviceId = base.deviceId || getDeviceId();
         if (currentUnits[uid].photoBase) base.photoBase = currentUnits[uid].photoBase;
         if (unitPhotos.length) {
           base.photos = unitPhotos;
@@ -2959,6 +3159,7 @@
         format: 'road-field-results-v1',
         packType: (pack && pack.packType) || 'road_units',
         schemaVersion: 2,
+        deviceId: getDeviceId(),
         exportMode: incrementalMode ? 'incremental' : 'full',
         packId: pack ? pack.packId || '' : '',
         packExportedAt: pack ? pack.exportedAt || '' : '',
@@ -3344,6 +3545,9 @@
         ctx.strokeStyle = '#ff3b30';
         ctx.stroke();
       }
+      if (currentUnit && currentUnit._isDiscovery) {
+        drawDiscoveriesOnCtx(ctx, zoom, topLeftX, topLeftY, w, h, currentUnit._discovery);
+      }
       // Officer live GPS position marker (so Point A / Point B along long roads is clearly visible in capture)
       if (aerialShowGps && gpsPos) {
         var gx = lngToWorldX(gpsPos.lng, zoom) - topLeftX;
@@ -3420,6 +3624,7 @@
     bindCanvasNav($('aerial-canvas'), function () { return aerialView; }, function () { renderAerialNow(false); }, null);
     if ($('btn-open-aerial')) $('btn-open-aerial').onclick = openAerialModal;
     if ($('btn-open-aerial-2')) $('btn-open-aerial-2').onclick = openAerialModal;
+    openAerialModalRef = openAerialModal;
     if ($('btn-aerial-close')) $('btn-aerial-close').onclick = closeAerialModal;
     if ($('btn-aerial-center')) $('btn-aerial-center').onclick = function () { renderAerialNow(true); };
     if ($('btn-aerial-me')) $('btn-aerial-me').onclick = function () {
@@ -3462,6 +3667,7 @@
               } catch (e) {}
             }
             if ($('aerial-toast')) { $('aerial-toast').textContent = '✓ บันทึกแล้ว: ' + rec.filename; $('aerial-toast').hidden = false; }
+            refreshDiscoveryPhotoGrid();
             setTimeout(closeAerialModal, 700);
           }).catch(function (err) {
             capBtn.disabled = false; capBtn.textContent = '📸 แคปภาพถ่ายทางอากาศ';
@@ -4339,9 +4545,7 @@
     $(id).addEventListener('input', scheduleDraftSave);
     $(id).addEventListener('change', scheduleDraftSave);
   });
-  (function () {
-    var voiceBtn = $('btn-note-voice');
-    var voiceStatus = $('note-voice-status');
+  function bindVoiceInput(voiceBtn, targetInput, voiceStatus, onAfterAppend) {
     var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     var activeRec = null;
     function setVoiceUi(listening, msg) {
@@ -4356,62 +4560,866 @@
         voiceStatus.hidden = !msg;
       }
     }
-    if (voiceBtn) {
-      voiceBtn.onclick = function () {
-        if (!SpeechRec) {
-          setVoiceUi(false, 'เบราว์เซอร์นี้ไม่รองรับปุ่มไมค์ในหน้าเว็บ — แตะในช่องข้อความแล้วกดปุ่มไมค์ 🎤 บนแป้นพิมพ์มือถือเพื่อพูดใส่ได้เลย');
-          $('in-note').focus();
-          return;
-        }
-        if (activeRec) {
-          try { activeRec.stop(); } catch (e) {}
+    if (!voiceBtn || !targetInput) return;
+    voiceBtn.onclick = function () {
+      if (!SpeechRec) {
+        setVoiceUi(false, 'เบราว์เซอร์นี้ไม่รองรับปุ่มไมค์ในหน้าเว็บ — แตะในช่องข้อความแล้วกดปุ่มไมค์ 🎤 บนแป้นพิมพ์มือถือเพื่อพูดใส่ได้เลย');
+        targetInput.focus();
+        return;
+      }
+      if (activeRec) {
+        try { activeRec.stop(); } catch (e) {}
+        activeRec = null;
+        setVoiceUi(false, '');
+        return;
+      }
+      try {
+        var rec = new SpeechRec();
+        rec.lang = 'th-TH';
+        rec.interimResults = false;
+        rec.continuous = false;
+        activeRec = rec;
+        setVoiceUi(true, 'กำลังฟังเสียงภาษาไทย... พูดได้เลยครับ');
+        rec.onresult = function (ev) {
+          var parts = [];
+          for (var ri = 0; ri < ev.results.length; ri++) {
+            if (ev.results[ri] && ev.results[ri][0] && ev.results[ri][0].transcript) {
+              parts.push(ev.results[ri][0].transcript.trim());
+            }
+          }
+          var spoken = parts.join(' ').trim();
+          if (spoken) {
+            var cur = (targetInput.value || '').trim();
+            targetInput.value = cur ? (cur + ' ' + spoken) : spoken;
+            if (typeof onAfterAppend === 'function') onAfterAppend();
+            setVoiceUi(false, '✓ เพิ่มข้อความจากเสียงแล้ว');
+          }
+        };
+        rec.onerror = function (ev) {
           activeRec = null;
-          setVoiceUi(false, '');
-          return;
-        }
-        try {
-          var rec = new SpeechRec();
-          rec.lang = 'th-TH';
-          rec.interimResults = false;
-          rec.continuous = false;
-          activeRec = rec;
-          setVoiceUi(true, 'กำลังฟังเสียงภาษาไทย... พูดได้เลยครับ');
-          rec.onresult = function (ev) {
-            var parts = [];
-            for (var ri = 0; ri < ev.results.length; ri++) {
-              if (ev.results[ri] && ev.results[ri][0] && ev.results[ri][0].transcript) {
-                parts.push(ev.results[ri][0].transcript.trim());
-              }
-            }
-            var spoken = parts.join(' ').trim();
-            if (spoken) {
-              var cur = ($('in-note').value || '').trim();
-              $('in-note').value = cur ? (cur + ' ' + spoken) : spoken;
-              scheduleDraftSave();
-              setVoiceUi(false, '✓ เพิ่มข้อความจากเสียงแล้ว');
-            }
-          };
-          rec.onerror = function (ev) {
+          var errCode = ev && ev.error ? ev.error : '';
+          var msg = errCode === 'not-allowed'
+            ? 'ยังไม่ได้อนุญาตไมโครโฟน กรุณากดอนุญาตหรือใช้ปุ่มไมค์ 🎤 บนแป้นพิมพ์มือถือแทน'
+            : 'ไม่ได้ยินเสียงหรือเกิดข้อผิดพลาด (' + (errCode || 'unknown') + ') ลองกดพูดใหม่หรือใช้ไมค์บนแป้นพิมพ์มือถือได้';
+          setVoiceUi(false, msg);
+        };
+        rec.onend = function () {
+          if (activeRec === rec) {
             activeRec = null;
-            var errCode = ev && ev.error ? ev.error : '';
-            var msg = errCode === 'not-allowed'
-              ? 'ยังไม่ได้อนุญาตไมโครโฟน กรุณากดอนุญาตหรือใช้ปุ่มไมค์ 🎤 บนแป้นพิมพ์มือถือแทน'
-              : 'ไม่ได้ยินเสียงหรือเกิดข้อผิดพลาด (' + (errCode || 'unknown') + ') ลองกดพูดใหม่หรือใช้ไมค์บนแป้นพิมพ์มือถือได้';
-            setVoiceUi(false, msg);
-          };
-          rec.onend = function () {
-            if (activeRec === rec) {
-              activeRec = null;
-              if (voiceBtn && voiceBtn.textContent.indexOf('กำลังฟัง') >= 0) setVoiceUi(false, '');
-            }
-          };
-          rec.start();
-        } catch (e) {
-          activeRec = null;
-          setVoiceUi(false, 'เปิดไมโครโฟนไม่ได้ — แตะในช่องข้อความแล้วกดไมค์ 🎤 บนแป้นพิมพ์มือถือแทนได้ครับ');
+            if (voiceBtn && voiceBtn.textContent.indexOf('กำลังฟัง') >= 0) setVoiceUi(false, '');
+          }
+        };
+        rec.start();
+      } catch (e) {
+        activeRec = null;
+        setVoiceUi(false, 'เปิดไมโครโฟนไม่ได้ — แตะในช่องข้อความแล้วกดไมค์ 🎤 บนแป้นพิมพ์มือถือแทนได้ครับ');
+      }
+    };
+  }
+  bindVoiceInput($('btn-note-voice'), $('in-note'), $('note-voice-status'), scheduleDraftSave);
+
+  // =========================================================================
+  // Field Discoveries (New Sale Parcels [Pin] & New Cut Roads [Draw/GPS])
+  // =========================================================================
+  (function () {
+    var discoveries = {};
+    var currentDisc = null;
+    var discMapView = null;
+    var discDrawMode = 'free'; // 'free' | 'tap' | 'pan' | 'gps'
+    var discTempGeom = null;
+    var discDrawingStroke = false;
+    var discGpsWatchId = null;
+    var discWakeLock = null;
+
+    function discStorageKey() {
+      return DISCOVERY_PREFIX + ((pack && pack.province) || 'p') + '_' + ((pack && pack.branch) || 'b');
+    }
+    function loadDiscoveries() {
+      discoveries = {};
+      try {
+        var raw = localStorage.getItem(discStorageKey());
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') discoveries = parsed;
         }
+      } catch (e) {}
+      renderDiscoveryList();
+    }
+    function saveDiscoveries() {
+      try {
+        localStorage.setItem(discStorageKey(), JSON.stringify(discoveries));
+        return true;
+      } catch (e) {
+        alert('บันทึกรายการพบใหม่ลงเครื่องไม่สำเร็จ พื้นที่เก็บข้อมูลอาจเต็ม');
+        return false;
+      }
+    }
+    function haversineM(lat1, lng1, lat2, lng2) {
+      var R = 6371000;
+      var toRad = function (d) { return d * Math.PI / 180; };
+      var dLat = toRad(lat2 - lat1), dLng = toRad(lng2 - lng1);
+      var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+    function lineLenM(coords) {
+      if (!coords || coords.length < 2) return 0;
+      var s = 0;
+      for (var i = 1; i < coords.length; i++) s += haversineM(coords[i - 1][1], coords[i - 1][0], coords[i][1], coords[i][0]);
+      return Math.round(s * 10) / 10;
+    }
+    function simplifyRoadLine(coords, tolDeg) {
+      if (!coords || coords.length <= 2) return coords || [];
+      var maxDist = 0, idx = 0;
+      var x1 = coords[0][0], y1 = coords[0][1];
+      var x2 = coords[coords.length - 1][0], y2 = coords[coords.length - 1][1];
+      var dx = x2 - x1, dy = y2 - y1;
+      var lenSq = dx * dx + dy * dy;
+      for (var i = 1; i < coords.length - 1; i++) {
+        var px = coords[i][0], py = coords[i][1];
+        var t = lenSq > 0 ? Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq)) : 0;
+        var dist = Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+        if (dist > maxDist) { maxDist = dist; idx = i; }
+      }
+      if (maxDist > tolDeg) {
+        var left = simplifyRoadLine(coords.slice(0, idx + 1), tolDeg);
+        var right = simplifyRoadLine(coords.slice(idx), tolDeg);
+        return left.slice(0, -1).concat(right);
+      }
+      return [coords[0], coords[coords.length - 1]];
+    }
+    function makeDiscId(kind) {
+      var prefix = kind === 'new_road_unit' ? 'NEW-ROAD' : 'NEW-SALE';
+      var dev = getDeviceId().replace(/[^a-zA-Z0-9]/g, '').slice(-5) || 'dev';
+      var rand = Math.random().toString(36).slice(2, 6);
+      return prefix + '-' + dev + '-' + Date.now().toString(36) + '-' + rand;
+    }
+    function makeVirtualDiscoveryUnit(disc) {
+      var bbox = null, center = null;
+      if (disc.geometry && disc.geometry.type === 'Point') {
+        var lng = disc.geometry.coordinates[0], lat = disc.geometry.coordinates[1];
+        center = [lng, lat];
+        bbox = [lat - 0.0005, lng - 0.0005, lat + 0.0005, lng + 0.0005];
+      } else if (disc.geometry && disc.geometry.type === 'LineString' && disc.geometry.coordinates.length) {
+        var minLat = Infinity, minLng = Infinity, maxLat = -Infinity, maxLng = -Infinity;
+        for (var i = 0; i < disc.geometry.coordinates.length; i++) {
+          var pt = disc.geometry.coordinates[i];
+          if (pt[1] < minLat) minLat = pt[1]; if (pt[1] > maxLat) maxLat = pt[1];
+          if (pt[0] < minLng) minLng = pt[0]; if (pt[0] > maxLng) maxLng = pt[0];
+        }
+        bbox = [minLat, minLng, maxLat, maxLng];
+        center = [(minLng + maxLng) / 2, (minLat + maxLat) / 2];
+      } else if (disc.passbyLat != null && disc.passbyLng != null) {
+        center = [disc.passbyLng, disc.passbyLat];
+        bbox = [disc.passbyLat - 0.0006, disc.passbyLng - 0.0006, disc.passbyLat + 0.0006, disc.passbyLng + 0.0006];
+      }
+      return {
+        id: disc.id,
+        code: disc.id,
+        name: disc.title || (disc.kind === 'new_road_unit' ? 'ถนนตัดใหม่' : 'แปลงประกาศขายใหม่'),
+        photoBase: disc.id,
+        gv: 1,
+        gh: '',
+        bbox: bbox,
+        c: center,
+        rings: [],
+        _isDiscovery: true,
+        _discovery: disc
       };
     }
+
+    drawDiscoveriesOnCtx = function (ctx, zoom, topLeftX, topLeftY, w, h, singleDisc) {
+      var items = singleDisc ? [singleDisc] : Object.keys(discoveries).map(function (k) { return discoveries[k]; });
+      for (var i = 0; i < items.length; i++) {
+        var d = items[i];
+        if (!d) continue;
+        if (d.geometry && d.geometry.type === 'Point') {
+          var px = lngToWorldX(d.geometry.coordinates[0], zoom) - topLeftX;
+          var py = latToWorldY(d.geometry.coordinates[1], zoom) - topLeftY;
+          if (px >= -24 && px <= w + 24 && py >= -24 && py <= h + 24) {
+            ctx.beginPath();
+            ctx.arc(px, py - 10, 9, 0, Math.PI * 2);
+            ctx.fillStyle = '#ec4899';
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(px - 6, py - 8);
+            ctx.lineTo(px + 6, py - 8);
+            ctx.closePath();
+            ctx.fillStyle = '#ec4899';
+            ctx.fill();
+          }
+        } else if (d.geometry && d.geometry.type === 'LineString' && d.geometry.coordinates.length >= 2) {
+          ctx.beginPath();
+          for (var j = 0; j < d.geometry.coordinates.length; j++) {
+            var lx = lngToWorldX(d.geometry.coordinates[j][0], zoom) - topLeftX;
+            var ly = latToWorldY(d.geometry.coordinates[j][1], zoom) - topLeftY;
+            if (j === 0) ctx.moveTo(lx, ly);
+            else ctx.lineTo(lx, ly);
+          }
+          ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(15,23,42,0.75)'; ctx.stroke();
+          ctx.lineWidth = 5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+          ctx.lineWidth = 3; ctx.strokeStyle = '#d946ef'; ctx.stroke();
+        } else if (d.passbyLat != null && d.passbyLng != null) {
+          var bx = lngToWorldX(d.passbyLng, zoom) - topLeftX;
+          var by = latToWorldY(d.passbyLat, zoom) - topLeftY;
+          if (bx >= -24 && bx <= w + 24 && by >= -24 && by <= h + 24) {
+            ctx.beginPath();
+            ctx.arc(bx, by, 10, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.9)';
+            ctx.fill();
+            ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+            ctx.fillStyle = '#fff'; ctx.font = '700 12px sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('?', bx, by + 0.5);
+          }
+        }
+      }
+    };
+
+    function renderDiscoveryList() {
+      var list = Object.keys(discoveries).map(function (k) { return discoveries[k]; });
+      list.sort(function (a, b) { return String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')); });
+      if ($('disc-count-badge')) $('disc-count-badge').textContent = String(list.length);
+      var body = $('disc-list-body');
+      if (!body) return;
+      if (!list.length) {
+        body.innerHTML = '<div class="muted">ยังไม่มีรายการพบใหม่หน้างาน กด "📌 จดไว้ก่อน" ตอนขับผ่าน หรือ "➕ พบใหม่หน้างาน" เพื่อเริ่มเก็บ</div>';
+        return;
+      }
+      body.innerHTML = list.map(function (d) {
+        var icon = d.kind === 'new_road_unit' ? '🛣️ ถนนตัดใหม่' : '🏷️ แปลงขายใหม่';
+        var st = d.status === 'pending_location' ? '<span style="color:#d97706;font-weight:700;">⏳ รอระบุตำแหน่ง</span>'
+          : (d.status === 'ready' ? '<span style="color:#16a34a;font-weight:700;">✓ เสร็จหน้างาน</span>' : '<span style="color:#64748b;">ร่าง</span>');
+        var pCount = photoCountsByUnit[d.id] || 0;
+        var extra = d.kind === 'new_road_unit' && d.lengthM ? (' · ยาว ~' + Math.round(d.lengthM) + ' ม.') : (d.askingPrice ? (' · ' + Number(d.askingPrice).toLocaleString('th-TH') + ' บ.') : '');
+        return '<div class="unit-card" data-disc-id="' + esc(d.id) + '" style="margin:4px 0;padding:8px 10px;border:1px solid #fbcfe8;background:#fff;border-radius:10px;cursor:pointer;">'
+          + '<div style="display:flex;justify-content:space-between;gap:6px;font-size:12.5px;"><strong>' + icon + '</strong>' + st + '</div>'
+          + '<div style="font-size:13px;font-weight:700;margin-top:2px;">' + esc(d.title || '(ยังไม่ใส่ชื่อจุดสังเกต)') + '</div>'
+          + '<div class="muted" style="font-size:11.5px;">📷 ' + pCount + ' ภาพ' + esc(extra) + (d.note ? ' · ' + esc(d.note.slice(0, 40)) : '') + '</div>'
+          + '</div>';
+      }).join('');
+      var cards = body.querySelectorAll('[data-disc-id]');
+      for (var i = 0; i < cards.length; i++) {
+        cards[i].onclick = function () {
+          var id = this.getAttribute('data-disc-id');
+          if (discoveries[id]) openDiscoveryForm(discoveries[id]);
+        };
+      }
+    }
+
+    refreshDiscoveryPhotoGrid = function () {
+      if (!currentDisc || !$('disc-photo-grid')) return;
+      openPhotoDb().then(function (db) {
+        if (!db) return;
+        var tx = db.transaction('photos', 'readonly');
+        var idx = tx.objectStore('photos').index('by_unit');
+        var req = idx.getAll(currentDisc.id);
+        req.onsuccess = function () {
+          var list = req.result || [];
+          photoCountsByUnit[currentDisc.id] = list.length;
+          if ($('disc-photo-count')) $('disc-photo-count').textContent = list.length ? ('บันทึกแล้ว ' + list.length + ' ภาพ (เก็บต้นฉบับครบ)') : 'ยังไม่มีภาพ';
+          var grid = $('disc-photo-grid');
+          grid.innerHTML = '';
+          for (var i = 0; i < list.length; i++) {
+            var ph = list[i];
+            var wrap = document.createElement('div');
+            wrap.className = 'photo-item';
+            var img = document.createElement('img');
+            img.src = ph.thumbDataUrl || ph.dataUrl || '';
+            img.alt = ph.filename || 'photo';
+            var cap = document.createElement('div');
+            cap.className = 'muted';
+            cap.style.fontSize = '10px';
+            cap.textContent = (ph.captureKind === 'aerial' ? '🛰️ ' : '📷 ') + (ph.filename || '').slice(-18);
+            wrap.appendChild(img);
+            wrap.appendChild(cap);
+            grid.appendChild(wrap);
+          }
+          renderDiscoveryList();
+        };
+      });
+    };
+
+    function updateDiscKindUi(kind) {
+      var isRoad = kind === 'new_road_unit';
+      if ($('btn-disc-kind-sale')) { $('btn-disc-kind-sale').className = isRoad ? 'btn btn-sec btn-sm' : 'btn btn-sm'; $('btn-disc-kind-sale').style.background = isRoad ? '' : '#be185d'; }
+      if ($('btn-disc-kind-road')) { $('btn-disc-kind-road').className = isRoad ? 'btn btn-sm' : 'btn btn-sec btn-sm'; $('btn-disc-kind-road').style.background = isRoad ? '#be185d' : ''; }
+      if ($('disc-sale-fields')) $('disc-sale-fields').hidden = isRoad;
+      if ($('disc-road-fields')) $('disc-road-fields').hidden = !isRoad;
+      if ($('btn-disc-open-map')) $('btn-disc-open-map').textContent = isRoad ? '🗺️ ขีดเส้นแนวถนนบนภาพทางอากาศ' : '🗺️ ปักหมุดแปลงบนภาพทางอากาศ';
+      if ($('btn-disc-gps-here')) $('btn-disc-gps-here').hidden = isRoad;
+    }
+
+    function updateDiscPosSummary(disc) {
+      var el = $('disc-pos-summary');
+      if (!el || !disc) return;
+      if (disc.geometry && disc.geometry.type === 'Point') {
+        var origLabel = disc.locationOrigin === 'field_gps' ? '📍 GPS หน้างาน' : (disc.locationOrigin === 'driveby_adjusted' ? '📌 จดตอนขับผ่าน → ปรับในภาพ' : '🛰️ ระบุจากภาพทางอากาศ');
+        var distTxt = disc.adjustDistanceM != null ? (' (ห่างจุดผ่าน ' + Math.round(disc.adjustDistanceM) + ' ม.)') : '';
+        el.textContent = origLabel + ': ' + disc.geometry.coordinates[1].toFixed(5) + ', ' + disc.geometry.coordinates[0].toFixed(5) + distTxt;
+      } else if (disc.geometry && disc.geometry.type === 'LineString') {
+        el.textContent = '🛣️ วาดเส้นถนนแล้ว ' + disc.geometry.coordinates.length + ' จุด · ยาวประมาณ ' + Math.round(disc.lengthM || lineLenM(disc.geometry.coordinates)) + ' ม.';
+      } else if (disc.passbyLat != null && disc.passbyLng != null) {
+        el.textContent = '⏳ รอระบุตำแหน่ง (จดตอนขับผ่านที่ ' + disc.passbyLat.toFixed(5) + ', ' + disc.passbyLng.toFixed(5) + ') — กดปุ่มแผนที่เพื่อระบุตำแหน่งจริง';
+      } else {
+        el.textContent = '⚠️ ยังไม่ได้ระบุตำแหน่ง — กดปุ่มแผนที่เพื่อปักหมุดหรือขีดเส้น';
+      }
+    }
+
+    function openDiscoveryForm(disc) {
+      currentDisc = Object.assign({}, disc);
+      currentUnit = makeVirtualDiscoveryUnit(currentDisc);
+      $('view-list').hidden = true;
+      $('view-form').hidden = true;
+      $('view-discovery').hidden = false;
+      $('disc-form-title').textContent = currentDisc.kind === 'new_road_unit' ? '🛣️ หน่วยที่ดิน / ถนนตัดใหม่' : '🏷️ แปลงประกาศขายใหม่';
+      updateDiscKindUi(currentDisc.kind);
+      updateDiscPosSummary(currentDisc);
+      $('disc-title').value = currentDisc.title || '';
+      $('disc-price').value = currentDisc.askingPrice != null ? currentDisc.askingPrice : '';
+      $('disc-price-unit').value = currentDisc.priceUnit || 'total';
+      $('disc-area').value = currentDisc.areaText || '';
+      $('disc-phone').value = currentDisc.sellerPhone || '';
+      $('disc-land-cond').value = currentDisc.landCondition || '';
+      $('disc-constr-status').value = currentDisc.constrStatus || '';
+      $('disc-surface').value = currentDisc.roadSurface || '';
+      $('disc-cw').value = currentDisc.estCarriagewayM != null ? currentDisc.estCarriagewayM : '';
+      $('disc-row').value = currentDisc.estRowM != null ? currentDisc.estRowM : '';
+      $('disc-note').value = currentDisc.note || '';
+      $('disc-save-msg').hidden = true;
+      refreshDiscoveryPhotoGrid();
+    }
+
+    function saveCurrentDiscovery(ready, quiet) {
+      if (!currentDisc) return;
+      var now = new Date().toISOString();
+      var reviewer = '';
+      try { reviewer = localStorage.getItem(REVIEWER_KEY) || ''; } catch (e) {}
+      currentDisc.reviewer = reviewer || currentDisc.reviewer || '';
+      currentDisc.deviceId = currentDisc.deviceId || getDeviceId();
+      currentDisc.branchCode = (pack && pack.branch) || currentDisc.branchCode || '';
+      currentDisc.provinceCode = (pack && pack.province) || currentDisc.provinceCode || '';
+      currentDisc.title = ($('disc-title').value || '').trim();
+      currentDisc.askingPrice = $('disc-price').value !== '' ? Number($('disc-price').value) : null;
+      currentDisc.priceUnit = $('disc-price-unit').value || 'total';
+      currentDisc.areaText = ($('disc-area').value || '').trim();
+      currentDisc.sellerPhone = ($('disc-phone').value || '').trim();
+      currentDisc.landCondition = $('disc-land-cond').value || '';
+      currentDisc.constrStatus = $('disc-constr-status').value || '';
+      currentDisc.roadSurface = $('disc-surface').value || '';
+      currentDisc.estCarriagewayM = $('disc-cw').value !== '' ? Number($('disc-cw').value) : null;
+      currentDisc.estRowM = $('disc-row').value !== '' ? Number($('disc-row').value) : null;
+      currentDisc.note = ($('disc-note').value || '').trim();
+      if (currentDisc.geometry && currentDisc.geometry.type === 'LineString') {
+        currentDisc.lengthM = lineLenM(currentDisc.geometry.coordinates);
+      }
+      if (ready && !currentDisc.geometry) {
+        alert('ยังไม่ได้ระบุตำแหน่งจริงบนแผนที่ กรุณาปักหมุดหรือขีดเส้นก่อนกดเสร็จหน้างาน (หรือกด "บันทึกร่าง" ไว้ระบุทีหลัง)');
+        return;
+      }
+      currentDisc.status = !currentDisc.geometry ? 'pending_location' : (ready ? 'ready' : 'draft');
+      currentDisc.updatedAt = now;
+      if (!currentDisc.createdAt) currentDisc.createdAt = now;
+      discoveries[currentDisc.id] = Object.assign({}, currentDisc);
+      currentUnit = makeVirtualDiscoveryUnit(currentDisc);
+      if (!saveDiscoveries()) return;
+      renderDiscoveryList();
+      drawOverviewMap();
+      if (!quiet) {
+        $('disc-save-msg').textContent = ready ? '✓ บันทึกเสร็จหน้างานแล้ว' : '✓ บันทึกร่างแล้ว';
+        $('disc-save-msg').hidden = false;
+      }
+    }
+
+    // --- Interactive Full-Screen Satellite Drawing / Pinning Modal ---
+    function stopDiscGpsTrack() {
+      if (discGpsWatchId != null && navigator.geolocation) {
+        try { navigator.geolocation.clearWatch(discGpsWatchId); } catch (e) {}
+        discGpsWatchId = null;
+      }
+      if (discWakeLock) {
+        try { discWakeLock.release(); } catch (e) {}
+        discWakeLock = null;
+      }
+    }
+
+    function updateDrawModeButtons() {
+      var map = { free: 'btn-draw-free', tap: 'btn-draw-tap', pan: 'btn-draw-pan', gps: 'btn-draw-gps' };
+      Object.keys(map).forEach(function (k) {
+        var b = $(map[k]);
+        if (!b) return;
+        var active = discDrawMode === k;
+        b.className = active ? 'btn btn-sm' : 'btn btn-sec btn-sm';
+        b.style.background = active ? (k === 'gps' ? '#dc2626' : '#be185d') : '';
+      });
+      if ($('disc-map-toast') && currentDisc) {
+        if (currentDisc.kind === 'new_sale_parcel') {
+          $('disc-map-toast').textContent = discTempGeom
+            ? ('📍 หมุดแปลง: ' + discTempGeom.coordinates[1].toFixed(5) + ', ' + discTempGeom.coordinates[0].toFixed(5) + ' (แตะเพื่อย้าย)')
+            : 'แตะบนภาพดาวเทียมเพื่อปักหมุดแปลงขาย หรือกด "📍 ปักที่ GPS ฉัน"';
+        } else {
+          var len = discTempGeom && discTempGeom.coordinates ? Math.round(lineLenM(discTempGeom.coordinates)) : 0;
+          var cnt = discTempGeom && discTempGeom.coordinates ? discTempGeom.coordinates.length : 0;
+          var hint = discDrawMode === 'free' ? 'ลากนิ้วขีดเส้นตามแนวถนน'
+            : (discDrawMode === 'tap' ? 'แตะทีละจุดตามโค้งถนน' : (discDrawMode === 'gps' ? 'กำลังเก็บเส้น GPS (เปิดจอค้างไว้ขณะขับ/เดิน)' : 'เลื่อน/ซูมแผนที่ แล้วกด "✏️ ขีดเส้น" เพื่อวาดต่อ'));
+          $('disc-map-toast').textContent = hint + (cnt >= 2 ? (' · ยาว ~' + len + ' ม. (' + cnt + ' จุด)') : '');
+        }
+      }
+    }
+
+    function renderDiscMapModal() {
+      var canvas = $('disc-map-canvas');
+      if (!canvas || !canvas.getContext || !discMapView || $('disc-map-modal').hidden) return;
+      var w = window.innerWidth || 360, h = window.innerHeight || 640;
+      var dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      var pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+      if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+      var ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var zoom = clampZoom(discMapView.zoom);
+      var scale = Math.pow(2, zoom);
+      var topLeftX = lngToWorldX(discMapView.lng, zoom) - w / 2;
+      var topLeftY = latToWorldY(discMapView.lat, zoom) - h / 2;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, w, h);
+      var tileZ = Math.max(7, Math.min(20, Math.round(zoom)));
+      var tilePx = 256 * Math.pow(2, zoom - tileZ);
+      var drawSz = Math.ceil(tilePx) + 1;
+      var maxTile = Math.pow(2, tileZ);
+      var tx0 = Math.floor(topLeftX / tilePx), tx1 = Math.floor((topLeftX + w) / tilePx);
+      var ty0 = Math.floor(topLeftY / tilePx), ty1 = Math.floor((topLeftY + h) / tilePx);
+      for (var tx = tx0; tx <= tx1; tx++) {
+        for (var ty = ty0; ty <= ty1; ty++) {
+          if (ty < 0 || ty >= maxTile) continue;
+          var wxTile = ((tx % maxTile) + maxTile) % maxTile;
+          var tile = getMapTile('sat_hd', tileZ, wxTile, ty, renderDiscMapModal);
+          if (tile.loaded) ctx.drawImage(tile.img, Math.floor(tx * tilePx - topLeftX), Math.floor(ty * tilePx - topLeftY), drawSz, drawSz);
+        }
+      }
+      // Context roads & parcels
+      var viewWest = worldXToLng(topLeftX - 32, zoom), viewEast = worldXToLng(topLeftX + w + 32, zoom);
+      var viewNorth = worldYToLat(topLeftY - 32, zoom), viewSouth = worldYToLat(topLeftY + h + 32, zoom);
+      var ctxPacks = [pack, companionPack].filter(function (p) { return p && Array.isArray(p.units); });
+      for (var pi = 0; pi < ctxPacks.length; pi++) {
+        var cp = ctxPacks[pi];
+        ctx.beginPath();
+        for (var ui = 0; ui < cp.units.length; ui++) {
+          var u = cp.units[ui];
+          if (!u.bbox || u.bbox[3] < viewWest || u.bbox[1] > viewEast || u.bbox[2] < viewSouth || u.bbox[0] > viewNorth) continue;
+          var uRings = projectedUnitRings(u);
+          for (var uri = 0; uri < uRings.length; uri++) {
+            var ur = uRings[uri];
+            if (ur.length < 2) continue;
+            ctx.moveTo(ur[0][0] * scale - topLeftX, ur[0][1] * scale - topLeftY);
+            for (var uk = 1; uk < ur.length; uk++) ctx.lineTo(ur[uk][0] * scale - topLeftX, ur[uk][1] * scale - topLeftY);
+          }
+        }
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = salesPack(cp) ? 'rgba(103,232,249,0.75)' : 'rgba(250,204,21,0.85)';
+        ctx.stroke();
+      }
+      // Pass-by reference dot + dashed line
+      if (currentDisc && currentDisc.passbyLat != null && currentDisc.passbyLng != null) {
+        var px0 = lngToWorldX(currentDisc.passbyLng, zoom) - topLeftX;
+        var py0 = latToWorldY(currentDisc.passbyLat, zoom) - topLeftY;
+        ctx.beginPath(); ctx.arc(px0, py0, 7, 0, Math.PI * 2);
+        ctx.fillStyle = '#f59e0b'; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+        if (discTempGeom && discTempGeom.type === 'Point') {
+          var px1 = lngToWorldX(discTempGeom.coordinates[0], zoom) - topLeftX;
+          var py1 = latToWorldY(discTempGeom.coordinates[1], zoom) - topLeftY;
+          ctx.save(); ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.moveTo(px0, py0); ctx.lineTo(px1, py1);
+          ctx.lineWidth = 2; ctx.strokeStyle = '#fde047'; ctx.stroke(); ctx.restore();
+        }
+      }
+      // Current drawn geometry
+      if (discTempGeom) {
+        drawDiscoveriesOnCtx(ctx, zoom, topLeftX, topLeftY, w, h, { geometry: discTempGeom });
+        if (discTempGeom.type === 'LineString') {
+          for (var vi = 0; vi < discTempGeom.coordinates.length; vi++) {
+            var vx = lngToWorldX(discTempGeom.coordinates[vi][0], zoom) - topLeftX;
+            var vy = latToWorldY(discTempGeom.coordinates[vi][1], zoom) - topLeftY;
+            ctx.beginPath(); ctx.arc(vx, vy, 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#be185d'; ctx.stroke();
+          }
+        }
+      }
+      // Live GPS dot
+      if (gpsPos) {
+        var gx = lngToWorldX(gpsPos.lng, zoom) - topLeftX;
+        var gy = latToWorldY(gpsPos.lat, zoom) - topLeftY;
+        ctx.beginPath(); ctx.arc(gx, gy, 7, 0, Math.PI * 2);
+        ctx.fillStyle = '#2563eb'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+      }
+    }
+
+    function screenToLngLat(clientX, clientY) {
+      var canvas = $('disc-map-canvas');
+      var rect = canvas.getBoundingClientRect();
+      var x = clientX - rect.left, y = clientY - rect.top;
+      var zoom = clampZoom(discMapView.zoom);
+      var topLeftX = lngToWorldX(discMapView.lng, zoom) - rect.width / 2;
+      var topLeftY = latToWorldY(discMapView.lat, zoom) - rect.height / 2;
+      return [worldXToLng(topLeftX + x, zoom), worldYToLat(topLeftY + y, zoom)];
+    }
+
+    function openDiscMapModal() {
+      if (!currentDisc || !$('disc-map-modal')) return;
+      discTempGeom = currentDisc.geometry ? JSON.parse(JSON.stringify(currentDisc.geometry)) : null;
+      var isRoad = currentDisc.kind === 'new_road_unit';
+      discDrawMode = isRoad ? 'free' : 'tap';
+      if ($('disc-road-tools')) $('disc-road-tools').hidden = !isRoad;
+      if ($('btn-disc-map-gpspin')) $('btn-disc-map-gpspin').hidden = isRoad;
+      if ($('btn-disc-map-undo')) $('btn-disc-map-undo').hidden = !isRoad;
+      if (discTempGeom && discTempGeom.type === 'Point') {
+        discMapView = { lat: discTempGeom.coordinates[1], lng: discTempGeom.coordinates[0], zoom: 18 };
+      } else if (discTempGeom && discTempGeom.type === 'LineString' && discTempGeom.coordinates.length) {
+        var mid = discTempGeom.coordinates[Math.floor(discTempGeom.coordinates.length / 2)];
+        discMapView = { lat: mid[1], lng: mid[0], zoom: 17.5 };
+      } else if (currentDisc.passbyLat != null && currentDisc.passbyLng != null) {
+        discMapView = { lat: currentDisc.passbyLat, lng: currentDisc.passbyLng, zoom: 18 };
+      } else if (gpsPos) {
+        discMapView = { lat: gpsPos.lat, lng: gpsPos.lng, zoom: 18 };
+      } else {
+        discMapView = { lat: ovView.lat, lng: ovView.lng, zoom: Math.max(16, ovView.zoom) };
+      }
+      $('disc-map-modal').hidden = false;
+      updateDrawModeButtons();
+      renderDiscMapModal();
+    }
+
+    function closeDiscMapModal() {
+      stopDiscGpsTrack();
+      if ($('disc-map-modal')) $('disc-map-modal').hidden = true;
+    }
+
+    // Canvas pointer handling for pin / freehand draw / tap vertices / pan
+    (function () {
+      var canvas = $('disc-map-canvas');
+      if (!canvas) return;
+      var dragStart = null, moved = false;
+      canvas.addEventListener('pointerdown', function (ev) {
+        if (!currentDisc || !discMapView) return;
+        canvas.setPointerCapture(ev.pointerId);
+        moved = false;
+        if (currentDisc.kind === 'new_road_unit' && discDrawMode === 'free') {
+          discDrawingStroke = true;
+          var pt = screenToLngLat(ev.clientX, ev.clientY);
+          if (!discTempGeom || discTempGeom.type !== 'LineString') discTempGeom = { type: 'LineString', coordinates: [pt] };
+          else discTempGeom.coordinates.push(pt);
+          updateDrawModeButtons();
+          renderDiscMapModal();
+        } else {
+          dragStart = { x: ev.clientX, y: ev.clientY, lat: discMapView.lat, lng: discMapView.lng };
+        }
+      });
+      canvas.addEventListener('pointermove', function (ev) {
+        if (!currentDisc || !discMapView) return;
+        if (discDrawingStroke && currentDisc.kind === 'new_road_unit' && discDrawMode === 'free') {
+          var pt = screenToLngLat(ev.clientX, ev.clientY);
+          var coords = discTempGeom.coordinates;
+          var last = coords[coords.length - 1];
+          if (!last || haversineM(last[1], last[0], pt[1], pt[0]) >= 2) {
+            coords.push(pt);
+            updateDrawModeButtons();
+            renderDiscMapModal();
+          }
+          return;
+        }
+        if (dragStart) {
+          var dx = ev.clientX - dragStart.x, dy = ev.clientY - dragStart.y;
+          if (Math.hypot(dx, dy) > 5) moved = true;
+          var zoom = clampZoom(discMapView.zoom);
+          discMapView.lng = worldXToLng(lngToWorldX(dragStart.lng, zoom) - dx, zoom);
+          discMapView.lat = worldYToLat(latToWorldY(dragStart.lat, zoom) - dy, zoom);
+          renderDiscMapModal();
+        }
+      });
+      canvas.addEventListener('pointerup', function (ev) {
+        if (discDrawingStroke) {
+          discDrawingStroke = false;
+          if (discTempGeom && discTempGeom.type === 'LineString' && discTempGeom.coordinates.length > 3) {
+            discTempGeom.coordinates = simplifyRoadLine(discTempGeom.coordinates, 0.000022);
+          }
+          updateDrawModeButtons();
+          renderDiscMapModal();
+          return;
+        }
+        if (dragStart && !moved) {
+          var pt = screenToLngLat(ev.clientX, ev.clientY);
+          if (currentDisc.kind === 'new_sale_parcel') {
+            discTempGeom = { type: 'Point', coordinates: pt };
+            updateDrawModeButtons();
+            renderDiscMapModal();
+          } else if (currentDisc.kind === 'new_road_unit' && discDrawMode === 'tap') {
+            if (!discTempGeom || discTempGeom.type !== 'LineString') discTempGeom = { type: 'LineString', coordinates: [pt] };
+            else discTempGeom.coordinates.push(pt);
+            updateDrawModeButtons();
+            renderDiscMapModal();
+          }
+        }
+        dragStart = null;
+      });
+    })();
+
+    // Bind buttons
+    if ($('btn-draw-free')) $('btn-draw-free').onclick = function () { stopDiscGpsTrack(); discDrawMode = 'free'; updateDrawModeButtons(); };
+    if ($('btn-draw-tap')) $('btn-draw-tap').onclick = function () { stopDiscGpsTrack(); discDrawMode = 'tap'; updateDrawModeButtons(); };
+    if ($('btn-draw-pan')) $('btn-draw-pan').onclick = function () { stopDiscGpsTrack(); discDrawMode = 'pan'; updateDrawModeButtons(); };
+    if ($('btn-draw-gps')) $('btn-draw-gps').onclick = function () {
+      if (discDrawMode === 'gps') { stopDiscGpsTrack(); discDrawMode = 'pan'; updateDrawModeButtons(); return; }
+      if (!navigator.geolocation) { alert('อุปกรณ์นี้ไม่รองรับ GPS'); return; }
+      discDrawMode = 'gps';
+      if (navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+        navigator.wakeLock.request('screen').then(function (wl) { discWakeLock = wl; }).catch(function () {});
+      }
+      discGpsWatchId = navigator.geolocation.watchPosition(function (pos) {
+        var pt = [pos.coords.longitude, pos.coords.latitude];
+        if (!discTempGeom || discTempGeom.type !== 'LineString') discTempGeom = { type: 'LineString', coordinates: [pt] };
+        else {
+          var last = discTempGeom.coordinates[discTempGeom.coordinates.length - 1];
+          if (!last || haversineM(last[1], last[0], pt[1], pt[0]) >= 5) discTempGeom.coordinates.push(pt);
+        }
+        discMapView.lat = pt[1]; discMapView.lng = pt[0];
+        updateDrawModeButtons();
+        renderDiscMapModal();
+      }, function () {}, { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 });
+      updateDrawModeButtons();
+    };
+    if ($('btn-disc-map-close')) $('btn-disc-map-close').onclick = closeDiscMapModal;
+    if ($('btn-disc-map-zin')) $('btn-disc-map-zin').onclick = function () { if (discMapView) { discMapView.zoom = Math.min(20, discMapView.zoom + 0.5); renderDiscMapModal(); } };
+    if ($('btn-disc-map-zout')) $('btn-disc-map-zout').onclick = function () { if (discMapView) { discMapView.zoom = Math.max(7, discMapView.zoom - 0.5); renderDiscMapModal(); } };
+    if ($('btn-disc-map-me')) $('btn-disc-map-me').onclick = function () { if (gpsPos && discMapView) { discMapView.lat = gpsPos.lat; discMapView.lng = gpsPos.lng; discMapView.zoom = Math.max(17.5, discMapView.zoom); renderDiscMapModal(); } else requestGps(false); };
+    if ($('btn-disc-map-undo')) $('btn-disc-map-undo').onclick = function () {
+      if (discTempGeom && discTempGeom.type === 'LineString' && discTempGeom.coordinates.length) {
+        discTempGeom.coordinates.pop();
+        if (!discTempGeom.coordinates.length) discTempGeom = null;
+        updateDrawModeButtons(); renderDiscMapModal();
+      }
+    };
+    if ($('btn-disc-map-clear')) $('btn-disc-map-clear').onclick = function () { discTempGeom = null; updateDrawModeButtons(); renderDiscMapModal(); };
+    if ($('btn-disc-map-gpspin')) $('btn-disc-map-gpspin').onclick = function () {
+      if (!gpsPos) { requestGps(false); alert('กำลังรับสัญญาณ GPS กรุณารอสักครู่แล้วกดอีกครั้ง'); return; }
+      discTempGeom = { type: 'Point', coordinates: [Number(gpsPos.lng.toFixed(6)), Number(gpsPos.lat.toFixed(6))] };
+      currentDisc.locationOrigin = 'field_gps';
+      discMapView.lat = gpsPos.lat; discMapView.lng = gpsPos.lng;
+      updateDrawModeButtons(); renderDiscMapModal();
+    };
+    if ($('btn-disc-map-done')) $('btn-disc-map-done').onclick = function () {
+      if (!currentDisc) return;
+      if (currentDisc.kind === 'new_road_unit' && (!discTempGeom || discTempGeom.coordinates.length < 2)) {
+        alert('กรุณาขีดเส้นหรือแตะอย่างน้อย 2 จุดสำหรับแนวถนนใหม่');
+        return;
+      }
+      if (currentDisc.kind === 'new_sale_parcel' && (!discTempGeom || discTempGeom.type !== 'Point')) {
+        alert('กรุณาแตะบนแผนที่เพื่อปักหมุดแปลงขาย');
+        return;
+      }
+      currentDisc.geometry = discTempGeom;
+      if (currentDisc.passbyLat != null && currentDisc.passbyLng != null) {
+        currentDisc.locationOrigin = 'driveby_adjusted';
+        var refPt = discTempGeom.type === 'Point' ? discTempGeom.coordinates : discTempGeom.coordinates[Math.floor(discTempGeom.coordinates.length / 2)];
+        currentDisc.adjustDistanceM = Math.round(haversineM(currentDisc.passbyLat, currentDisc.passbyLng, refPt[1], refPt[0]) * 10) / 10;
+      } else if (currentDisc.locationOrigin !== 'field_gps') {
+        currentDisc.locationOrigin = 'aerial_pin';
+      }
+      if (discTempGeom.type === 'LineString') currentDisc.lengthM = lineLenM(discTempGeom.coordinates);
+      currentUnit = makeVirtualDiscoveryUnit(currentDisc);
+      updateDiscPosSummary(currentDisc);
+      saveCurrentDiscovery(false, true);
+      closeDiscMapModal();
+    };
+
+    // Quick buttons on Overview Map
+    if ($('btn-disc-passby')) $('btn-disc-passby').onclick = function () {
+      var now = new Date().toISOString();
+      var d = {
+        id: makeDiscId('new_sale_parcel'),
+        kind: 'new_sale_parcel',
+        status: 'pending_location',
+        locationOrigin: 'driveby_pending',
+        geometry: null,
+        passbyLat: gpsPos ? Number(gpsPos.lat.toFixed(6)) : null,
+        passbyLng: gpsPos ? Number(gpsPos.lng.toFixed(6)) : null,
+        passbyAccuracyM: gpsPos && isFinite(gpsPos.acc) ? Math.round(gpsPos.acc) : null,
+        passbyAt: now,
+        title: '',
+        note: '',
+        createdAt: now,
+        updatedAt: now
+      };
+      if (!gpsPos) requestGps(false);
+      discoveries[d.id] = d;
+      saveDiscoveries();
+      renderDiscoveryList();
+      openDiscoveryForm(d);
+    };
+    if ($('btn-disc-new')) $('btn-disc-new').onclick = function () {
+      var now = new Date().toISOString();
+      var d = {
+        id: makeDiscId('new_sale_parcel'),
+        kind: 'new_sale_parcel',
+        status: 'draft',
+        locationOrigin: 'aerial_pin',
+        geometry: null,
+        title: '',
+        note: '',
+        createdAt: now,
+        updatedAt: now
+      };
+      openDiscoveryForm(d);
+    };
+    if ($('btn-disc-list-toggle')) $('btn-disc-list-toggle').onclick = function () {
+      if ($('disc-list-card')) $('disc-list-card').hidden = !$('disc-list-card').hidden;
+      renderDiscoveryList();
+    };
+    if ($('btn-disc-kind-sale')) $('btn-disc-kind-sale').onclick = function () {
+      if (!currentDisc) return;
+      if (currentDisc.kind !== 'new_sale_parcel') {
+        currentDisc.kind = 'new_sale_parcel';
+        if (currentDisc.geometry && currentDisc.geometry.type !== 'Point') currentDisc.geometry = null;
+        updateDiscKindUi('new_sale_parcel');
+        updateDiscPosSummary(currentDisc);
+      }
+    };
+    if ($('btn-disc-kind-road')) $('btn-disc-kind-road').onclick = function () {
+      if (!currentDisc) return;
+      if (currentDisc.kind !== 'new_road_unit') {
+        currentDisc.kind = 'new_road_unit';
+        if (currentDisc.geometry && currentDisc.geometry.type !== 'LineString') currentDisc.geometry = null;
+        updateDiscKindUi('new_road_unit');
+        updateDiscPosSummary(currentDisc);
+      }
+    };
+    if ($('btn-disc-open-map')) $('btn-disc-open-map').onclick = openDiscMapModal;
+    if ($('btn-disc-gps-here')) $('btn-disc-gps-here').onclick = function () {
+      if (!currentDisc) return;
+      if (!gpsPos) { requestGps(false); alert('กำลังรับสัญญาณ GPS กรุณารอสักครู่แล้วกดอีกครั้ง'); return; }
+      currentDisc.geometry = { type: 'Point', coordinates: [Number(gpsPos.lng.toFixed(6)), Number(gpsPos.lat.toFixed(6))] };
+      currentDisc.locationOrigin = 'field_gps';
+      currentDisc.gpsLat = Number(gpsPos.lat.toFixed(6));
+      currentDisc.gpsLng = Number(gpsPos.lng.toFixed(6));
+      currentDisc.gpsAccuracyM = isFinite(gpsPos.acc) ? Math.round(gpsPos.acc) : null;
+      currentUnit = makeVirtualDiscoveryUnit(currentDisc);
+      updateDiscPosSummary(currentDisc);
+      saveCurrentDiscovery(false, true);
+    };
+    if ($('btn-disc-aerial')) $('btn-disc-aerial').onclick = function () {
+      if (!currentDisc) return;
+      saveCurrentDiscovery(false, true);
+      currentUnit = makeVirtualDiscoveryUnit(currentDisc);
+      if (typeof openAerialModalRef === 'function') openAerialModalRef();
+    };
+    if ($('btn-disc-save-draft')) $('btn-disc-save-draft').onclick = function () { saveCurrentDiscovery(false, false); };
+    if ($('btn-disc-save-ready')) $('btn-disc-save-ready').onclick = function () { saveCurrentDiscovery(true, false); };
+    if ($('btn-disc-delete')) $('btn-disc-delete').onclick = function () {
+      if (!currentDisc) return;
+      if (!window.confirm('ยืนยันลบรายการพบใหม่นี้ถาวร (ไม่มีการสำรองอัตโนมัติ)?')) return;
+      delete discoveries[currentDisc.id];
+      saveDiscoveries();
+      currentDisc = null; currentUnit = null;
+      $('view-discovery').hidden = true;
+      $('view-list').hidden = false;
+      renderDiscoveryList();
+      drawOverviewMap();
+    };
+    if ($('btn-disc-back')) $('btn-disc-back').onclick = function () {
+      if (currentDisc) saveCurrentDiscovery(false, true);
+      currentDisc = null; currentUnit = null;
+      $('view-discovery').hidden = true;
+      $('view-list').hidden = false;
+      renderDiscoveryList();
+      drawOverviewMap();
+    };
+    if ($('layer-discoveries')) $('layer-discoveries').onchange = function () {
+      showDiscoveryLayer = this.checked;
+      drawOverviewMap();
+    };
+
+    // Reuse exact same voice-to-text helper for discovery note!
+    bindVoiceInput($('btn-disc-voice'), $('disc-note'), $('disc-voice-status'), function () {
+      saveCurrentDiscovery(false, true);
+    });
+
+    // Sync discovery photo grid when camera/gallery files are picked while inside #view-discovery
+    if ($('in-photo-cam')) $('in-photo-cam').addEventListener('change', function () { setTimeout(refreshDiscoveryPhotoGrid, 600); });
+    if ($('in-photo-gal')) $('in-photo-gal').addEventListener('change', function () { setTimeout(refreshDiscoveryPhotoGrid, 800); });
+
+    // Export Field Discoveries JSON (self-contained with original photos)
+    function blobToDataUrl(blob) {
+      return new Promise(function (resolve, reject) {
+        var r = new FileReader();
+        r.onload = function () { resolve(r.result); };
+        r.onerror = function () { reject(r.error || new Error('อ่านไฟล์ภาพไม่สำเร็จ')); };
+        r.readAsDataURL(blob);
+      });
+    }
+    if ($('btn-disc-export')) $('btn-disc-export').onclick = function () {
+      var list = Object.keys(discoveries).map(function (k) { return Object.assign({}, discoveries[k]); });
+      if (!list.length) { alert('ยังไม่มีรายการพบใหม่หน้างานให้ส่งออก'); return; }
+      openPhotoDb().then(function (db) {
+        var tasks = list.map(function (d) {
+          if (!db) return Promise.resolve(d);
+          return new Promise(function (resolve) {
+            var tx = db.transaction(['photos', 'originals'], 'readonly');
+            var req = tx.objectStore('photos').index('by_unit').getAll(d.id);
+            req.onsuccess = function () {
+              var recs = req.result || [];
+              if (!recs.length) { resolve(d); return; }
+              Promise.all(recs.map(function (p) {
+                return new Promise(function (resP) {
+                  if (p.dataUrl && p.dataUrl.indexOf('data:image/') === 0) {
+                    resP({ filename: p.filename, captureKind: p.captureKind || 'field', takenAt: p.takenAt || '', gpsLat: p.gpsLat, gpsLng: p.gpsLng, gpsAccuracyM: p.gpsAccuracyM, locationSource: p.locationSource || 'none', reviewer: p.reviewer || d.reviewer || '', deviceId: getDeviceId(), dataUrl: p.dataUrl });
+                    return;
+                  }
+                  var oReq = tx.objectStore('originals').get(p.id);
+                  oReq.onsuccess = function () {
+                    var orig = oReq.result;
+                    if (!orig || !orig.blob) { resP(null); return; }
+                    blobToDataUrl(orig.blob).then(function (dataUrl) {
+                      resP({ filename: p.filename, captureKind: p.captureKind || 'field', takenAt: p.takenAt || '', gpsLat: p.gpsLat, gpsLng: p.gpsLng, gpsAccuracyM: p.gpsAccuracyM, locationSource: p.locationSource || 'none', reviewer: p.reviewer || d.reviewer || '', deviceId: getDeviceId(), dataUrl: dataUrl });
+                    }, function () { resP(null); });
+                  };
+                  oReq.onerror = function () { resP(null); };
+                });
+              })).then(function (photos) {
+                d.photos = photos.filter(Boolean);
+                resolve(d);
+              });
+            };
+            req.onerror = function () { resolve(d); };
+          });
+        });
+        Promise.all(tasks).then(function (outList) {
+          var payload = {
+            format: 'road-field-discoveries-v1',
+            schemaVersion: 1,
+            deviceId: getDeviceId(),
+            branch: (pack && pack.branch) || '',
+            province: (pack && pack.province) || '',
+            reviewer: (function () { try { return localStorage.getItem(REVIEWER_KEY) || ''; } catch (e) { return ''; } })(),
+            exportedAt: new Date().toISOString(),
+            count: outList.length,
+            discoveries: outList
+          };
+          var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          var a = document.createElement('a');
+          var dt = new Date().toISOString().slice(0, 10);
+          a.href = URL.createObjectURL(blob);
+          a.download = 'field-discoveries-' + ((pack && pack.branch) || 'branch') + '-' + dt + '.json';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function () { try { URL.revokeObjectURL(a.href); } catch (e) {} }, 3000);
+        });
+      });
+    };
+
+    loadDiscoveries();
   })();
   $('btn-save-unit').onclick = function () { if (autoSaveTimer) clearTimeout(autoSaveTimer); autoSaveTimer = null; saveCurrentUnit(false, false, false); };
   $('btn-save-back').onclick = function () { if (autoSaveTimer) clearTimeout(autoSaveTimer); autoSaveTimer = null; saveCurrentUnit(true, false, false); };
