@@ -118,6 +118,12 @@
   .aerial-layers { max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; background: rgba(15,23,42,0.82); color: #fff; padding: 5px 9px; border-radius: 8px; font-size: 11.5px; font-weight: 700; pointer-events: auto; }
   .aerial-layers label { display: inline-flex; align-items: center; gap: 4px; margin: 0; color: #fff; font-size: 11.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
   .aerial-layers input { width: auto; min-height: auto; margin: 0; accent-color: #22c55e; }
+.head-right-group { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.backup-head-badge { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; min-height: 36px; border-radius: 999px; border: 1.5px solid #fcd34d; background: #fef3c7; color: #92400e; font: 700 12px/1.1 inherit; cursor: pointer; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,0.2); }
+.backup-head-badge[hidden] { display: none !important; }
+.backup-modal-backdrop { position: fixed; inset: 0; z-index: 260; background: rgba(15,23,42,0.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.backup-modal-backdrop[hidden] { display: none !important; }
+.backup-modal-box { width: 100%; max-width: 380px; background: #fffbeb; border: 2px solid #d97706; border-radius: 14px; padding: 14px 16px; box-shadow: 0 16px 40px rgba(0,0,0,0.35); }
   .photo-lightbox { position: fixed; inset: 0; z-index: 250; background: rgba(15, 23, 42, 0.96); display: flex; flex-direction: column; }
   .lb-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px; color: #fff; background: rgba(0,0,0,0.45); }
   .lb-title { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
@@ -166,7 +172,9 @@
       <h1>📱 สำรวจภาคสนาม · 7 ปัจจัย</h1>
       <div class="head-sub" id="head-sub">พร้อมใช้งานออฟไลน์บนมือถือและแท็บเล็ต</div>
     </div>
-    <details id="mobile-tools-menu" class="mobile-tools-menu">
+    <div class="head-right-group">
+      <button type="button" id="backup-head-badge" class="backup-head-badge" hidden aria-label="มีงานยังไม่ได้สำรอง แตะเพื่อเปิดหน้าต่างสำรอง">⚠️ ยังไม่สำรอง (<span id="backup-head-count">0</span>)</button>
+      <details id="mobile-tools-menu" class="mobile-tools-menu">
       <summary aria-label="เปิดหรือปิดเมนูเครื่องมือ"><span class="menu-open-label" style="font-size:20px;line-height:1;">☰</span><span class="menu-close-label">✕ ปิด</span></summary>
       <nav class="mobile-tools-panel" aria-label="เครื่องมือสำรวจ">
         <h2>เครื่องมือสำรวจ</h2>
@@ -214,9 +222,10 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v99 · พับเมนูพบใหม่ไม่ให้บังงานหลัก</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v100 · แจ้งเตือนสำรองบนแถบหัว + เด้งเมื่อกด</div>
       </nav>
     </details>
+    </div>
   </div>
 </header>
 
@@ -232,14 +241,18 @@
 
   <!-- Main List View -->
   <section id="view-list">
-    <div id="backup-reminder-bar" class="card" hidden style="border:1.5px solid #d97706;background:#fffbeb;padding:8px 10px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
-        <span id="backup-reminder-text" style="font-size:12.5px;font-weight:700;color:#92400e;"></span>
-        <button type="button" id="btn-backup-dismiss" aria-label="ปิดการเตือนชั่วคราว" style="border:0;background:transparent;color:#92400e;font-size:16px;font-weight:700;cursor:pointer;padding:0 4px;">✕</button>
-      </div>
-      <div class="row" style="gap:6px;">
-        <button type="button" class="btn btn-sec btn-sm" id="btn-remind-dl" style="min-height:32px;padding:4px 8px;font-size:12px;">💾 เซฟลงเครื่อง</button>
-        <button type="button" class="btn btn-amber btn-sm" id="btn-remind-share" style="min-height:32px;padding:4px 8px;font-size:12px;">📤 แชร์ไป Drive / LINE</button>
+    <div id="backup-reminder-bar" class="backup-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="backup-reminder-text">
+      <div class="backup-modal-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+          <strong style="font-size:14.5px;color:#92400e;">🛡️ แจ้งเตือนสำรองข้อมูล</strong>
+          <button type="button" id="btn-backup-dismiss" aria-label="ปิดหน้าต่างแจ้งเตือน" style="border:0;background:transparent;color:#92400e;font-size:18px;font-weight:700;cursor:pointer;padding:2px 6px;">✕</button>
+        </div>
+        <div id="backup-reminder-text" style="font-size:13.5px;font-weight:700;color:#78350f;margin-bottom:12px;"></div>
+        <div class="row" style="gap:8px;margin-bottom:8px;">
+          <button type="button" class="btn btn-sm" id="btn-remind-dl" style="margin:0;">💾 เซฟลงเครื่อง (ZIP + ภาพ)</button>
+          <button type="button" class="btn btn-amber btn-sm" id="btn-remind-share" style="margin:0;">📤 แชร์ไป Drive / LINE</button>
+        </div>
+        <button type="button" class="btn btn-sec btn-sm" id="btn-backup-later" style="width:100%;margin:0;">ไว้ทีหลัง</button>
       </div>
     </div>
     <div id="reviewer-prompt-card" class="card" hidden style="border:2px solid #0f766e;background:#f0fdfa;">
@@ -3783,22 +3796,25 @@
   }
   function refreshBackupReminder() {
     var bar = $('backup-reminder-bar');
+    var badge = $('backup-head-badge');
+    var badgeCount = $('backup-head-count');
     var txt = $('backup-reminder-text');
     var st = $('backup-status-text');
     if (!pack || !pack.units) {
       if (bar) bar.hidden = true;
+      if (badge) badge.hidden = true;
       return;
     }
     var lastIso = '';
     try { lastIso = localStorage.getItem(backupKey()) || ''; } catch (e) {}
     var lastMs = lastIso ? Date.parse(lastIso) : 0;
-    var allRecs = surveys || {};
+    var allRecs = Object.assign({}, companionSurveyCache || {}, surveys || {}, getDiscoveriesSnapshot());
     var totalSaved = 0, unsaved = 0;
     for (var id in allRecs) {
       var r = allRecs[id];
       if (!r || typeof r !== 'object') continue;
       totalSaved++;
-      var rMs = Date.parse(r.updatedAt || r.surveyedAt || '') || 0;
+      var rMs = Date.parse(r.updatedAt || r.surveyedAt || r.createdAt || '') || 0;
       if (!lastMs || rMs > lastMs) unsaved++;
     }
     var minsSince = lastMs ? Math.floor((Date.now() - lastMs) / 60000) : 9999;
@@ -3806,13 +3822,15 @@
       var lastLabel = lastIso ? ('สำรองล่าสุด ' + new Date(lastIso).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })) : 'ยังไม่เคยสำรองออกนอกเครื่อง';
       st.textContent = lastLabel + ' · บันทึกไว้ ' + totalSaved + ' รายการ' + (unsaved > 0 ? (' (ใหม่ ' + unsaved + ')') : ' (ครบแล้ว)');
     }
-    var shouldWarn = !backupDismissed && (unsaved >= 3 || (unsaved >= 1 && minsSince >= 60));
-    if (bar) {
-      bar.hidden = !shouldWarn;
-      if (shouldWarn && txt) {
-        txt.textContent = '⚠️ มีงานใหม่ ' + unsaved + ' รายการยังไม่ได้สำรองออกนอกเบราว์เซอร์';
-      }
+    var shouldWarn = unsaved >= 3 || (unsaved >= 1 && minsSince >= 60);
+    if (badge) {
+      badge.hidden = !shouldWarn;
+      if (badgeCount) badgeCount.textContent = String(unsaved);
     }
+    if (txt && shouldWarn) {
+      txt.textContent = '⚠️ มีงานใหม่ ' + unsaved + ' รายการยังไม่ได้สำรองออกนอกเบราว์เซอร์';
+    }
+    if (!shouldWarn && bar) bar.hidden = true;
   }
   function buildBackupJsonFile(quiet) {
     if (!flushAutoSave()) { if (!quiet) alert('ยังบันทึกฟอร์มปัจจุบันไม่สำเร็จ กรุณาตรวจข้อมูลก่อนสำรอง'); return null; }
@@ -3909,9 +3927,22 @@
   }
   if ($('btn-backup-dl')) $('btn-backup-dl').onclick = function () { closeToolsMenu(); return downloadBackupJson(); };
   if ($('btn-backup-share')) $('btn-backup-share').onclick = function () { closeToolsMenu(); return shareBackupJson(); };
-  if ($('btn-remind-dl')) $('btn-remind-dl').onclick = downloadBackupJson;
-  if ($('btn-remind-share')) $('btn-remind-share').onclick = shareBackupJson;
-  if ($('btn-backup-dismiss')) $('btn-backup-dismiss').onclick = function () { backupDismissed = true; if ($('backup-reminder-bar')) $('backup-reminder-bar').hidden = true; };
+  if ($('backup-head-badge')) $('backup-head-badge').onclick = function () {
+    refreshBackupReminder();
+    if ($('backup-reminder-bar')) $('backup-reminder-bar').hidden = false;
+  };
+  if ($('btn-remind-dl')) $('btn-remind-dl').onclick = function () {
+    if ($('backup-reminder-bar')) $('backup-reminder-bar').hidden = true;
+    return downloadBackupJson();
+  };
+  if ($('btn-remind-share')) $('btn-remind-share').onclick = function () {
+    if ($('backup-reminder-bar')) $('backup-reminder-bar').hidden = true;
+    return shareBackupJson();
+  };
+  var closeBackupModal = function () { if ($('backup-reminder-bar')) $('backup-reminder-bar').hidden = true; };
+  if ($('btn-backup-dismiss')) $('btn-backup-dismiss').onclick = closeBackupModal;
+  if ($('btn-backup-later')) $('btn-backup-later').onclick = closeBackupModal;
+  if ($('backup-reminder-bar')) $('backup-reminder-bar').onclick = function (ev) { if (ev.target === this) closeBackupModal(); };
   if ($('btn-restore-json')) $('btn-restore-json').onclick = function () { if ($('restore-results-input')) $('restore-results-input').click(); };
   function matchUnitForFilename(filename, folderHint) {
     var fname = String(filename || '').normalize('NFC').trim();
