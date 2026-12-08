@@ -227,7 +227,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v105 · ภาพย่อพบใหม่เป็นกรอบ thumbnail 2 คอลัมน์</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v106 · ปุ่มรีเฟรชฝั่งซ้าย + ภาพย่อพบใหม่ครบ</div>
       </nav>
     </details>
     </div>
@@ -289,6 +289,7 @@
       </div>
       <fieldset class="map-layer-controls">
         <legend>แสดงชั้นข้อมูล</legend>
+        <button type="button" class="btn btn-sec btn-sm" id="btn-app-refresh" title="รีเฟรชหน้าเว็บ">🔄 รีเฟรช</button>
         <label><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
         <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #67e8f9;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
         <label><input type="checkbox" id="layer-discoveries" checked> <span style="display:inline-block;width:10px;border-top:3px solid #ec4899;vertical-align:middle" aria-hidden="true"></span> พบใหม่</label>
@@ -298,7 +299,6 @@
         <label id="layer-ex-o-wrap" hidden><input type="checkbox" id="layer-ex-o"> <span style="display:inline-block;width:11px;border-top:2px dashed #c084fc;vertical-align:middle" aria-hidden="true"></span> ยกเว้นอื่น</label>
         <label><input type="checkbox" id="layer-gps" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff;box-shadow:0 0 0 1px #94a3b8;vertical-align:middle" aria-hidden="true"></span> GPS ฉัน</label>
         <button type="button" class="btn btn-sm" id="switch-survey-kind">สลับรายการ</button>
-        <button type="button" class="btn btn-sec btn-sm" id="btn-app-refresh" title="รีเฟรชหน้าเว็บ">🔄 รีเฟรช</button>
       </fieldset>
       <p class="muted" id="joint-pack-status" role="status"></p>
       <div class="map-legend">
