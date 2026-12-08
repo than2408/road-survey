@@ -229,7 +229,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v115</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v116</div>
       </nav>
     </details>
     </div>
@@ -4770,9 +4770,10 @@
     if (!db) throw new Error('เปิดที่เก็บข้อมูลมือถือไม่ได้');
     var existing = await mobilePhotos.catalog(), byKey = new Map(), byId = new Map();
     for (var item of existing) {
+      byId.set(item.id,item);
       if (item.branch && String(item.branch) !== String(pack.branch)) continue;
       var key = item.unitId + '|' + item.filename, list = byKey.get(key) || [];
-      list.push(item); byKey.set(key,list); byId.set(item.id,item);
+      list.push(item); byKey.set(key,list);
     }
     var stageIds = [], restored = 0, skipped = 0;
     for (var index = 0; index < data.photoMetadata.length; index++) {
@@ -4785,7 +4786,7 @@
         else throw new Error('ภาพชื่อเดียวกันในเครื่องมีเนื้อหาต่างจาก Drive: ' + meta.filename);
       }
       if (matching) { skipped++; continue; }
-      if (byId.has(meta.id) && byId.get(meta.id).unitId + '|' + byId.get(meta.id).filename !== key) throw new Error('ID ภาพในเครื่องชนกับภาพของอีกหน่วย: ' + meta.filename);
+      if (byId.has(meta.id) && ((byId.get(meta.id).branch && String(byId.get(meta.id).branch) !== String(pack.branch)) || byId.get(meta.id).unitId + '|' + byId.get(meta.id).filename !== key)) throw new Error('ID ภาพในเครื่องชนกับภาพของอีกสาขาหรือหน่วย: ' + meta.filename);
       var candidates = filesByName.get(meta.filename) || [], chosenBlob = null;
       for (var candidate of candidates) {
         var response = await gdriveFetch('https://www.googleapis.com/drive/v3/files/' + candidate.id + '?alt=media');
