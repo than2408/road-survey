@@ -214,7 +214,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v93 · สำรอง ZIP พร้อมภาพ</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v94 · ข้อ 6–7 เลือกจากรายการ</div>
       </nav>
     </details>
   </div>
@@ -444,8 +444,7 @@
         <option value="ชนบทและเกษตรกรรม">ชนบทและเกษตรกรรม (2 คะแนน)</option>
         <option value="อื่นๆ">อื่นๆ (1 คะแนน)</option>
       </select>
-      <p class="muted">ถ้าไม่ได้ตรวจแผนผังเมืองฉบับที่ใช้บังคับ ให้เว้นว่างเพื่อกลับไปตรวจบน PC</p>
-      <input id="in-f6-evidence" placeholder="ชื่อผัง / ฉบับ / วันที่ใช้บังคับ (เมื่อเลือกข้อ 6)" />
+      <p class="muted">เลือกค่าข้อ 6 จากรายการได้เลย ไม่ต้องกรอกหลักฐานในมือถือ ระบบรับค่าที่เลือกพร้อมภาพเข้าฐานได้</p>
 
       <label for="in-f7">ข้อ 7 · สถานะ POI 2 กม.</label>
       <select id="in-f7">
@@ -455,7 +454,6 @@
         <option value="ยืนยันยอด POI ทางการแล้ว">ยืนยันยอด POI ทางการแล้ว</option>
       </select>
       <p class="muted">ยอด POI ทางการต้องมาจากระบบกลางกรมธนารักษ์ หากยังไม่มีข้อมูลให้เว้นว่าง</p>
-      <input id="in-f7-evidence" placeholder="เลขอ้างอิง / วันที่รับผลจากระบบกลาง (เมื่อยืนยันยอดทางการ)" />
       </div>
 
       <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px;margin-bottom:4px;">
@@ -1046,6 +1044,18 @@
     else if (ev.key === 'ArrowRight') showLightboxIndex(lbIndex + 1);
   });
   var localBackupBusy = false;
+  var f6EvidenceDetails = (function f6EvidenceInfo(record) {
+  const text = value => typeof value === 'string' ? value.trim() : '';
+  const evidence = text(record?.f6Evidence) || text(record?.f6Note);
+  const status = !text(record?.f6) ? 'not_selected' : evidence ? 'provided' : 'pending';
+  return { evidence, status, label: status === 'pending' ? 'รอตรวจสอบหลักฐาน' : status === 'provided' ? 'ระบุหลักฐานแล้ว (ยังต้องตรวจยืนยัน)' : '' };
+});
+  var f7EvidenceDetails = (function f7EvidenceInfo(record) {
+  const text = value => typeof value === 'string' ? value.trim() : '';
+  const evidence = text(record?.f7Evidence) || text(record?.f7Note);
+  const status = !text(record?.f7) ? 'not_selected' : text(record.f7) !== 'ยืนยันยอด POI ทางการแล้ว' ? 'not_required' : evidence ? 'provided' : 'pending';
+  return { evidence, status, label: status === 'pending' ? 'รอตรวจสอบหลักฐาน' : status === 'provided' ? 'ระบุหลักฐานแล้ว (ยังต้องตรวจยืนยัน)' : '' };
+});
   var mobilePhotos = (function mobilePhotoRuntime() {
   var tools = fieldBundleTools;
   var urls = [];
@@ -2634,8 +2644,6 @@
     $('in-f5').value = saved && saved.f5 != null ? saved.f5 : '';
     $('in-f6').value = (saved && saved.f6) || '';
     $('in-f7').value = (saved && saved.f7) || '';
-    $('in-f6-evidence').value = (saved && saved.f6Evidence) || '';
-    $('in-f7-evidence').value = (saved && saved.f7Evidence) || '';
     $('in-note').value = (saved && saved.note) || '';
     $('f-save-msg').hidden = true;
     updateScoresAndSanity();
@@ -2732,8 +2740,8 @@
       f5: numF5,
       f6: salesMode ? '' : $('in-f6').value,
       f7: salesMode ? '' : $('in-f7').value,
-      f6Evidence: salesMode ? '' : ($('in-f6-evidence').value || '').trim(),
-      f7Evidence: salesMode ? '' : ($('in-f7-evidence').value || '').trim(),
+      f6Evidence: !salesMode && previous && previous.f6 === ($('in-f6').value || '') ? f6EvidenceDetails(previous).evidence : '',
+      f7Evidence: !salesMode && previous && previous.f7 === ($('in-f7').value || '') ? f7EvidenceDetails(previous).evidence : '',
       landCondition: salesMode && $('in-sales-land-cond') ? $('in-sales-land-cond').value : '',
       constrStatus: salesMode && $('in-sales-constr-status') ? $('in-sales-constr-status').value : '',
       marketPricePWah: salesMode ? numMarket : '',
@@ -2753,6 +2761,8 @@
       alert('กรุณากรอกอย่างน้อยหนึ่งข้อ หมายเหตุ หรือถ่ายภาพก่อนบันทึก');
       return;
     }
+    rec.f6EvidenceStatus = f6EvidenceDetails(rec).status;
+    rec.f7EvidenceStatus = f7EvidenceDetails(rec).status;
     surveys[currentUnit.id] = rec;
     if (!persistSurveys()) {
       if (previous) surveys[currentUnit.id] = previous;
@@ -2771,6 +2781,8 @@
       ? ('✓ ' + (ready ? 'เสร็จหน้างาน' : 'บันทึกร่าง') + 'แปลง ' + (currentUnit.code || currentUnit.id) + ' ลงเครื่องแล้ว')
       : ('✓ ' + (ready ? 'เสร็จหน้างาน' : 'บันทึกร่าง') + 'หน่วย ' + (currentUnit.code || currentUnit.id) + ' ลงเครื่องแล้ว (' + countFilled(rec) + '/7 ข้อ)'));
     $('f-save-msg').hidden = false;
+    if (rec.f6EvidenceStatus === 'pending') { $('f-save-msg').className = 'warn-box'; $('f-save-msg').textContent += ' · ข้อ 6 รอตรวจสอบหลักฐาน (ส่งออกข้อมูลและภาพได้)'; }
+    if (rec.f7EvidenceStatus === 'pending') { $('f-save-msg').className = 'warn-box'; $('f-save-msg').textContent += ' · ข้อ 7 เก็บสถานะที่เลือกไว้ รอตรวจสอบหลักฐาน (ส่งออกได้)'; }
     if (goBack) {
       ovPickedUnit=currentUnit;
       $('view-form').hidden = true;
@@ -2929,6 +2941,10 @@
           photosOnly: true,
           surveyedAt: new Date().toISOString()
         };
+        base.f6Evidence = f6EvidenceDetails(base).evidence;
+        base.f6EvidenceStatus = f6EvidenceDetails(base).status;
+        base.f7Evidence = f7EvidenceDetails(base).evidence;
+        base.f7EvidenceStatus = f7EvidenceDetails(base).status;
         base.code=currentUnits[uid].code || base.code || '';
         base.name=currentUnits[uid].name || base.name || '';
         if (currentUnits[uid].photoBase) base.photoBase = currentUnits[uid].photoBase;
@@ -4318,7 +4334,7 @@
     try { localStorage.setItem(REVIEWER_KEY, v); } catch (e) {}
     if ($('reviewer-prompt-card')) $('reviewer-prompt-card').hidden = true;
   };
-  ['in-reviewer','in-f1','in-f2','in-f3','in-f4','in-f5','in-f6','in-f7','in-f6-evidence','in-f7-evidence','in-sales-land-cond','in-sales-constr-status','in-sales-market-price','in-note'].forEach(function (id) {
+  ['in-reviewer','in-f1','in-f2','in-f3','in-f4','in-f5','in-f6','in-f7','in-sales-land-cond','in-sales-constr-status','in-sales-market-price','in-note'].forEach(function (id) {
     if (!$(id)) return;
     $(id).addEventListener('input', scheduleDraftSave);
     $(id).addEventListener('change', scheduleDraftSave);
