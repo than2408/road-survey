@@ -214,7 +214,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v97 · พบใหม่หน้างาน + รวมผลหลายคน + Audit ครบ</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v98 · พบใหม่หน้างาน + รวมผลหลายคน + Audit ครบ</div>
       </nav>
     </details>
   </div>
@@ -736,6 +736,8 @@
   var findDiscoveryById = function () { return null; };
   var reloadDiscoveries = function () {};
   var mergeRestoredDiscoveries = function () { return 0; };
+  var flushDiscoveryAutoSave = function () { return true; };
+  var onGpsFixForDiscovery = function () {};
   var showExcludedCats = { a: false, w: false, o: false };
   var overlayGrid4000 = [];
   var overlayExcludedUnits = [];
@@ -3043,6 +3045,7 @@
       ovView.lng = gpsPos.lng;
       if (recenter && ovView.zoom < 16) ovView.zoom = 17;
     }
+    onGpsFixForDiscovery(gpsPos);
     if (currentUnit && !$('view-form').hidden) {
       $('f-gps-info').textContent = '📍 พิกัดปัจจุบัน: ' + gpsPos.lat.toFixed(6) + ', ' + gpsPos.lng.toFixed(6) + ' (±' + Math.round(gpsPos.acc || 0) + ' ม.; ห่างแนวหน่วยนี้ ~' + distToUnitM(gpsPos.lat, gpsPos.lng, currentUnit) + ' ม.)' + (gpsPos.acc > 50 ? ' ⚠️ ค่าคลาดเคลื่อนสูง ควรรอ GPS นิ่งขึ้น' : '');
       drawMiniMap(currentUnit);
@@ -4587,10 +4590,11 @@
     }, 500);
   }
   function flushAutoSave() {
-    if (!draftNeedsSave) return true;
+    var discOk = flushDiscoveryAutoSave();
+    if (!draftNeedsSave) return discOk;
     if (autoSaveTimer) clearTimeout(autoSaveTimer);
     autoSaveTimer = null;
-    return saveCurrentUnit(false, false, true) === true;
+    return saveCurrentUnit(false, false, true) === true && discOk;
   }
   window.addEventListener('pagehide', flushAutoSave);
   if ($('in-reviewer')) {
@@ -4731,6 +4735,25 @@
     };
     reloadDiscoveries = function () {
       loadDiscoveries();
+    };
+    flushDiscoveryAutoSave = function () {
+      if (!currentDisc || !discAutoSaveTimer) return true;
+      clearTimeout(discAutoSaveTimer);
+      discAutoSaveTimer = null;
+      saveCurrentDiscovery(false, true);
+      return true;
+    };
+    onGpsFixForDiscovery = function (pos) {
+      if (!pos || !currentDisc) return;
+      if (currentDisc.locationOrigin === 'driveby_pending' && currentDisc.passbyLat == null) {
+        currentDisc.passbyLat = Number(pos.lat.toFixed(6));
+        currentDisc.passbyLng = Number(pos.lng.toFixed(6));
+        currentDisc.passbyAccuracyM = isFinite(pos.acc) ? Math.round(pos.acc) : null;
+        currentDisc.passbyAt = pos.at || new Date().toISOString();
+        currentUnit = makeVirtualDiscoveryUnit(currentDisc);
+        updateDiscPosSummary(currentDisc);
+        saveCurrentDiscovery(false, true);
+      }
     };
     mergeRestoredDiscoveries = function (incomingMap) {
       if (!incomingMap || typeof incomingMap !== 'object' || Array.isArray(incomingMap)) return 0;
