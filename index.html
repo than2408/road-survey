@@ -108,6 +108,8 @@
   .map-layer-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 2px 6px; margin-top: 6px; }
   .map-layer-controls legend { font-size: 11.5px; }
   .map-layer-controls label { min-height: 30px; font-size: 11px; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; margin: 0; }
+  .legend-sale-tag { position: relative; display: inline-block; width: 15px; height: 10px; background: #6d28d9; clip-path: polygon(0 0, 68% 0, 100% 50%, 68% 100%, 0 100%); }
+  .legend-sale-tag::after { content: ''; position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; top: 3.5px; right: 4px; }
   .map-layer-controls .btn { margin-left: auto; }
   #switch-survey-kind { flex: 0 0 auto; white-space: nowrap; min-height: 26px; padding: 3px 7px; font-size: 11px; border-radius: 6px; }
   .aerial-modal { position: fixed; inset: 0; z-index: 200; background: #0f172a; touch-action: none; }
@@ -227,7 +229,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v106 · ปุ่มรีเฟรชฝั่งซ้าย + ภาพย่อพบใหม่ครบ</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v108</div>
       </nav>
     </details>
     </div>
@@ -292,7 +294,7 @@
         <button type="button" class="btn btn-sec btn-sm" id="btn-app-refresh" title="รีเฟรชหน้าเว็บ">🔄 รีเฟรช</button>
         <label><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
         <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #67e8f9;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
-        <label><input type="checkbox" id="layer-discoveries" checked> <span style="display:inline-block;width:10px;border-top:3px solid #ec4899;vertical-align:middle" aria-hidden="true"></span> พบใหม่</label>
+        <label><input type="checkbox" id="layer-discoveries" checked> <span class="legend-sale-tag" aria-hidden="true"></span> แปลงขาย <span style="display:inline-block;width:10px;border-top:3px solid #d946ef" aria-hidden="true"></span> ถนนใหม่</label>
         <label id="layer-grid-wrap" hidden><input type="checkbox" id="layer-grid" checked> <span style="display:inline-block;width:10px;border-top:1.5px solid #94a3b8;vertical-align:middle" aria-hidden="true"></span> ระวาง</label>
         <label id="layer-ex-a-wrap" hidden><input type="checkbox" id="layer-ex-a"> <span style="display:inline-block;width:11px;border-top:2px dashed #fb923c;vertical-align:middle" aria-hidden="true"></span> ซอยทาง</label>
         <label id="layer-ex-w-wrap" hidden><input type="checkbox" id="layer-ex-w"> <span style="display:inline-block;width:11px;border-top:2px dashed #38bdf8;vertical-align:middle" aria-hidden="true"></span> แหล่งน้ำ</label>
@@ -707,6 +709,53 @@
 
 <script>
 (function () {
+  var localStorage = (function createSurveyStorage(storage) {
+  const prefix='road-lzw16-v1:';
+  function encode(value) {
+    const input=new TextEncoder().encode(value), codes=[]; let dict=new Map(), next=257, word='';
+    for(const byte of input) {
+      const char=String.fromCharCode(byte), combined=word+char;
+      if(word==='' || dict.has(combined)) {word=combined;continue;}
+      codes.push(word.length===1?word.charCodeAt(0):dict.get(word));
+      if(next<65536)dict.set(combined,next++);else {codes.push(256);dict=new Map();next=257;}
+      word=char;
+    }
+    if(word)codes.push(word.length===1?word.charCodeAt(0):dict.get(word));
+    let binary='';
+    for(let i=0;i<codes.length;i+=8192)binary+=String.fromCharCode(...codes.slice(i,i+8192).flatMap(n=>[n>>>8,n&255]));
+    return prefix+btoa(binary);
+  }
+  function decode(value) {
+    if(!value?.startsWith(prefix))return value;
+    const binary=atob(value.slice(prefix.length));if(binary.length%2)throw Error('ข้อมูลสำรวจที่บีบอัดเสีย');
+    let dict=[],next=257,previous='',chunks=[],length=0;
+    for(let i=0;i<binary.length;i+=2) {
+      const code=(binary.charCodeAt(i)<<8)|binary.charCodeAt(i+1);
+      if(code===256){dict=[];next=257;previous='';continue;}
+      const word=code<256?String.fromCharCode(code):dict[code] ?? (code===next && previous?previous+previous[0]:null);
+      if(word===null || word===undefined)throw Error('ข้อมูลสำรวจที่บีบอัดเสีย');
+      length+=word.length;if(length>64*1024*1024)throw Error('ข้อมูลสำรวจใหญ่เกินขนาดที่เปิดได้');
+      chunks.push(word);
+      if(previous && next<65536)dict[next++]=previous+word[0];
+      previous=word;
+    }
+    const bytes=new Uint8Array(length);let pos=0;
+    for(const chunk of chunks)for(let i=0;i<chunk.length;i++)bytes[pos++]=chunk.charCodeAt(i);
+    return new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+  }
+  return {
+    get length(){return storage.length;},key:i=>storage.key(i),
+    getItem:key=>decode(storage.getItem(key)),
+    setItem(key,value) {
+      value=String(value);
+      if(/^(road_mobile_surveys_v1_|road_mobile_discoveries_v1_)/.test(key) && value.length>128*1024) {
+        if(new TextEncoder().encode(value).length>64*1024*1024)throw Error('ข้อมูลสำรวจใหญ่เกิน 64 MiB กรุณาแยกชุดงาน');
+        const compressed=encode(value);storage.setItem(key,compressed.length<value.length?compressed:value);
+      } else storage.setItem(key,value);
+    },
+    removeItem:key=>storage.removeItem(key),clear:()=>storage.clear()
+  };
+})(window.localStorage);
   var EMBEDDED_PACK = null;
   var PACK_KEY = 'road_mobile_pack_v1';
   var PACK_STATE_KEY = 'road_mobile_pack_state_v1';
@@ -1056,6 +1105,7 @@
   var fieldBundleTools = (function createFieldBundleTools() {
   const MAX_PHOTO = 25 * 1024 * 1024;
   const MAX_PART = 64 * 1024 * 1024;
+  const MAX_JSON = 4 * 1024 * 1024;
   const enc = () => new TextEncoder();
   const table = new Uint32Array(256);
   for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; table[n] = c >>> 0; }
@@ -1186,7 +1236,7 @@
     if (p !== size || expectedOffset !== start || !map.has('survey.json')) throw Error('ZIP มีข้อมูลไม่ครบ');
     return map;
   }
-  return { MAX_PHOTO, MAX_PART, component, safePath, imageType, photoMime, fromDataUrl, sha, checksum, zip, unzip };
+  return { MAX_PHOTO, MAX_PART, MAX_JSON, component, safePath, imageType, photoMime, fromDataUrl, sha, checksum, zip, unzip };
 })();
   var lbPhotos = [], lbIndex = 0, lbObjectUrl = '';
   function closePhotoLightbox() {
@@ -1537,21 +1587,24 @@
     if(busy || localBackupBusy) throw Error('กรุณารอให้บันทึกภาพเสร็จก่อน');
     busy=true;
     try{
-    var parts=[], rows=[], size=0;
-    function flush(){if(!rows.length)return;parts.push(Object.assign({},payload,{results:rows,count:rows.length}));rows=[];size=0;}
+    var parts=[], rows=[], size=0, jsonSize=16384;
+    function flush(){if(!rows.length)return;parts.push(Object.assign({},payload,{results:rows,count:rows.length}));rows=[];size=0;jsonSize=16384;}
     for(var row of payload.results){
       var photos=row.photos || [];
       if(photos.length){
         var base=row.photoBase ? tools.component(row.photoBase) : tools.component([row.code || row.unitId,row.name || ''].filter(Boolean).join('_'));
         tools.safePath('photos/'+base+'__000000000000/'+tools.component(base+'_001_000000000000.webp'));
       }
-      if(!photos.length){rows.push(Object.assign({},row));continue;}
+      var rowSize=new Blob([JSON.stringify(Object.assign({},row,{photos:[]}))]).size+4096;
+      if(rowSize+16384>tools.MAX_JSON)throw Error('ข้อความของรายการ '+row.unitId+' ใหญ่เกิน 4 MiB กรุณาลดข้อความก่อนส่งออก');
+      if(!photos.length){if(jsonSize+rowSize>tools.MAX_JSON || size+rowSize>tools.MAX_PART)flush();rows.push(Object.assign({},row));jsonSize+=rowSize;size+=rowSize;continue;}
       var copy=null;
       for(var ph of photos){
         if(!ph._photoId || !ph.bytes) throw Error('ข้อมูลภาพไม่ครบ กรุณาตรวจรูปของ '+row.unitId);
-        if(size+ph.bytes+1048576>tools.MAX_PART && rows.length){flush();copy=null;}
-        if(!copy){copy=Object.assign({},row,{photos:[]});rows.push(copy);}
-        copy.photos.push(ph);size+=ph.bytes+1048576;
+        var photoSize=new Blob([JSON.stringify(ph)]).size+4096;
+        if(size+ph.bytes+1048576+rowSize>tools.MAX_PART || jsonSize+photoSize+(copy?0:rowSize)>tools.MAX_JSON || rows.reduce(function(n,r){return n+(r.photos || []).length;},0)>=1000){flush();copy=null;}
+        if(!copy){copy=Object.assign({},row,{photos:[]});rows.push(copy);jsonSize+=rowSize;size+=rowSize;}
+        copy.photos.push(ph);size+=ph.bytes+1048576;jsonSize+=photoSize;
       }
     }
     flush();
@@ -1593,7 +1646,9 @@
       }
     }
     payload.photoCount=count;
-    entries.unshift({path:'survey.json',blob:new Blob([JSON.stringify(payload)],{type:'application/json'})});
+    var manifestBlob=new Blob([JSON.stringify(payload)],{type:'application/json'});
+    if(manifestBlob.size>tools.MAX_JSON)throw Error('ข้อมูลชุดส่งออกใหญ่เกิน 4 MiB กรุณาเตรียมชุดส่งออกใหม่');
+    entries.unshift({path:'survey.json',blob:manifestBlob});
     return tools.zip(entries);
   }
   async function downloadPart(i,button){
@@ -3912,7 +3967,7 @@
       alert('กรุณารอให้งานบันทึกภาพหรือสำรองข้อมูลเสร็จก่อนรีเฟรช');
       return;
     }
-    flushAutoSave();
+    if (!flushAutoSave()) { alert('ยังบันทึกข้อมูลไม่สำเร็จ กรุณาบันทึกให้สำเร็จก่อนรีเฟรช'); return; }
     var btn = $('btn-app-refresh');
     if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
     var doReload = function () { window.location.reload(); };
@@ -5035,28 +5090,12 @@
 
     drawDiscoveriesOnCtx = function (ctx, zoom, topLeftX, topLeftY, w, h, singleDisc) {
       var items = singleDisc ? [singleDisc] : Object.keys(discoveries).map(function (k) { return discoveries[k]; });
+      var salePoints = [];
       for (var i = 0; i < items.length; i++) {
         var d = items[i];
         if (!d) continue;
         if (d.geometry && d.geometry.type === 'Point') {
-          var px = lngToWorldX(d.geometry.coordinates[0], zoom) - topLeftX;
-          var py = latToWorldY(d.geometry.coordinates[1], zoom) - topLeftY;
-          if (px >= -24 && px <= w + 24 && py >= -24 && py <= h + 24) {
-            ctx.beginPath();
-            ctx.arc(px, py - 10, 9, 0, Math.PI * 2);
-            ctx.fillStyle = '#ec4899';
-            ctx.fill();
-            ctx.lineWidth = 2.5;
-            ctx.strokeStyle = '#ffffff';
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(px, py);
-            ctx.lineTo(px - 6, py - 8);
-            ctx.lineTo(px + 6, py - 8);
-            ctx.closePath();
-            ctx.fillStyle = '#ec4899';
-            ctx.fill();
-          }
+          salePoints.push(d.geometry.coordinates);
         } else if (d.geometry && d.geometry.type === 'LineString' && d.geometry.coordinates.length >= 2) {
           ctx.beginPath();
           for (var j = 0; j < d.geometry.coordinates.length; j++) {
@@ -5082,6 +5121,45 @@
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.fillText('?', bx, by + 0.5);
           }
+        }
+      }
+      // Keep sale tags visible where they overlap a newly drawn road.
+      for (var pi = 0; pi < salePoints.length; pi++) {
+        var px = lngToWorldX(salePoints[pi][0], zoom) - topLeftX;
+        var py = latToWorldY(salePoints[pi][1], zoom) - topLeftY;
+        if (px >= -24 && px <= w + 24 && py >= -24 && py <= h + 24) {
+          ctx.save();
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(px, py - 6);
+          ctx.lineTo(px, py);
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#fff';
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(px - 12, py - 21);
+          ctx.lineTo(px + 5, py - 21);
+          ctx.lineTo(px + 13, py - 13.5);
+          ctx.lineTo(px + 5, py - 6);
+          ctx.lineTo(px - 12, py - 6);
+          ctx.closePath();
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = '#fff';
+          ctx.stroke();
+          ctx.fillStyle = '#6d28d9';
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(px + 6, py - 13.5, 2.1, 0, Math.PI * 2);
+          ctx.fillStyle = '#fff';
+          ctx.fill();
+          ctx.restore();
         }
       }
     };

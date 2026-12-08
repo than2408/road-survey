@@ -1,5 +1,6 @@
-const CACHE_NAME = 'road-mobile-survey-v106';
+const CACHE_NAME = 'road-mobile-survey-v108';
 const ASSETS = ["./","./index.html","./manifest.json"];
+const SHELL_URLS = new Set(ASSETS.map(function (asset) { return new URL(asset, self.location.href).href; }));
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE_NAME).then(function (c) { return c.addAll(ASSETS); }));
   self.skipWaiting();
@@ -13,8 +14,9 @@ self.addEventListener('activate', function (e) {
 });
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
-  // External map imagery is never stored by this service worker.
-  if (new URL(e.request.url).origin !== self.location.origin) return;
+  const url = new URL(e.request.url);
+  url.search = '';
+  if (!SHELL_URLS.has(url.href)) return;
   e.respondWith((function () {
     var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 2500) : null;
@@ -23,12 +25,12 @@ self.addEventListener('fetch', function (e) {
       if (timer) clearTimeout(timer);
       if (resp && resp.status === 200 && resp.type === 'basic') {
         var copy = resp.clone();
-        e.waitUntil(caches.open(CACHE_NAME).then(function (c) { return c.put(e.request, copy); }));
+        e.waitUntil(caches.open(CACHE_NAME).then(function (c) { return c.put(url.href, copy); }).catch(function () {}));
       }
       return resp;
     }).catch(function () {
       if (timer) clearTimeout(timer);
-      return caches.match(e.request, { ignoreSearch: true }).then(function (hit) {
+      return caches.open(CACHE_NAME).then(function (c) { return c.match(url.href); }).then(function (hit) {
         if (hit) return hit;
         if (e.request.mode === 'navigate') {
           return caches.match('./index.html').then(function (r) {
