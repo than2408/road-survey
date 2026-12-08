@@ -12,9 +12,10 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: rgba(15,118,110,0.18); }
   html, body { margin: 0; padding: 0; background: #f1f5f4; color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, "Sarabun", "Leelawadee UI", "Tahoma", sans-serif; font-size: 16px; line-height: 1.45; }
   header { position: sticky; top: 0; z-index: 20; background: #0f4c3a; color: #fff; padding: calc(6px + env(safe-area-inset-top, 0px)) 12px 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.16); }
-  .head-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: nowrap; }
-  header h1 { margin: 0; font-size: 14.5px; font-weight: 700; line-height: 1.2; }
-  .head-sub { font-size: 11px; color: #d1fae5; margin-top: 1px; line-height: 1.2; }
+  .head-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: nowrap; }
+  .head-row > div:first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+  header h1 { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .head-sub { font-size: 11px; color: #d1fae5; margin-top: 1px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wrap { max-width: 820px; margin: 0 auto; padding: 12px; }
   .card { background: #fff; border: 1px solid #d5e2dc; border-radius: 12px; padding: 13px; margin-bottom: 12px; }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 10px 14px; border-radius: 10px; border: 1px solid #0f766e; background: #0f766e; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; text-decoration: none; }
@@ -96,7 +97,8 @@
   /* Map first on phones and tablets; use svh to avoid browser toolbar jumps. */
   header { padding: calc(8px + env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 8px max(10px, env(safe-area-inset-left, 0px)); }
   .head-row { flex-wrap: nowrap; align-items: center; }
-  .head-row > div { min-width: 0; flex: 1; }
+  .head-row > div:first-child { min-width: 0; flex: 1; }
+  .head-row > .head-right-group { flex: 0 0 auto; min-width: auto; }
   header h1 { font-size: clamp(13px, 2.2vw, 17px); }
   .head-sub { overflow-wrap: anywhere; font-size: 11px; }
   #btn-export-top { flex: 0 0 auto; min-height: 40px; padding: 6px 9px; font-size: 13px; }
@@ -118,12 +120,12 @@
   .aerial-layers { max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; background: rgba(15,23,42,0.82); color: #fff; padding: 5px 9px; border-radius: 8px; font-size: 11.5px; font-weight: 700; pointer-events: auto; }
   .aerial-layers label { display: inline-flex; align-items: center; gap: 4px; margin: 0; color: #fff; font-size: 11.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
   .aerial-layers input { width: auto; min-height: auto; margin: 0; accent-color: #22c55e; }
-.head-right-group { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
-.head-refresh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; min-width: 38px; padding: 4px 8px; border: 1px solid #8bc9b5; border-radius: 8px; background: transparent; color: #fff; font-size: 16px; line-height: 1; cursor: pointer; flex: 0 0 auto; }
+.head-right-group { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; }
+.head-refresh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; min-width: 34px; padding: 4px 6px; border: 1px solid #8bc9b5; border-radius: 8px; background: transparent; color: #fff; font-size: 15px; line-height: 1; cursor: pointer; flex: 0 0 auto; }
 .head-refresh-btn:active { background: rgba(255,255,255,0.16); }
-.backup-head-badge { display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; min-height: 36px; border-radius: 999px; border: 1.5px solid #fcd34d; background: #fef3c7; color: #92400e; font: 700 12px/1.1 inherit; cursor: pointer; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,0.2); }
+.backup-head-badge { display: inline-flex; align-items: center; gap: 3px; padding: 4px 8px; min-height: 34px; border-radius: 999px; border: 1.5px solid #fcd34d; background: #fef3c7; color: #92400e; font: 700 11.5px/1.1 inherit; cursor: pointer; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,0.2); }
 .backup-head-badge[hidden] { display: none !important; }
-@media (max-width: 380px) { .backup-head-badge .bh-label { display: none; } .backup-head-badge { padding: 5px 8px; } }
+@media (max-width: 520px) { .backup-head-badge .bh-label { display: none; } .backup-head-badge { padding: 4px 7px; } }
 .backup-modal-backdrop { position: fixed; inset: 0; z-index: 260; background: rgba(15,23,42,0.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .backup-modal-backdrop[hidden] { display: none !important; }
 .backup-modal-box { width: 100%; max-width: 380px; background: #fffbeb; border: 2px solid #d97706; border-radius: 14px; padding: 14px 16px; box-shadow: 0 16px 40px rgba(0,0,0,0.35); }
@@ -150,7 +152,7 @@
 
 
   .mobile-tools-menu { flex: 0 0 auto; }
-  .mobile-tools-menu > summary { list-style: none; display: flex; align-items: center; justify-content: center; min-height: 34px; min-width: 38px; padding: 4px 8px; border: 1px solid #8bc9b5; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700; }
+  .mobile-tools-menu > summary { list-style: none; display: flex; align-items: center; justify-content: center; min-height: 34px; min-width: 34px; padding: 4px 6px; border: 1px solid #8bc9b5; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700; }
   .mobile-tools-menu > summary::-webkit-details-marker { display: none; }
   .menu-close-label { display: none; }
   .mobile-tools-menu[open] > summary { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); right: 12px; z-index: 102; background: #0f4c3a; }
@@ -177,7 +179,6 @@
     </div>
     <div class="head-right-group">
       <button type="button" id="backup-head-badge" class="backup-head-badge" hidden aria-label="มีงานยังไม่ได้สำรอง แตะเพื่อเปิดหน้าต่างสำรอง">⚠️<span class="bh-label"> ยังไม่สำรอง</span> (<span id="backup-head-count">0</span>)</button>
-      <button type="button" id="btn-app-refresh" class="head-refresh-btn" aria-label="รีเฟรชหน้าเว็บ" title="รีเฟรชหน้าเว็บ">🔄</button>
       <details id="mobile-tools-menu" class="mobile-tools-menu">
       <summary aria-label="เปิดหรือปิดเมนูเครื่องมือ"><span class="menu-open-label" style="font-size:20px;line-height:1;">☰</span><span class="menu-close-label">✕ ปิด</span></summary>
       <nav class="mobile-tools-panel" aria-label="เครื่องมือสำรวจ">
@@ -226,7 +227,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v103 · ปุ่มรีเฟรชบนแถบหัว + แผนที่ทางอากาศตัวหลัก</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v104 · ปุ่มรีเฟรชในแสดงชั้นข้อมูล + หัวเว็บไม่ล้น</div>
       </nav>
     </details>
     </div>
@@ -297,6 +298,7 @@
         <label id="layer-ex-o-wrap" hidden><input type="checkbox" id="layer-ex-o"> <span style="display:inline-block;width:11px;border-top:2px dashed #c084fc;vertical-align:middle" aria-hidden="true"></span> ยกเว้นอื่น</label>
         <label><input type="checkbox" id="layer-gps" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff;box-shadow:0 0 0 1px #94a3b8;vertical-align:middle" aria-hidden="true"></span> GPS ฉัน</label>
         <button type="button" class="btn btn-sm" id="switch-survey-kind">สลับรายการ</button>
+        <button type="button" class="btn btn-sec btn-sm" id="btn-app-refresh" title="รีเฟรชหน้าเว็บ">🔄 รีเฟรช</button>
       </fieldset>
       <p class="muted" id="joint-pack-status" role="status"></p>
       <div class="map-legend">
