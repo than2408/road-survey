@@ -30,11 +30,14 @@
   input, select, textarea { width: 100%; min-height: 44px; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f172a; font: inherit; font-size: 16px; transition: border-color .15s ease, box-shadow .15s ease; }
   input:focus, select:focus, textarea:focus { border-color: #0f766e; box-shadow: 0 0 0 3px rgba(15,118,110,0.16); outline: none; }
   input[type="checkbox"] { width: 18px; height: 18px; min-height: 18px; padding: 0; margin: 0; flex: 0 0 18px; accent-color: #0f766e; }
-  .map-layer-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; margin: 0; padding: 8px 10px; border: 1px solid #d7e4de; border-radius: 12px; background: #f8faf9; }
-  .map-layer-controls legend { font-size: 12px; font-weight: 700; color: #475569; padding: 0 6px; }
-  .map-layer-controls label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0; padding: 0 10px; border-radius: 999px; border: 1px solid #d2e0da; background: #fff; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
+  .map-layer-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; gap: 5px; min-width: 0; margin: 0; padding: 6px 8px; border: 1px solid #d7e4de; border-radius: 10px; background: #f8faf9; }
+  .map-layer-controls legend { font-size: 11px; font-weight: 700; color: #475569; padding: 0 5px; }
+  .map-layer-controls label { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; min-width: 0; margin: 0; padding: 3px 7px; border-radius: 7px; border: 1px solid #d2e0da; background: #fff; font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
+  .map-layer-controls label:has(input#layer-discoveries) { grid-column: span 2; }
+  .map-layer-controls label input[type="checkbox"] { width: 14px; height: 14px; min-height: 14px; flex: 0 0 14px; }
   .map-layer-controls label:has(input:checked) { background: #e6f6f3; border-color: #0f766e; color: #0f4c3a; font-weight: 700; }
-  .map-layer-controls .btn { align-self: center; min-height: 44px; padding: 6px 12px; font-size: 13px; }
+  .map-layer-controls .btn { align-self: center; min-height: 34px; padding: 4px 10px; font-size: 12px; border-radius: 8px; }
+  @media (max-width: 340px) { .map-layer-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   label { display: block; font-size: 13px; font-weight: 700; color: #1e3a34; margin: 10px 0 4px; }
   .muted { font-size: 12.5px; color: #526761; margin: 4px 0; }
   .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
@@ -61,7 +64,7 @@
   #overview-map { display: block; width: 100%; height: 320px; touch-action: none; }
   #mini-map { display: block; width: 100%; height: 320px; touch-action: none; }
   .map-ctrl-bar { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
-  .map-ctrl-btn { min-width: 40px; min-height: 40px; padding: 5px 10px; border-radius: 10px; border: 1px solid rgba(15,23,42,0.16); background: rgba(255,255,255,0.94); backdrop-filter: blur(8px); color: #0f172a; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 8px rgba(15,23,42,0.2); }
+  .map-ctrl-btn { min-width: 40px; min-height: 40px; padding: 5px 10px; border-radius: 10px; border: 1px solid rgba(15,23,42,0.18); background: rgba(255,255,255,0.96); color: #0f172a; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 6px rgba(15,23,42,0.18); }
   .map-ctrl-bar .map-ctrl-btn { min-width: 44px; min-height: 44px; font-size: 20px; }
   .map-ctrl-btn:disabled { opacity: 0.55; cursor: default; }
   .map-ctrl-btn:active { background: #e2e8f0; }
@@ -87,7 +90,7 @@
   .photo-card-acts { display: flex; gap: 4px; }
   .photo-card-acts button, .photo-card-acts a { flex: 1; min-height: 44px; padding: 6px 8px; border-radius: 8px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-size: 12px; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
   .photo-card-acts .del-btn { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
-  .sticky-save { position: sticky; bottom: 0; background: rgba(255,255,255,0.96); backdrop-filter: blur(10px); border-top: 1px solid #d4e1dc; box-shadow: 0 -6px 20px rgba(15,23,42,0.10); padding: 10px 12px calc(18px + env(safe-area-inset-bottom, 0px)); margin: 14px -14px -14px; border-radius: 0 0 15px 15px; display: flex; flex-direction: column; gap: 6px; z-index: 15; }
+  .sticky-save { position: sticky; bottom: 0; background: #ffffff; border-top: 1px solid #d4e1dc; box-shadow: 0 -4px 12px rgba(15,23,42,0.08); padding: 10px 12px calc(18px + env(safe-area-inset-bottom, 0px)); margin: 14px -14px -14px; border-radius: 0 0 15px 15px; display: flex; flex-direction: column; gap: 6px; z-index: 15; }
   .sticky-save-row { display: flex; gap: 6px; }
   .sticky-save-row .btn { flex: 1; min-height: 44px; padding: 6px 6px; font-size: 13px; border-radius: 10px; white-space: nowrap; }
   .sticky-nav-row { display: flex; gap: 5px; flex-wrap: wrap; }
@@ -108,17 +111,15 @@
   .head-sub { overflow-wrap: anywhere; font-size: 11px; }
   #btn-export-top { flex: 0 0 auto; min-height: 44px; padding: 6px 9px; font-size: 13px; }
   .wrap { max-width: 1200px; padding: 8px max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
-  #overview-map-card { padding: 10px; }
+  #overview-map-card { padding: 8px; }
   #overview-map, #mini-map { height: clamp(280px, 58vh, 620px); height: clamp(280px, 58svh, 620px); }
-  .map-layer-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; margin-top: 8px; }
-  .map-layer-controls legend { font-size: 11.5px; }
-  .map-layer-controls label { min-height: 44px; font-size: 12px; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; margin: 0; padding: 0 10px; }
-  .legend-sale-tag { position: relative; display: inline-block; width: 15px; height: 10px; background: #6d28d9; clip-path: polygon(0 0, 68% 0, 100% 50%, 68% 100%, 0 100%); }
-  .legend-sale-tag::after { content: ''; position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; top: 3.5px; right: 4px; }
+  .map-layer-controls { margin-top: 6px; }
+  .legend-sale-tag { position: relative; display: inline-block; width: 13px; height: 9px; flex: 0 0 auto; background: #6d28d9; clip-path: polygon(0 0, 68% 0, 100% 50%, 68% 100%, 0 100%); }
+  .legend-sale-tag::after { content: ''; position: absolute; width: 2.5px; height: 2.5px; border-radius: 50%; background: #fff; top: 3px; right: 3.5px; }
   .map-layer-controls .btn { margin-left: auto; }
-  .map-layer-actions { flex: 1 0 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0 4px; }
-  .map-layer-controls #btn-app-refresh { margin-left: 0; flex: 0 0 auto; min-height: 44px; min-width: 44px; padding: 2px 8px; font-size: 14px; line-height: 1; border-radius: 6px; }
-  #switch-survey-kind { margin-left: auto; flex: 0 0 auto; white-space: nowrap; min-height: 44px; padding: 3px 7px; font-size: 11px; border-radius: 6px; }
+  .map-layer-actions { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0 1px; margin-top: 2px; border-top: 1px solid #e2eae6; }
+  .map-layer-controls #btn-app-refresh { margin-left: 0; flex: 0 0 auto; min-height: 34px; min-width: 36px; padding: 2px 8px; font-size: 13px; line-height: 1; border-radius: 7px; }
+  #switch-survey-kind { margin-left: auto; flex: 0 0 auto; white-space: nowrap; min-height: 34px; padding: 4px 10px; font-size: 11.5px; border-radius: 7px; }
   .aerial-modal { position: fixed; inset: 0; z-index: 200; background: #0f172a; touch-action: none; }
   #aerial-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   .aerial-ctrl-top { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 6px; z-index: 201; }
@@ -149,8 +150,9 @@
   #joint-pack-status { font-size: 11px; line-height: 1.35; margin: 4px 2px; }
   .map-pick-banner { flex-wrap: wrap; background: #fff1f2; color: #881337; border-top: 3px solid #ff3b30; }
   #map-pick-text { flex: 1 1 150px; overflow-wrap: anywhere; }
-  .map-ctrl-left { right: 52px; }
-  .map-ctrl-btn { min-width: 44px; min-height: 44px; font-size: 12px; padding: 4px 7px; }
+  .map-ctrl-left { right: 50px; gap: 4px; }
+  .map-ctrl-btn { min-width: 34px; min-height: 34px; font-size: 11.5px; padding: 3px 7px; border-radius: 8px; }
+  .map-ctrl-bar .map-ctrl-btn { min-width: 38px; min-height: 38px; font-size: 18px; }
   @media (min-width: 768px) { #overview-map, #mini-map { height: clamp(380px, 64vh, 720px); height: clamp(380px, 64svh, 720px); } }
   @media (max-height: 500px) and (orientation: landscape) {
     header { position: relative; }
@@ -245,7 +247,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v131</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v132</div>
       </nav>
     </details>
     </div>
@@ -1204,12 +1206,47 @@
   }
   function activateMapUnit(u) {
     if (companionUnitSet.has(u)) {
-      var view = Object.assign({}, ovView), next = companionPack;
-      setPack(next, true); ovView = view;
-      localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'manual', packId: next.packId || '' }));
-      refreshPhotoCounts(function() { renderList(); });
+      if (!switchActivePackFast()) return;
     }
     openUnit(u.id);
+  }
+  function switchActivePackFast(nextSubKind) {
+    if (!companionPack) return false;
+    if (!flushAutoSave()) { alert('ยังบันทึกฟอร์มปัจจุบันไม่สำเร็จ กรุณาตรวจข้อมูลก่อนสลับงาน'); return false; }
+    if (mobilePhotos.isBusy()) { alert('กรุณารอให้เก็บภาพหรือเตรียมชุดส่งออกเสร็จก่อนสลับงาน'); return false; }
+    var prevPack = pack;
+    pack = companionPack;
+    companionPack = prevPack;
+    var prevSurveys = surveys;
+    surveys = companionSurveyCache || readPackSurveys(pack);
+    companionSurveyCache = prevSurveys || {};
+    companionUnitSet = new Set(allUnitsInPack(companionPack));
+    mapUnitCache = null;
+    if (isSalesPack() || !packVillages(pack).length) listSubKind = 'road';
+    else if (nextSubKind === 'village' || nextSubKind === 'road') listSubKind = nextSubKind;
+    else if (!pack.units.length && packVillages(pack).length) listSubKind = 'village';
+    try {
+      var prevState = JSON.parse(localStorage.getItem(PACK_STATE_KEY) || 'null') || {};
+      var totalCount = (pack.units ? pack.units.length : 0) + (companionPack.units ? companionPack.units.length : 0);
+      if (totalCount <= 500) {
+        try {
+          localStorage.setItem(PACK_KEY, JSON.stringify(pack));
+          localStorage.setItem(COMPANION_KEY, JSON.stringify(companionPack));
+          localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'manual', packId: pack.packId || '', storage: 'ls' }));
+        } catch (lsErr) {
+          localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'manual', packId: pack.packId || '', storage: 'idb' }));
+        }
+      } else {
+        var storageMode = prevState.storage || (localStorage.getItem(PACK_KEY) ? 'ls' : 'idb');
+        localStorage.setItem(PACK_STATE_KEY, JSON.stringify({ mode: 'manual', packId: pack.packId || '', storage: storageMode }));
+      }
+    } catch (e) {}
+    var unitLabel = isSalesPack() ? 'แปลงซื้อขาย' : 'หน่วย';
+    var villageSuffix = !isSalesPack() && packVillages(pack).length ? (' + หมู่บ้าน ' + packVillages(pack).length + ' แห่ง') : '';
+    $('head-sub').textContent = (pack.scopeLabel || ('จังหวัด ' + (pack.province || '-') + ' · สาขา ' + (pack.branch || '-'))) + ' · ' + pack.units.length + ' ' + unitLabel + villageSuffix + ' · ' + (pack.schemaVersion >= 2 ? 'ชุด ' + pack.packId.slice(0, 8) : 'ชุดเก่า: ตรวจแนวเขตก่อนใช้');
+    $('joint-pack-status').textContent = 'มีหน่วยและแปลงพร้อมกัน · รายการ/ส่งออกปัจจุบัน: ' + unitLabel + ' · ส่งออกแยกตามประเภทงาน';
+    updateKindTabsUi();
+    return true;
   }
   var surveys = {};
   var currentUnit = null;
@@ -2707,11 +2744,21 @@
       } else if (currentTab === 'none') {
         continue;
       }
-      var dist = gpsPos ? distToUnitM(gpsPos.lat, gpsPos.lng, u) : null;
-      list.push({ u: u, cnt: cnt, status: status, progress:progress, dist: dist });
+      var distKey = 0;
+      if (gpsPos) {
+        var cPt = u.c;
+        if (cPt && cPt.length === 2) {
+          var dLng = (cPt[0] - gpsPos.lng) * Math.cos(gpsPos.lat * Math.PI / 180);
+          var dLat = cPt[1] - gpsPos.lat;
+          distKey = dLng * dLng + dLat * dLat;
+        } else {
+          distKey = 1e9;
+        }
+      }
+      list.push({ u: u, cnt: cnt, status: status, progress: progress, dist: null, distKey: distKey });
     }
     if (gpsPos) {
-      list.sort(function (a, b) { return a.dist - b.dist; });
+      list.sort(function (a, b) { return a.distKey - b.distKey; });
     }
     var salesMode = isSalesPack();
     var itemWord = salesMode ? 'แปลง' : (villageListMode ? 'หมู่บ้าน' : 'หน่วย');
@@ -2725,6 +2772,11 @@
     $('progress-text').textContent = summaryLine;
 
     var visible = list.slice(0, showLimit);
+    if (gpsPos) {
+      for (var vi = 0; vi < visible.length; vi++) {
+        visible[vi].dist = distToUnitM(gpsPos.lat, gpsPos.lng, visible[vi].u);
+      }
+    }
     var html = [];
     for (var j = 0; j < visible.length; j++) {
       var item = visible[j];
@@ -3163,36 +3215,7 @@
     ovView.zoom = fitZoomForBbox($('overview-map'), b[0], b[1], b[2], b[3], 18);
     drawOverviewMap();
   }
-  var ovRafId = 0, miniRafId = 0, zoomAnimId = 0;
-  function animateMapZoom(viewObj, targetZoom, onFrame) {
-    if (!viewObj) return;
-    if (zoomAnimId && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(zoomAnimId); zoomAnimId = 0; }
-    var startZ = clampZoom(viewObj.zoom);
-    var endZ = Math.max(7, Math.min(20, targetZoom));
-    if (Math.abs(endZ - startZ) < 0.01 || typeof requestAnimationFrame !== 'function') {
-      viewObj.zoom = endZ;
-      onFrame();
-      return;
-    }
-    var startT = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
-    var dur = 130;
-    mapInteracting = true;
-    function step(now) {
-      var t = Math.min(1, ((now || Date.now()) - startT) / dur);
-      var ease = 1 - Math.pow(1 - t, 3);
-      viewObj.zoom = startZ + (endZ - startZ) * ease;
-      if (t < 1) {
-        onFrame();
-        zoomAnimId = requestAnimationFrame(step);
-      } else {
-        zoomAnimId = 0;
-        viewObj.zoom = endZ;
-        mapInteracting = false;
-        onFrame();
-      }
-    }
-    zoomAnimId = requestAnimationFrame(step);
-  }
+  var ovRafId = 0, miniRafId = 0;
   function scheduleOverviewMap() {
     if (ovRafId) return;
     if (typeof requestAnimationFrame !== 'function') { drawOverviewMap(); return; }
@@ -3830,8 +3853,8 @@
   };
   $('btn-map-center').onclick = function(){setGpsFollow(false);centerOverviewSelection();};
   $('btn-map-fit').onclick = function(){setGpsFollow(false);fitOverviewToBranch();};
-  $('btn-map-zin').onclick = function () { animateMapZoom(ovView, Math.min(20, Math.round((clampZoom(ovView.zoom) + 0.75) * 4) / 4), drawOverviewMap); };
-  $('btn-map-zout').onclick = function () { animateMapZoom(ovView, Math.max(7, Math.round((clampZoom(ovView.zoom) - 0.75) * 4) / 4), drawOverviewMap); };
+  $('btn-map-zin').onclick = function () { ovView.zoom = Math.min(20, Math.round((clampZoom(ovView.zoom) + 0.75) * 4) / 4); scheduleOverviewMap(); };
+  $('btn-map-zout').onclick = function () { ovView.zoom = Math.max(7, Math.round((clampZoom(ovView.zoom) - 0.75) * 4) / 4); scheduleOverviewMap(); };
   $('btn-map-pick-open').onclick = function () { if (ovPickedUnit) { try { activateMapUnit(ovPickedUnit); } catch(e) { alert(e.message); } } };
 
   // Touch & Mouse Pan + 2-Finger Pinch-to-Zoom + Tap-to-pick road on Overview Map
@@ -4042,8 +4065,8 @@
       if (currentUnit) drawMiniMap(currentUnit, false);
     };
     $('btn-mini-center').onclick = function () { if (currentUnit) drawMiniMap(currentUnit, true); };
-    $('btn-mini-zin').onclick = function () { if (miniView) animateMapZoom(miniView, Math.min(20, Math.round((clampZoom(miniView.zoom) + 0.75) * 4) / 4), scheduleMiniMap); };
-    $('btn-mini-zout').onclick = function () { if (miniView) animateMapZoom(miniView, Math.max(7, Math.round((clampZoom(miniView.zoom) - 0.75) * 4) / 4), scheduleMiniMap); };
+    $('btn-mini-zin').onclick = function () { if (miniView) { miniView.zoom = Math.min(20, Math.round((clampZoom(miniView.zoom) + 0.75) * 4) / 4); scheduleMiniMap(); } };
+    $('btn-mini-zout').onclick = function () { if (miniView) { miniView.zoom = Math.max(7, Math.round((clampZoom(miniView.zoom) - 0.75) * 4) / 4); scheduleMiniMap(); } };
 
     // Full-screen clean aerial capture (Google Earth style, 100% free)
     var aerialView = null;
@@ -4452,8 +4475,8 @@
         if ($('aerial-toast')) { $('aerial-toast').textContent = 'กำลังจับสัญญาณ GPS… กด 🎯 อีกครั้งเมื่อพบตำแหน่ง'; $('aerial-toast').hidden = false; }
       }
     };
-    if ($('btn-aerial-zin')) $('btn-aerial-zin').onclick = function () { if (aerialView) animateMapZoom(aerialView, Math.min(20, Math.round((clampZoom(aerialView.zoom) + 0.75) * 4) / 4), scheduleAerialRender); };
-    if ($('btn-aerial-zout')) $('btn-aerial-zout').onclick = function () { if (aerialView) animateMapZoom(aerialView, Math.max(7, Math.round((clampZoom(aerialView.zoom) - 0.75) * 4) / 4), scheduleAerialRender); };
+    if ($('btn-aerial-zin')) $('btn-aerial-zin').onclick = function () { if (aerialView) { aerialView.zoom = Math.min(20, Math.round((clampZoom(aerialView.zoom) + 0.75) * 4) / 4); scheduleAerialRender(); } };
+    if ($('btn-aerial-zout')) $('btn-aerial-zout').onclick = function () { if (aerialView) { aerialView.zoom = Math.max(7, Math.round((clampZoom(aerialView.zoom) - 0.75) * 4) / 4); scheduleAerialRender(); } };
     var AERIAL_CAPTURE_LABEL = '📸 แคปภาพถ่ายทางอากาศ (มีแผนที่)';
     if ($('btn-aerial-capture')) $('btn-aerial-capture').onclick = function () {
       var capBtn = $('btn-aerial-capture');
@@ -4538,11 +4561,8 @@
     bindLayerPair('layer-ex-' + cat, 'mini-layer-ex-' + cat, function (v) { showExcludedCats[cat] = v; });
   });
   $('switch-survey-kind').onclick = function() {
-    if (!companionPack) return;
-    var view = Object.assign({}, ovView);
-    try { setPack(companionPack, true); } catch(e) { alert(e.message); return; }
-    ovView = view;
-    refreshPhotoCounts(function() { renderList(); drawOverviewMap(); });
+    if (!switchActivePackFast()) return;
+    renderList();
   };
   function updateKindTabsUi() {
     var roadPackObj = isSalesPack() ? companionPack : pack;
@@ -4554,19 +4574,24 @@
   }
   if ($('btn-kind-road')) $('btn-kind-road').onclick = function () {
     listSubKind = 'road';
-    if (companionPack && isSalesPack()) { $('switch-survey-kind').onclick(); return; }
+    if (companionPack && isSalesPack()) {
+      if (!switchActivePackFast('road')) return;
+      renderList();
+      return;
+    }
     updateKindTabsUi();
     renderList();
   };
   if ($('btn-kind-village')) $('btn-kind-village').onclick = function () {
     listSubKind = 'village';
     if (companionPack && isSalesPack()) {
-      var view = Object.assign({}, ovView);
-      try { setPack(companionPack, true); } catch(e) { alert(e.message); return; }
-      listSubKind = 'village';
-      ovView = view;
-      updateKindTabsUi();
-      refreshPhotoCounts(function() { renderList(); drawOverviewMap(); });
+      if (!switchActivePackFast('village')) return;
+      if (currentTab === 'none') {
+        currentTab = 'all';
+        var tabBtns0 = document.querySelectorAll('#filter-tabs .tab-btn');
+        for (var tb0 = 0; tb0 < tabBtns0.length; tb0++) tabBtns0[tb0].className = 'tab-btn' + (tabBtns0[tb0].dataset.tab === 'all' ? ' active' : '');
+      }
+      renderList();
       return;
     }
     if (currentTab === 'none') {
@@ -4577,7 +4602,12 @@
     updateKindTabsUi();
     renderList();
   };
-  if ($('btn-kind-sales')) $('btn-kind-sales').onclick = function () { if (companionPack && !isSalesPack()) $('switch-survey-kind').onclick(); };
+  if ($('btn-kind-sales')) $('btn-kind-sales').onclick = function () {
+    if (companionPack && !isSalesPack()) {
+      if (!switchActivePackFast()) return;
+      renderList();
+    }
+  };
   function closeToolsMenu() { $('mobile-tools-menu').removeAttribute('open'); }
   (function initPhonePreview() {
     var btn = $('btn-phone-preview');
@@ -6747,14 +6777,28 @@
   try { storedPack = JSON.parse(localStorage.getItem(PACK_KEY) || 'null'); } catch (e) {}
 
   if (bootState && bootState.mode === 'manual' && bootState.storage !== 'idb' && storedPack && storedPack.units) {
-    try { setPack(storedPack, false); }
+    try {
+      var storedComp = null;
+      try { storedComp = JSON.parse(localStorage.getItem(COMPANION_KEY) || 'null'); } catch (e) {}
+      if (bootState.packId && storedComp && storedComp.packId === bootState.packId) {
+        setPack(storedComp, false, storedPack);
+      } else {
+        setPack(storedPack, false, storedComp || undefined);
+      }
+    }
     catch (e) { alert('ชุดสำรวจที่เคยเก็บในเครื่องอ่านไม่ได้ กรุณาโหลดไฟล์ชุดสำรวจอีกครั้ง'); $('pack-loader-card').hidden = false; renderList(); }
   } else if (bootState && bootState.mode === 'manual' && (!storedPack || bootState.storage === 'idb')) {
     loadPacksFromIdb(function (idbPrimary, idbComp, idbGrid, idbExcl) {
       if (idbGrid) overlayGrid4000 = idbGrid;
       if (idbExcl) overlayExcludedUnits = idbExcl;
       if (idbPrimary && idbPrimary.units) {
-        try { setPack(idbPrimary, false, idbComp || undefined); }
+        try {
+          if (bootState.packId && idbComp && idbComp.packId === bootState.packId) {
+            setPack(idbComp, false, idbPrimary);
+          } else {
+            setPack(idbPrimary, false, idbComp || undefined);
+          }
+        }
         catch (e) { alert('ชุดสำรวจที่เคยเก็บในเครื่องอ่านไม่ได้ กรุณาโหลดไฟล์ชุดสำรวจอีกครั้ง'); $('pack-loader-card').hidden = false; renderList(); }
       } else {
         $('pack-loader-card').hidden = false;
