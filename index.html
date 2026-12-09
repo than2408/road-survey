@@ -30,13 +30,13 @@
   input, select, textarea { width: 100%; min-height: 44px; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f172a; font: inherit; font-size: 16px; transition: border-color .15s ease, box-shadow .15s ease; }
   input:focus, select:focus, textarea:focus { border-color: #0f766e; box-shadow: 0 0 0 3px rgba(15,118,110,0.16); outline: none; }
   input[type="checkbox"] { width: 18px; height: 18px; min-height: 18px; padding: 0; margin: 0; flex: 0 0 18px; accent-color: #0f766e; }
-  .map-layer-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; gap: 5px; min-width: 0; margin: 0; padding: 6px 8px; border: 1px solid #d7e4de; border-radius: 10px; background: #f8faf9; }
+  .map-layer-controls { display: flex; flex-wrap: wrap; align-items: stretch; gap: 5px; min-width: 0; margin: 0; padding: 6px 8px; border: 1px solid #d7e4de; border-radius: 10px; background: #f8faf9; }
   .map-layer-controls legend { font-size: 11px; font-weight: 700; color: #475569; padding: 0 5px; }
-  .map-layer-controls label { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; min-width: 0; margin: 0; padding: 3px 7px; border-radius: 7px; border: 1px solid #d2e0da; background: #fff; font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
+  .map-layer-controls label { display: inline-flex; align-items: center; gap: 4px; flex: 1 1 clamp(92px, 30%, 140px); min-height: 30px; min-width: 0; margin: 0; padding: 4px 7px; border-radius: 7px; border: 1px solid #d2e0da; background: #fff; font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
   .map-layer-controls label input[type="checkbox"] { width: 14px; height: 14px; min-height: 14px; flex: 0 0 14px; }
   .map-layer-controls label:has(input:checked) { background: #e6f6f3; border-color: #0f766e; color: #0f4c3a; font-weight: 700; }
   .map-layer-controls .btn { align-self: center; min-height: 34px; padding: 4px 10px; font-size: 12px; border-radius: 8px; }
-  @media (max-width: 340px) { .map-layer-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 340px) { .map-layer-controls label { flex-basis: 45%; } }
   label { display: block; font-size: 13px; font-weight: 700; color: #1e3a34; margin: 10px 0 4px; }
   .muted { font-size: 12.5px; color: #526761; margin: 4px 0; }
   .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
@@ -116,7 +116,7 @@
   .legend-sale-tag { position: relative; display: inline-block; width: 13px; height: 9px; flex: 0 0 auto; background: #6d28d9; clip-path: polygon(0 0, 68% 0, 100% 50%, 68% 100%, 0 100%); }
   .legend-sale-tag::after { content: ''; position: absolute; width: 2.5px; height: 2.5px; border-radius: 50%; background: #fff; top: 3px; right: 3.5px; }
   .map-layer-controls .btn { margin-left: auto; }
-  .map-layer-actions { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0 1px; margin-top: 2px; border-top: 1px solid #e2eae6; }
+  .map-layer-actions { flex: 1 0 100%; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0 1px; margin-top: 2px; border-top: 1px solid #e2eae6; }
   .map-layer-controls #btn-app-refresh { margin-left: 0; flex: 0 0 auto; min-height: 34px; min-width: 36px; padding: 2px 8px; font-size: 13px; line-height: 1; border-radius: 7px; }
   #switch-survey-kind { margin-left: auto; flex: 0 0 auto; white-space: nowrap; min-height: 34px; padding: 4px 10px; font-size: 11.5px; border-radius: 7px; }
   .aerial-modal { position: fixed; inset: 0; z-index: 200; background: #0f172a; touch-action: none; }
@@ -246,7 +246,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v133</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v134</div>
       </nav>
     </details>
     </div>
