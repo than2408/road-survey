@@ -229,7 +229,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v119</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v120</div>
       </nav>
     </details>
     </div>
@@ -5588,6 +5588,7 @@
       $('view-list').hidden = true;
       $('view-form').hidden = true;
       $('view-discovery').hidden = false;
+      window.scrollTo(0, 0);
       $('disc-form-title').textContent = currentDisc.kind === 'new_road_unit' ? '🛣️ หน่วยที่ดิน / ถนนตัดใหม่' : '🏷️ แปลงประกาศขายใหม่';
       updateDiscKindUi(currentDisc.kind);
       updateDiscPosSummary(currentDisc);
@@ -5946,6 +5947,7 @@
       currentDisc = null; currentUnit = null;
       $('view-discovery').hidden = true;
       $('view-list').hidden = false;
+      window.scrollTo(0, 0);
       renderDiscoveryList();
       drawOverviewMap();
     };
@@ -5967,6 +5969,7 @@
       currentDisc = null; currentUnit = null;
       $('view-discovery').hidden = true;
       $('view-list').hidden = false;
+      window.scrollTo(0, 0);
       renderDiscoveryList();
       drawOverviewMap();
     };
