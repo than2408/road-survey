@@ -229,7 +229,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v126</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v127</div>
       </nav>
     </details>
     </div>
@@ -1612,15 +1612,19 @@
     }
     flush();
     var session=(crypto.randomUUID ? crypto.randomUUID() : Date.now()+'-'+Math.random().toString(36).slice(2));
-    var nextPlan={id:'current',sessionId:session,createdAt:payload.exportedAt,province:payload.province||'',branch:payload.branch||'',exportedAt:payload.exportedAt||new Date().toISOString(),parts:parts,requested:{}};
+    var nextPlan={id:'current',sessionId:session,createdAt:payload.exportedAt,province:payload.province||'',branch:payload.branch||'',exportedAt:payload.exportedAt||new Date().toISOString(),exportId:payload.exportId||'',sourceRevision:payload.sourceRevision||0,deviceId:payload.deviceId||'',parts:parts,requested:{},uploaded:{}};
     if(plan)await savePlan(plan);
     await savePlan(nextPlan);plan=nextPlan;showPlan(true);
     }finally{busy=false;}
   }
   function showPlan(scrollToPlan){
     var box=$('photo-export-parts');if(!box || !plan)return;box.hidden=false;box.innerHTML='';
-    var title=document.createElement('p');title.textContent='ชุดส่งออก '+plan.parts.length+' ชุด · ดาวน์โหลดให้ครบทุกชุด กดซ้ำได้ · การกดดาวน์โหลดไม่ได้ยืนยันว่าไฟล์บันทึกสำเร็จ ตรวจไฟล์ใน Downloads/Files ก่อนลบข้อมูลมือถือ';box.appendChild(title);
-    plan.parts.forEach(function(p,i){var b=document.createElement('button');b.type='button';b.className='btn btn-sec btn-sm export-part-btn';b.textContent='เตรียมชุด '+(i+1)+'/'+plan.parts.length+(plan.requested[i]?' (เคยกดดาวน์โหลดแล้ว)':'');b.onclick=function(){downloadPart(i,b);};box.appendChild(b);});
+    var title=document.createElement('p');title.textContent='ชุดส่งออก '+plan.parts.length+' ชุด · ดาวน์โหลดหรืออัปขึ้น Google Drive ให้ครบทุกชุด · การกดดาวน์โหลดไม่ได้ยืนยันว่าไฟล์บันทึกสำเร็จ ตรวจไฟล์ใน Downloads/Files ก่อนลบข้อมูลมือถือ';box.appendChild(title);
+    if(typeof window!=='undefined' && typeof window.uploadExportZipToGdrive==='function'){
+      var all=document.createElement('button');all.type='button';all.className='btn btn-sm export-part-btn';all.textContent='☁️ อัปทุกชุดขึ้น Google Drive';
+      all.onclick=function(){uploadAllParts(all);};box.appendChild(all);
+    }
+    plan.parts.forEach(function(p,i){var b=document.createElement('button');b.type='button';b.className='btn btn-sec btn-sm export-part-btn';b.textContent='เตรียมชุด '+(i+1)+'/'+plan.parts.length+(plan.requested[i]?' (เคยกด/อัปแล้ว)':'');b.onclick=function(){downloadPart(i,b);};box.appendChild(b);});
     showHistory().catch(function(e){alert('อ่านประวัติส่งออกไม่ได้: '+e.message);});
     if (scrollToPlan && typeof box.scrollIntoView === 'function') box.scrollIntoView({block:'start',behavior:'smooth'});
   }
@@ -1654,12 +1658,48 @@
     entries.unshift({path:'survey.json',blob:manifestBlob});
     return tools.zip(entries);
   }
+  function partFileName(i){
+    var branch=tools.component(String(plan.branch||'branch'));
+    var device=tools.component(String(plan.deviceId||'device')).slice(0,24);
+    var exportId=tools.component(String(plan.exportId||plan.sessionId||'export')).slice(0,36);
+    return 'field-results_'+branch+'_'+device+'_r'+String(plan.sourceRevision||0)+'_'+exportId+'_part'+String(i+1).padStart(3,'0')+'.zip';
+  }
+  function markPlanComplete(){
+    try{
+      if(!plan || !plan.parts || !plan.parts.every(function(_,i){return plan.requested[i];}))return;
+      var p0=plan.parts[0]||{};
+      var prov=plan.province||p0.province||'p', br=plan.branch||p0.branch||'b';
+      localStorage.setItem('road_mobile_last_export_v1_'+prov+'_'+br,plan.exportedAt||plan.createdAt||new Date().toISOString());
+    }catch(e){}
+  }
+  async function uploadAllParts(button){
+    if(busy||localBackupBusy)return;
+    busy=true;button.disabled=true;
+    var total=plan.parts.length;
+    try{
+      for(var i=0;i<total;i++){
+        if(plan.uploaded && plan.uploaded[i]){button.textContent='ข้ามชุดที่อัปแล้ว '+(i+1)+'/'+total;continue;}
+        button.textContent='กำลังสร้างและอัปโหลดชุด '+(i+1)+'/'+total+'…';
+        var blob=await buildPart(i);
+        await window.uploadExportZipToGdrive(blob,partFileName(i),{quiet:true});
+        plan.requested[i]=true;plan.uploaded=plan.uploaded||{};plan.uploaded[i]=true;
+        await savePlan(plan);
+        button.textContent='อัปขึ้น Drive แล้ว '+Object.keys(plan.uploaded||{}).length+'/'+total+' ชุด';
+      }
+      markPlanComplete();
+      button.textContent='✓ อัปขึ้น Google Drive ครบ '+total+' ชุด';
+      button.disabled=false;
+    }catch(e){
+      button.disabled=false;button.textContent='ลองอัปทุกชุดขึ้น Drive ใหม่';
+      alert('อัป ZIP ขึ้น Google Drive ไม่สำเร็จ: '+e.message+' · ชุดที่อัปแล้วจะไม่ถูกอัปซ้ำเมื่อกดใหม่');
+    }finally{busy=false;}
+  }
   async function downloadPart(i,button){
     if(busy || localBackupBusy)return;busy=true;button.disabled=true;button.textContent='กำลังตรวจภาพและเตรียมชุด '+(i+1);
     try{
       if(archiveLink){URL.revokeObjectURL(archiveLink.href);archiveLink.remove();archiveLink=null;}
       if(archiveDriveBtn){archiveDriveBtn.remove();archiveDriveBtn=null;}
-      var blob=await buildPart(i);var zipName='ผลสำรวจ_'+plan.sessionId+'_ชุด'+String(i+1).padStart(3,'0')+'.zip';var a=document.createElement('a');a.className='btn btn-amber btn-sm export-part-btn';a.href=URL.createObjectURL(blob);a.download=zipName;a.textContent='💾 บันทึก ZIP ชุด '+(i+1)+' ('+(blob.size/1048576).toFixed(1)+' MB)';
+      var blob=await buildPart(i);var zipName=partFileName(i);var a=document.createElement('a');a.className='btn btn-amber btn-sm export-part-btn';a.href=URL.createObjectURL(blob);a.download=zipName;a.textContent='💾 บันทึก ZIP ชุด '+(i+1)+' ('+(blob.size/1048576).toFixed(1)+' MB)';
       archiveLink=a;
       // Separate explicit tap preserves the iOS download gesture after async work.
       var downloadPlan=plan;
@@ -5039,7 +5079,7 @@
     return { complete: complete, message: (complete ? '✓ กู้คืนจาก Drive ครบตามบัญชีสำรอง: ' : '⚠️ กู้คืนได้บางส่วนหรือยังยืนยันความครบไม่ได้: ') + details };
   }
   if (typeof window !== 'undefined') {
-    window.uploadExportZipToGdrive = async function (blob, filename) {
+    window.uploadExportZipToGdrive = async function (blob, filename, options) {
       if (!blob || !blob.size) throw new Error('ไม่พบไฟล์ ZIP');
       await requestGdriveToken(true);
       var branch = (pack && pack.branch) || 'branch';
@@ -5047,10 +5087,12 @@
       var branchId = await ensureGdriveFolder(String(branch), rootId);
       var exportsId = await ensureGdriveFolder('exports', branchId);
       var form = new FormData();
-      form.append('metadata', new Blob([JSON.stringify({ name: filename || 'export.zip', parents: [exportsId] })], { type: 'application/json' }));
+      form.append('metadata', new Blob([JSON.stringify({ name: filename || 'export.zip', parents: [exportsId], appProperties: { surveyExport: 'field-results', branch: String(branch) } })], { type: 'application/json' }));
       form.append('file', blob);
-      await gdriveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: form });
-      alert('✓ ส่งไฟล์ ' + (filename || 'ZIP') + ' ขึ้น Google Drive (RoadSurvey_Backup/' + branch + '/exports/) เรียบร้อยแล้ว');
+      var uploaded = await gdriveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: form });
+      var info = await uploaded.json().catch(function () { return {}; });
+      if (!options || !options.quiet) alert('✓ ส่งไฟล์ ' + (filename || 'ZIP') + ' ขึ้น Google Drive (RoadSurvey_Backup/' + branch + '/exports/) เรียบร้อยแล้ว');
+      return info.id || '';
     };
   }
   if ($('btn-gdrive-restore')) $('btn-gdrive-restore').onclick = function () {
