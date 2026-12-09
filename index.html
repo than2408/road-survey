@@ -229,7 +229,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v124</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v125</div>
       </nav>
     </details>
     </div>
@@ -1086,6 +1086,7 @@
   }
   var surveys = {};
   var currentUnit = null;
+  var bootViewRestored = false;
   var currentTab = 'none';
   var showLimit = 40;
   var gpsPos = null;
@@ -2448,6 +2449,13 @@
       $('progress-text').textContent = 'ยังไม่ได้โหลดไฟล์ข้อมูลสาขา';
       return;
     }
+    if (!bootViewRestored) {
+      bootViewRestored = true;
+      var viewMatch = /(?:^|[?&])unit=([^&]+)/.exec(String(typeof location !== 'undefined' ? (location.search || '') : ''));
+      if (viewMatch) {
+        try { openUnit(decodeURIComponent(viewMatch[1])); } catch (e) { /* invalid/deleted unit -> list */ }
+      }
+    }
     var q = ($('q-search').value || '').trim().toLowerCase();
     var total = pack.units.length;
     var doneCount = 0;
@@ -3001,6 +3009,13 @@
     }
   }
 
+  function setMobileViewUrl(uid) {
+    try {
+      if (typeof history === 'undefined' || !history.replaceState || typeof location === 'undefined') return;
+      var path = location.pathname || '/mobile-survey';
+      history.replaceState(null, '', path + (uid ? '?unit=' + encodeURIComponent(uid) : ''));
+    } catch (e) { /* URL state is best-effort */ }
+  }
   function openUnit(uid) {
     if (!pack || !pack.units) return;
     if (currentUnit && currentUnit.id !== uid && !flushAutoSave()) { alert('ยังบันทึกฟอร์มเดิมไม่สำเร็จ กรุณาตรวจข้อมูลก่อนเปลี่ยนรายการ'); return; }
@@ -3009,6 +3024,7 @@
       if (pack.units[i].id === uid) { u = pack.units[i]; break; }
     }
     if (!u) return;
+    setMobileViewUrl(u.id);
     currentUnit = u;
     var saved = surveys[u.id] || null;
     if (saved && !surveyMatchesUnit(saved, u)) {
@@ -3219,6 +3235,7 @@
     if (rec.f7EvidenceStatus === 'pending') { $('f-save-msg').className = 'warn-box'; $('f-save-msg').textContent += ' · ข้อ 7 เก็บสถานะที่เลือกไว้ รอตรวจสอบหลักฐาน (ส่งออกได้)'; }
     if (goBack) {
       ovPickedUnit=currentUnit;
+      setMobileViewUrl('');
       $('view-form').hidden = true;
       if ($('view-discovery')) $('view-discovery').hidden = true;
       $('view-list').hidden = false;
@@ -5135,6 +5152,7 @@
   $('btn-back').onclick = function () {
     if (!flushAutoSave()) { alert('ยังบันทึกฟอร์มไม่สำเร็จ กรุณาตรวจข้อมูลก่อนกลับ'); return; }
     ovPickedUnit=currentUnit;
+    setMobileViewUrl('');
     $('view-form').hidden = true;
     $('view-list').hidden = false;
     renderList();
@@ -5635,6 +5653,7 @@
     }
 
     function openDiscoveryForm(disc) {
+      setMobileViewUrl('');
       currentDisc = Object.assign({}, disc);
       currentUnit = makeVirtualDiscoveryUnit(currentDisc);
       $('view-list').hidden = true;
@@ -5997,6 +6016,7 @@
         tx.oncomplete = function () { refreshPhotoCounts(); };
       });
       currentDisc = null; currentUnit = null;
+      setMobileViewUrl('');
       $('view-discovery').hidden = true;
       $('view-list').hidden = false;
       window.scrollTo(0, 0);
@@ -6019,6 +6039,7 @@
         if (hasContent) saveCurrentDiscovery(false, true);
       }
       currentDisc = null; currentUnit = null;
+      setMobileViewUrl('');
       $('view-discovery').hidden = true;
       $('view-list').hidden = false;
       window.scrollTo(0, 0);
