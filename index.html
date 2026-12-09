@@ -246,7 +246,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v135</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v136</div>
       </nav>
     </details>
     </div>
@@ -3085,6 +3085,7 @@
         if (isVillageUnit(highlightUnit) && Array.isArray(highlightUnit.village.roads) && highlightUnit.village.roads.length) {
           for (var vrIdx = 0; vrIdx < highlightUnit.village.roads.length; vrIdx++) {
             var vRoad = highlightUnit.village.roads[vrIdx];
+            if (!vRoad || !vRoad.internal) continue;
             var vrBoxes = projectedUnitRingsWithBoxes(vRoad);
             for (var vrr = 0; vrr < vrBoxes.length; vrr++) {
               var vPts = vrBoxes[vrr].pts, vLen = vrBoxes[vrr].len;
