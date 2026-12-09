@@ -246,7 +246,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v136</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v137</div>
       </nav>
     </details>
     </div>
@@ -309,8 +309,8 @@
       <fieldset class="map-layer-controls">
         <legend>แสดงชั้นข้อมูล</legend>
         <label><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
-        <label id="layer-villages-wrap" hidden><input type="checkbox" id="layer-villages" checked> <span style="display:inline-block;width:10px;border-top:3px solid #14b8a6;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
-        <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #67e8f9;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
+        <label id="layer-villages-wrap" hidden><input type="checkbox" id="layer-villages" checked> <span style="display:inline-block;width:10px;border-top:3px solid #a855f7;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
+        <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #00b4ff;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
         <label><input type="checkbox" id="layer-disc-sales" checked> <span class="legend-sale-tag" aria-hidden="true"></span> แปลงขาย</label>
         <label><input type="checkbox" id="layer-disc-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #d946ef;vertical-align:middle" aria-hidden="true"></span> ถนนใหม่</label>
         <label id="layer-grid-wrap" hidden><input type="checkbox" id="layer-grid" checked> <span style="display:inline-block;width:10px;border-top:1.5px solid #94a3b8;vertical-align:middle" aria-hidden="true"></span> ระวาง</label>
@@ -326,8 +326,8 @@
       <p class="muted" id="joint-pack-status" role="status"></p>
       <div class="map-legend">
         <span><i class="lg-dot" style="background:#ff3b30;border-color:#fff;"></i>กำลังเลือก (ขอบแดง)</span>
-        <span><i class="lg-dot" style="background:#facc15;"></i>หน่วยยังไม่เริ่ม</span><span><i class="lg-dot" style="background:#14b8a6;"></i>หมู่บ้าน (BLOCK_FIX)</span><span><i class="lg-dot" style="background:#67e8f9;"></i>แปลงยังไม่เริ่ม</span>
-        <span><i class="lg-dot" style="background:#60a5fa;"></i>เฉพาะภาพ</span>
+        <span><i class="lg-dot" style="background:#facc15;"></i>หน่วยยังไม่เริ่ม</span><span><i class="lg-dot" style="background:#a855f7;"></i>หมู่บ้าน (BLOCK_FIX)</span><span><i class="lg-dot" style="background:#00b4ff;"></i>แปลงยังไม่เริ่ม</span>
+        <span><i class="lg-dot" style="background:#6366f1;"></i>เฉพาะภาพ</span>
         <span><i class="lg-dot" style="background:#fb923c;"></i>ร่าง</span>
         <span><i class="lg-dot" style="background:#f472b6;"></i>เสร็จหน้างานบางส่วน</span>
         <span><i class="lg-dot" style="background:#22c55e;"></i>เสร็จครบ</span>
@@ -401,8 +401,8 @@
       <fieldset class="map-layer-controls" id="mini-layer-box" style="margin-bottom:8px;">
         <legend>แสดงชั้นข้อมูล</legend>
         <label><input type="checkbox" id="mini-layer-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
-        <label id="mini-layer-villages-wrap" hidden><input type="checkbox" id="mini-layer-villages" checked> <span style="display:inline-block;width:10px;border-top:3px solid #14b8a6;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
-        <label><input type="checkbox" id="mini-layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #67e8f9;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
+        <label id="mini-layer-villages-wrap" hidden><input type="checkbox" id="mini-layer-villages" checked> <span style="display:inline-block;width:10px;border-top:3px solid #a855f7;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
+        <label><input type="checkbox" id="mini-layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #00b4ff;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
         <label id="mini-layer-grid-wrap" hidden><input type="checkbox" id="mini-layer-grid" checked> <span style="display:inline-block;width:10px;border-top:1.5px solid #94a3b8;vertical-align:middle" aria-hidden="true"></span> ระวาง</label>
         <label id="mini-layer-ex-a-wrap" hidden><input type="checkbox" id="mini-layer-ex-a"> <span style="display:inline-block;width:11px;border-top:2px dashed #fb923c;vertical-align:middle" aria-hidden="true"></span> ซอยทาง</label>
         <label id="mini-layer-ex-w-wrap" hidden><input type="checkbox" id="mini-layer-ex-w"> <span style="display:inline-block;width:11px;border-top:2px dashed #38bdf8;vertical-align:middle" aria-hidden="true"></span> แหล่งน้ำ</label>
@@ -779,7 +779,7 @@
     <div id="aerial-toast" class="aerial-toast" hidden></div>
     <div class="aerial-layers" id="aerial-layers">
       <label><input type="checkbox" id="aerial-layer-roads" checked> <span style="display:inline-block;width:12px;border-top:3px solid #facc15" aria-hidden="true"></span> หน่วยที่ดิน</label>
-      <label><input type="checkbox" id="aerial-layer-sales" checked> <span style="display:inline-block;width:12px;border-top:3px solid #67e8f9" aria-hidden="true"></span> แปลงซื้อขาย</label>
+      <label><input type="checkbox" id="aerial-layer-sales" checked> <span style="display:inline-block;width:12px;border-top:3px solid #00b4ff" aria-hidden="true"></span> แปลงซื้อขาย</label>
       <label id="aerial-layer-grid-wrap" hidden><input type="checkbox" id="aerial-layer-grid" checked> <span style="display:inline-block;width:12px;border-top:1.5px solid #cbd5e1" aria-hidden="true"></span> ระวาง</label>
       <label id="aerial-layer-ex-a-wrap" hidden><input type="checkbox" id="aerial-layer-ex-a"> <span style="display:inline-block;width:12px;border-top:2px dashed #fb923c" aria-hidden="true"></span> ซอยทาง</label>
       <label id="aerial-layer-ex-w-wrap" hidden><input type="checkbox" id="aerial-layer-ex-w"> <span style="display:inline-block;width:12px;border-top:2px dashed #38bdf8" aria-hidden="true"></span> แหล่งน้ำ</label>
@@ -2502,8 +2502,8 @@
     }
     var other=Boolean(rec && (rec.note || (u.sales && rec.marketPricePWah!=='' && rec.marketPricePWah!=null) || (isVil && hasAnyVillageSpecificInput(rec.villageFactors))));
     var kind= count===0 && !other ? (photos>0?'photo':'todo') : (rec && rec.surveyStatus==='ready' ? (count===total?'ready':'partial') : 'draft');
-    var colors={todo:u.sales?'#67e8f9':(isVil?'#14b8a6':'#facc15'),photo:'#60a5fa',draft:'#fb923c',partial:'#f472b6',ready:'#22c55e'};
-    var fills={todo:u.sales?'rgba(103,232,249,.10)':(isVil?'rgba(20,184,166,.18)':'rgba(250,204,21,.10)'),photo:'rgba(96,165,250,.15)',draft:'rgba(251,146,60,.15)',partial:'rgba(244,114,182,.15)',ready:'rgba(34,197,94,.17)'};
+    var colors={todo:u.sales?'#00b4ff':(isVil?'#a855f7':'#facc15'),photo:'#6366f1',draft:'#fb923c',partial:'#f472b6',ready:'#22c55e'};
+    var fills={todo:u.sales?'rgba(0,180,255,.16)':(isVil?'rgba(168,85,247,.24)':'rgba(250,204,21,.12)'),photo:'rgba(99,102,241,.20)',draft:'rgba(251,146,60,.18)',partial:'rgba(244,114,182,.18)',ready:'rgba(34,197,94,.26)'};
     var label=kind==='todo'?'ยังไม่เริ่ม':kind==='photo'?'มีเฉพาะภาพ':kind==='draft'?'ร่าง':kind==='partial'?'เสร็จหน้างาน · ข้อมูลบางส่วน':'เสร็จครบ';
     return {kind:kind,group:kind==='partial'?'ready':kind,label:label,stroke:colors[kind],fill:fills[kind],count:count,total:total,photos:photos||0};
   }
@@ -4243,7 +4243,7 @@
           if (appendFastRings(u)) hasAny = true;
         }
         if (hasAny) {
-          ctx.fillStyle = isSalesLayer ? 'rgba(103, 232, 249, 0.16)' : 'rgba(250, 204, 21, 0.15)';
+          ctx.fillStyle = isSalesLayer ? 'rgba(0, 180, 255, 0.16)' : 'rgba(250, 204, 21, 0.15)';
           ctx.fill('evenodd');
           if (drawHalo) {
             ctx.lineWidth = 3.2;
@@ -4251,7 +4251,7 @@
             ctx.stroke();
           }
           ctx.lineWidth = drawHalo ? 2 : 1.5;
-          ctx.strokeStyle = isSalesLayer ? '#67e8f9' : '#facc15';
+          ctx.strokeStyle = isSalesLayer ? '#00b4ff' : '#facc15';
           ctx.stroke();
         }
         if (!isSalesLayer && Array.isArray(cp.villages) && cp.villages.length) {
@@ -4264,10 +4264,10 @@
             if (appendFastRings(vu)) hasVil = true;
           }
           if (hasVil) {
-            ctx.fillStyle = 'rgba(20, 184, 166, 0.18)';
+            ctx.fillStyle = 'rgba(168, 85, 247, 0.24)';
             ctx.fill('evenodd');
-            ctx.lineWidth = drawHalo ? 2.2 : 1.6;
-            ctx.strokeStyle = '#14b8a6';
+            ctx.lineWidth = drawHalo ? 2.4 : 1.8;
+            ctx.strokeStyle = '#a855f7';
             ctx.stroke();
           }
         }
