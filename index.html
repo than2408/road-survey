@@ -246,7 +246,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v145</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v146</div>
       </nav>
     </details>
     </div>
@@ -1176,28 +1176,24 @@
   var ovHitChoices = [];
   function isVillageUnit(u) { return Boolean(u && u.village); }
   function formatStreetValSuffix(u) {
-    if (!u || u.sales || isVillageUnit(u)) return '';
+    if (!u || u.sales) return '';
     var raw = u.sv != null ? u.sv : (u.street_value != null ? u.street_value : u.streetValue);
+    if (isVillageUnit(u)) {
+      var roads = Array.isArray(u.village.roads) ? u.village.roads : [];
+      var values = [];
+      for (var i = 0; i < roads.length; i++) {
+        if (!roads[i].internal) continue;
+        var price = roads[i].sv != null ? roads[i].sv : roads[i].street_value;
+        if (price == null || String(price).trim() === '') continue;
+        var normalized = String(price).replace(/,/g, '').trim();
+        if (values.indexOf(normalized) < 0) values.push(normalized);
+      }
+      raw = values.length === 1 ? values[0] : null;
+    }
     if (raw == null || raw === '') return '';
     var num = Number(String(raw).replace(/,/g, '').trim());
     if (isFinite(num)) return ' - ' + num.toLocaleString('th-TH') + ' บ.';
     return ' - ' + String(raw).trim() + ' บ.';
-  }
-  function villageStreetValueLines(u) {
-    var roads = u && u.village && Array.isArray(u.village.roads) ? u.village.roads : [];
-    var lines = [], seen = {};
-    for (var i = 0; i < roads.length; i++) {
-      var road = roads[i];
-      var raw = road.sv != null ? road.sv : road.street_value;
-      if (raw == null || String(raw).trim() === '') continue;
-      var key = String(road.id || road.code || road.name || i);
-      if (seen[key]) continue;
-      seen[key] = true;
-      var num = Number(String(raw).replace(/,/g, '').trim());
-      var value = isFinite(num) ? num.toLocaleString('th-TH') : String(raw).trim();
-      lines.push((road.name || road.code || 'หน่วยที่ดินทั่วไป') + ': STREET_VALUE ' + value + ' บาท/ตร.ว.');
-    }
-    return lines;
   }
   function unitDisplayName(u, fallback) {
     var base = (u && u.name) ? String(u.name) : (fallback || '');
@@ -3504,8 +3500,6 @@
       var ctxParts = ['🏘️ หมู่บ้านจัดสรร (BLOCK_FIX · 14 ปัจจัย)'];
       if (vInfo.sourceRef) ctxParts.push('รหัสต้นทาง ' + vInfo.sourceRef);
       ctxParts.push('ถนนภายใน ' + (vInfo.internalRoads || 0) + ' สาย (สีเขียวบนแผนที่) · รอตรวจแนวเขต ' + (vInfo.pendingRoads || 0) + ' สาย (สีส้มประ)');
-      var priceLines = villageStreetValueLines(u);
-      if (priceLines.length) ctxParts.push('ราคาหน่วยที่ดินทั่วไปที่เชื่อมกับหมู่บ้าน: ' + priceLines.join(' · '));
       if ($('f-context')) { $('f-context').textContent = ctxParts.join(' · '); $('f-context').hidden = false; }
     } else {
       if ($('f-context')) { $('f-context').textContent = ''; $('f-context').hidden = true; }
