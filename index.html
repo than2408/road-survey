@@ -50,8 +50,8 @@
   .unit-code { font-weight: 800; color: #0f766e; font-size: 13.5px; }
   .unit-name { font-weight: 700; color: #0f172a; font-size: 15px; margin-top: 3px; line-height: 1.35; }
   .unit-meta { font-size: 12px; color: #64748b; margin-top: 4px; }
-  .filter-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; margin-top: 9px; scrollbar-width: none; }
-  .filter-tabs::-webkit-scrollbar { display: none; }
+  .filter-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 4px; margin-top: 9px; }
+  #btn-clear-mobile { margin-top: 10px; }
   .list-kind-tabs { display: flex; gap: 4px; margin-bottom: 10px; padding: 4px; border-radius: 13px; background: #eaf1ee; }
   .list-kind-tabs .tab-btn { flex: 1; text-align: center; min-height: 44px; padding: 6px 8px; font-size: 13px; border-radius: 10px; border: 0; background: transparent; color: #335048; }
   .list-kind-tabs .tab-btn.active { background: #0f5f4e; color: #fff; box-shadow: 0 2px 6px rgba(15,95,78,0.24); }
@@ -162,11 +162,21 @@
   .mobile-tools-menu > summary { list-style: none; display: flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 4px 6px; border: 1px solid #8bc9b5; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700; }
   .mobile-tools-menu > summary::-webkit-details-marker { display: none; }
   .menu-close-label { display: none; }
-  .mobile-tools-menu[open] > summary { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); right: 12px; z-index: 102; background: #0f4c3a; }
+  .mobile-tools-menu[open] > summary { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); right: 16px; z-index: 102; background: #0f4c3a; padding: 4px 12px; border-color: rgba(255,255,255,0.4); box-shadow: 0 2px 8px rgba(0,0,0,0.24); }
   .mobile-tools-menu[open] .menu-open-label { display: none; }
-  .mobile-tools-menu[open] .menu-close-label { display: inline; }
+  .mobile-tools-menu[open] .menu-close-label { display: inline; white-space: nowrap; }
   .mobile-tools-menu[open]::before { content: ''; position: fixed; inset: 0; background: rgba(15,23,42,.4); z-index: 100; }
-  .mobile-tools-panel { position: fixed; top: 0; bottom: 0; right: 0; z-index: 101; width: min(340px, 88vw); padding: calc(64px + env(safe-area-inset-top, 0px)) 14px max(16px, env(safe-area-inset-bottom, 0px)); background: #fff; color: #0f172a; overflow-y: auto; overscroll-behavior: contain; box-shadow: -6px 0 24px rgba(0,0,0,.2); animation: tools-slide-in .18s ease-out; }
+  .mobile-tools-panel { position: fixed; top: 0; bottom: 0; right: 0; z-index: 101; width: min(340px, 88vw); padding: calc(68px + env(safe-area-inset-top, 0px)) 14px max(16px, env(safe-area-inset-bottom, 0px)); background: #fff; color: #0f172a; overflow-y: auto; overscroll-behavior: contain; box-shadow: -6px 0 24px rgba(0,0,0,.2); animation: tools-slide-in .18s ease-out; }
+  .phone-preview-btn { display: none; align-items: center; gap: 4px; min-height: 44px; padding: 4px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.38); background: rgba(255,255,255,0.12); color: #fff; font: 700 12.5px/1 inherit; cursor: pointer; white-space: nowrap; }
+  .phone-preview-btn:hover { background: rgba(255,255,255,0.22); }
+  @media (min-width: 720px) {
+    .phone-preview-btn { display: inline-flex; }
+    html.phone-preview { background: #d8e3df; min-height: 100%; }
+    html.phone-preview body { max-width: 398px; min-height: calc(100vh - 32px); margin: 16px auto; border-radius: 30px; border: 7px solid #0f172a; box-shadow: 0 24px 60px rgba(15,23,42,0.30); overflow-x: hidden; position: relative; }
+    html.phone-preview .wrap { max-width: 100%; }
+    html.phone-preview #overview-map, html.phone-preview #mini-map { height: 320px; }
+    html.phone-preview .grid-2 { display: block; }
+  }
   .mobile-tools-panel h2 { font-size: 17px; margin: 0 0 14px; }
   .mobile-tools-panel .card { margin-top: 12px; padding: 10px; }
   .mobile-tools-panel #btn-export-top { width: 100%; min-height: 44px; }
@@ -185,6 +195,7 @@
       <div class="head-sub" id="head-sub">พร้อมใช้งานออฟไลน์บนมือถือและแท็บเล็ต</div>
     </div>
     <div class="head-right-group">
+      <button type="button" id="btn-phone-preview" class="phone-preview-btn" title="สลับดูแบบจำลองหน้าจอมือถือบนคอมพิวเตอร์">📱 จอมือถือ</button>
       <button type="button" id="backup-head-badge" class="backup-head-badge" hidden aria-label="มีงานยังไม่ได้สำรอง แตะเพื่อเปิดหน้าต่างสำรอง">⚠️<span class="bh-label"> ยังไม่สำรอง</span> (<span id="backup-head-count">0</span>)</button>
       <details id="mobile-tools-menu" class="mobile-tools-menu">
       <summary aria-label="เปิดหรือปิดเมนูเครื่องมือ"><span class="menu-open-label" style="font-size:20px;line-height:1;">☰</span><span class="menu-close-label">✕ ปิด</span></summary>
@@ -234,7 +245,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v129</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v130</div>
       </nav>
     </details>
     </div>
@@ -4504,6 +4515,28 @@
   };
   if ($('btn-kind-sales')) $('btn-kind-sales').onclick = function () { if (companionPack && !isSalesPack()) $('switch-survey-kind').onclick(); };
   function closeToolsMenu() { $('mobile-tools-menu').removeAttribute('open'); }
+  (function initPhonePreview() {
+    var btn = $('btn-phone-preview');
+    var root = document.documentElement;
+    function applyPhone(on) {
+      root.classList.toggle('phone-preview', Boolean(on));
+      if (btn) {
+        btn.textContent = on ? '💻 เต็มจอ' : '📱 จอมือถือ';
+        btn.setAttribute('aria-pressed', String(Boolean(on)));
+      }
+      try { localStorage.setItem('road_mobile_phone_preview', on ? '1' : '0'); } catch (e) {}
+      setTimeout(function () {
+        if (typeof drawOverviewMap === 'function') drawOverviewMap();
+        if (currentUnit && !$('view-form').hidden && typeof drawMiniMap === 'function') drawMiniMap(currentUnit, false);
+      }, 60);
+    }
+    var fromUrl = false;
+    try { fromUrl = new URLSearchParams(location.search).get('phone') === '1'; } catch (e) {}
+    var saved = false;
+    try { saved = localStorage.getItem('road_mobile_phone_preview') === '1'; } catch (e) {}
+    if (fromUrl || saved) applyPhone(true);
+    if (btn) btn.onclick = function () { applyPhone(!root.classList.contains('phone-preview')); };
+  })();
   if ($('btn-app-refresh')) $('btn-app-refresh').onclick = function () {
     if (mobilePhotos.isBusy() || localBackupBusy || gdriveBusy) {
       alert('กรุณารอให้งานบันทึกภาพหรือสำรองข้อมูลเสร็จก่อนรีเฟรช');
