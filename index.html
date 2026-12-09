@@ -229,7 +229,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v125</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v126</div>
       </nav>
     </details>
     </div>
@@ -3301,6 +3301,21 @@
     }
   }
 
+  function nextExportIdentity() {
+    var key = 'road_mobile_export_rev_v1_' + getDeviceId();
+    var revision = 0;
+    try {
+      var raw = localStorage.getItem(key);
+      revision = raw ? ((parseInt(raw, 10) || 0) + 1) : Date.now();
+      localStorage.setItem(key, String(revision));
+    } catch (e) {
+      revision = Date.now();
+    }
+    var exportId = '';
+    try { if (typeof crypto !== 'undefined' && crypto.randomUUID) exportId = crypto.randomUUID(); } catch (e) {}
+    if (!exportId) exportId = 'exp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    return { exportId: exportId, sourceRevision: revision };
+  }
   function exportResultsJson() {
     if(mobilePhotos.isBusy()){alert('กรุณารอให้เก็บภาพหรือเตรียมชุดส่งออกเสร็จก่อน');return;}
     if (!flushAutoSave()) { alert('ยังบันทึกฟอร์มปัจจุบันไม่สำเร็จ กรุณาตรวจข้อมูลก่อนส่งออก'); return; }
@@ -3410,11 +3425,14 @@
         items.push(base);
       }
       var exportNow = new Date().toISOString();
+      var exportIdentity = nextExportIdentity();
       var payload = {
         format: 'road-field-results-v1',
         packType: (pack && pack.packType) || 'road_units',
         schemaVersion: 2,
         deviceId: getDeviceId(),
+        exportId: exportIdentity.exportId,
+        sourceRevision: exportIdentity.sourceRevision,
         exportMode: incrementalMode ? 'incremental' : 'full',
         packId: pack ? pack.packId || '' : '',
         packExportedAt: pack ? pack.exportedAt || '' : '',
