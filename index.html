@@ -246,7 +246,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v141</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v144</div>
       </nav>
     </details>
     </div>
@@ -656,7 +656,6 @@
     <div class="card" style="border:1.5px solid #f472b6;">
       <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
         <strong id="disc-form-title" style="font-size:15px;color:#9d174d;">➕ รายการพบใหม่หน้างาน</strong>
-        <button type="button" class="btn btn-sec btn-sm" id="btn-disc-back" style="flex:0 0 auto;">← กลับแผนที่</button>
       </div>
       <div class="row" style="gap:6px;margin-bottom:8px;">
         <button type="button" class="btn btn-sm" id="btn-disc-kind-sale" style="margin:0;">🏷️ แปลงประกาศขายใหม่ (ปักหมุด)</button>
@@ -768,6 +767,7 @@
         <button type="button" class="btn" id="btn-disc-save-ready" style="background:#be185d;">เสร็จหน้างาน</button>
         <button type="button" class="btn btn-sec btn-sm" id="btn-disc-delete" style="flex:0 0 auto;color:#dc2626;">🗑️ ลบ</button>
       </div>
+      <button type="button" class="btn btn-sec" id="btn-disc-back" style="width:100%;margin-top:6px;">← กลับแผนที่</button>
     </div>
   </section>
 
@@ -779,7 +779,9 @@
   <div class="aerial-top-left">
     <div id="aerial-toast" class="aerial-toast" hidden></div>
     <div class="aerial-layers" id="aerial-layers">
+      <label id="aerial-layer-current-wrap" hidden><input type="checkbox" id="aerial-layer-current" checked> <span style="display:inline-block;width:12px;border-top:3px solid #ff3b30" aria-hidden="true"></span> <span id="aerial-layer-current-label">หน่วยที่ดินนี้</span></label>
       <label><input type="checkbox" id="aerial-layer-roads" checked> <span style="display:inline-block;width:12px;border-top:3px solid #facc15" aria-hidden="true"></span> หน่วยที่ดิน</label>
+      <label id="aerial-layer-villages-wrap" hidden><input type="checkbox" id="aerial-layer-villages" checked> <span style="display:inline-block;width:12px;border-top:3px solid #a855f7" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
       <label><input type="checkbox" id="aerial-layer-sales" checked> <span style="display:inline-block;width:12px;border-top:3px solid #00b4ff" aria-hidden="true"></span> แปลงซื้อขาย</label>
       <label id="aerial-layer-grid-wrap" hidden><input type="checkbox" id="aerial-layer-grid" checked> <span style="display:inline-block;width:12px;border-top:1.5px solid #cbd5e1" aria-hidden="true"></span> ระวาง</label>
       <label id="aerial-layer-ex-a-wrap" hidden><input type="checkbox" id="aerial-layer-ex-a"> <span style="display:inline-block;width:12px;border-top:2px dashed #fb923c" aria-hidden="true"></span> ซอยทาง</label>
@@ -910,6 +912,7 @@
   var getDiscoveriesSnapshot = function () { return {}; };
   var findDiscoveryById = function () { return null; };
   var reloadDiscoveries = function () {};
+  var restoreDiscoveryView = function () { return false; };
   var mergeRestoredDiscoveries = function () { return 0; };
   var flushDiscoveryAutoSave = function () { return true; };
   var onGpsFixForDiscovery = function () {};
@@ -1285,6 +1288,7 @@
   var fieldBundleTools = (function createFieldBundleTools() {
   const MAX_PHOTO = 25 * 1024 * 1024;
   const MAX_PART = 64 * 1024 * 1024;
+  const MAX_ARCHIVE = MAX_PART + 8 * 1024 * 1024;
   const MAX_JSON = 4 * 1024 * 1024;
   const enc = () => new TextEncoder();
   const table = new Uint32Array(256);
@@ -1384,14 +1388,14 @@
       w.setUint32(0,0x02014b50,true); w.setUint16(4,20,true); w.setUint16(6,20,true); w.setUint16(8,0x800,true); w.setUint16(14,33,true);
       w.setUint32(16,sum,true); w.setUint32(20,blob.size,true); w.setUint32(24,blob.size,true); w.setUint16(28,name.length,true); w.setUint32(42,offset,true); d.set(name,46);
       chunks.push(h,blob); dirs.push(d); dirSize += d.length; offset += h.length + blob.size;
-      if (offset > MAX_PART + 8 * 1024 * 1024) throw Error('ชุดส่งออกใหญ่เกินกำหนด');
+      if (offset > MAX_ARCHIVE) throw Error('ชุดส่งออกใหญ่เกินกำหนด');
     }
     const end = new Uint8Array(22); const e = new DataView(end.buffer); e.setUint32(0,0x06054b50,true);
     e.setUint16(8,entries.length,true); e.setUint16(10,entries.length,true); e.setUint32(12,dirSize,true); e.setUint32(16,offset,true);
     return new Blob([...chunks,...dirs,end], { type: 'application/zip' });
   }
   async function unzip(file) {
-    if (file.size < 22 || file.size > MAX_PART + 8 * 1024 * 1024) throw Error('ขนาด ZIP ไม่ถูกต้องหรือใหญ่เกิน 72 MB');
+    if (file.size < 22 || file.size > MAX_ARCHIVE) throw Error('ขนาด ZIP ไม่ถูกต้องหรือใหญ่เกิน 72 MiB');
     const tail = new DataView(await file.slice(-22).arrayBuffer());
     if (tail.getUint32(0,true) !== 0x06054b50 || tail.getUint16(4,true) || tail.getUint16(6,true) || tail.getUint16(20,true)) throw Error('รองรับเฉพาะ ZIP จากชุดสำรวจรุ่นใหม่');
     const count = tail.getUint16(10,true), size = tail.getUint32(12,true), start = tail.getUint32(16,true);
@@ -1416,7 +1420,7 @@
     if (p !== size || expectedOffset !== start || !map.has('survey.json')) throw Error('ZIP มีข้อมูลไม่ครบ');
     return map;
   }
-  return { MAX_PHOTO, MAX_PART, MAX_JSON, component, safePath, imageType, photoMime, fromDataUrl, sha, checksum, zip, unzip };
+  return { MAX_PHOTO, MAX_PART, MAX_ARCHIVE, MAX_JSON, component, safePath, imageType, photoMime, fromDataUrl, sha, checksum, zip, unzip };
 })();
   var lbPhotos = [], lbIndex = 0, lbObjectUrl = '';
   function closePhotoLightbox() {
@@ -1511,7 +1515,7 @@
   async function showHistory(){
     var box=$('photo-export-history');if(!box)return;var token=++historyToken;
     var db=await openPhotoDb();if(!db)return;
-    var history=await new Promise(function(resolve,reject){var items=[];var tx=db.transaction('exports','readonly'),req=tx.objectStore('exports').openCursor();req.onsuccess=function(){var c=req.result;if(!c)return;var p=c.value;if(p.id!=='current' && String(p.id||'').indexOf('overlay:')!==0 && String(p.id||'').indexOf('pack:')!==0)items.push({id:p.id,date:p.createdAt,count:p.parts.length});c.continue();};tx.oncomplete=function(){resolve(items);};tx.onerror=tx.onabort=reject;});
+    var history=await new Promise(function(resolve,reject){var items=[];var tx=db.transaction('exports','readonly'),req=tx.objectStore('exports').openCursor();req.onsuccess=function(){var c=req.result;if(!c)return;var p=c.value;if(p.id!=='current' && Array.isArray(p.parts))items.push({id:p.id,date:p.createdAt,count:p.parts.length});c.continue();};tx.oncomplete=function(){resolve(items);};tx.onerror=tx.onabort=reject;});
     if(token!==historyToken)return;box.innerHTML='';
     history.sort(function(a,b){return String(b.date).localeCompare(String(a.date));});
     for(var item of history){var b=document.createElement('button');b.type='button';b.className='btn btn-sec btn-sm export-part-btn';var dtLbl=item.date;try{dtLbl=new Date(item.date).toLocaleString('th-TH');}catch(e){}b.textContent='ทำต่อรอบ '+dtLbl+' · '+item.count+' ชุด';b.onclick=(function(id){return function(){selectPlan(id).catch(function(e){alert(e.message);});};})(item.id);box.appendChild(b);}
@@ -1789,7 +1793,7 @@
     }
     flush();
     var session=(crypto.randomUUID ? crypto.randomUUID() : Date.now()+'-'+Math.random().toString(36).slice(2));
-    var nextPlan={id:'current',sessionId:session,createdAt:payload.exportedAt,province:payload.province||'',branch:payload.branch||'',exportedAt:payload.exportedAt||new Date().toISOString(),exportId:payload.exportId||'',sourceRevision:payload.sourceRevision||0,deviceId:payload.deviceId||'',parts:parts,requested:{},uploaded:{}};
+    var nextPlan={id:'current',sessionId:session,createdAt:payload.exportedAt,province:payload.province||'',branch:payload.branch||'',exportedAt:payload.exportedAt||new Date().toISOString(),exportId:payload.exportId||'',sourceRevision:payload.sourceRevision||0,deviceId:payload.deviceId||'',parts:parts,requested:{},driveReceipts:{}};
     if(plan)await savePlan(plan);
     await savePlan(nextPlan);plan=nextPlan;showPlan(true);
     }finally{busy=false;}
@@ -1799,7 +1803,7 @@
     var title=document.createElement('p');title.textContent='ชุดส่งออก '+plan.parts.length+' ชุด · ดาวน์โหลดหรืออัปขึ้น Google Drive ให้ครบทุกชุด · การกดดาวน์โหลดไม่ได้ยืนยันว่าไฟล์บันทึกสำเร็จ ตรวจไฟล์ใน Downloads/Files ก่อนลบข้อมูลมือถือ';box.appendChild(title);
     if(typeof window!=='undefined' && typeof window.uploadExportZipToGdrive==='function'){
       var all=document.createElement('button');all.type='button';all.className='btn btn-sm export-part-btn';all.textContent='☁️ อัปทุกชุดขึ้น Google Drive';
-      all.onclick=function(){uploadAllParts(all);};box.appendChild(all);
+      all.onclick=function(){return uploadAllParts(all);};box.appendChild(all);
     }
     plan.parts.forEach(function(p,i){var b=document.createElement('button');b.type='button';b.className='btn btn-sec btn-sm export-part-btn';b.textContent='เตรียมชุด '+(i+1)+'/'+plan.parts.length+(plan.requested[i]?' (เคยกด/อัปแล้ว)':'');b.onclick=function(){downloadPart(i,b);};box.appendChild(b);});
     showHistory().catch(function(e){alert('อ่านประวัติส่งออกไม่ได้: '+e.message);});
@@ -1849,26 +1853,39 @@
       localStorage.setItem('road_mobile_last_export_v1_'+prov+'_'+br,plan.exportedAt||plan.createdAt||new Date().toISOString());
     }catch(e){}
   }
+  function accountReceipts(value, account) {
+    var receipts = value.driveReceipts || (value.driveReceipts = {});
+    var key = 'account:' + account;
+    return receipts[key] || (receipts[key] = {});
+  }
+  async function sendPlanPart(value, account, index, blob, filename) {
+    var receipts = accountReceipts(value, account);
+    var receipt = await window.uploadExportZipToGdrive(blob, filename, { account: account, branch: value.branch });
+    if (!receipt) throw Error('Google Drive ยังไม่ยืนยันว่าได้รับไฟล์ ZIP');
+    receipts[index] = receipt;
+    value.requested[index] = true;
+    await savePlan(value);
+  }
   async function uploadAllParts(button){
     if(busy||localBackupBusy)return;
     busy=true;button.disabled=true;
     var total=plan.parts.length;
     try{
+      var account=await window.getExportDriveAccount();
+      var receipts=accountReceipts(plan,account);
       for(var i=0;i<total;i++){
-        if(plan.uploaded && plan.uploaded[i]){button.textContent='ข้ามชุดที่อัปแล้ว '+(i+1)+'/'+total;continue;}
+        if(receipts[i]){button.textContent='ข้ามชุดที่อัปแล้ว '+(i+1)+'/'+total;continue;}
         button.textContent='กำลังสร้างและอัปโหลดชุด '+(i+1)+'/'+total+'…';
         var blob=await buildPart(i);
-        await window.uploadExportZipToGdrive(blob,partFileName(i),{quiet:true});
-        plan.requested[i]=true;plan.uploaded=plan.uploaded||{};plan.uploaded[i]=true;
-        await savePlan(plan);
-        button.textContent='อัปขึ้น Drive แล้ว '+Object.keys(plan.uploaded||{}).length+'/'+total+' ชุด';
+        await sendPlanPart(plan,account,i,blob,partFileName(i));
+        button.textContent='อัปขึ้น Drive แล้ว '+Object.keys(receipts).length+'/'+total+' ชุด';
       }
       markPlanComplete();
       button.textContent='✓ อัปขึ้น Google Drive ครบ '+total+' ชุด';
       button.disabled=false;
     }catch(e){
       button.disabled=false;button.textContent='ลองอัปทุกชุดขึ้น Drive ใหม่';
-      alert('อัป ZIP ขึ้น Google Drive ไม่สำเร็จ: '+e.message+' · ชุดที่อัปแล้วจะไม่ถูกอัปซ้ำเมื่อกดใหม่');
+      alert('อัป ZIP ขึ้น Google Drive ไม่สำเร็จ: '+e.message+' · เมื่อใช้บัญชีเดิม ระบบจะข้ามชุดที่ Drive ยืนยันแล้ว');
     }finally{busy=false;}
   }
   async function downloadPart(i,button){
@@ -1900,25 +1917,29 @@
         dbBtn.type = 'button';
         dbBtn.className = 'btn btn-sm export-part-btn';
         dbBtn.textContent = '☁️ ส่ง ZIP ชุด ' + (i + 1) + ' ขึ้น Google Drive';
-        dbBtn.onclick = function () {
+        dbBtn.onclick = async function () {
+          if (busy || localBackupBusy) return;
+          busy = true;
           dbBtn.disabled = true;
           dbBtn.textContent = '☁️ กำลังส่ง ZIP ขึ้น Google Drive…';
-          window.uploadExportZipToGdrive(blob, zipName).then(function () {
-            markPartDone();
+          try {
+            await sendPlanPart(downloadPlan, await window.getExportDriveAccount(), i, blob, zipName);
+            markPlanComplete();
             dbBtn.textContent = '✓ ส่ง ZIP ชุด ' + (i + 1) + ' ขึ้น Drive แล้ว';
-            dbBtn.disabled = false;
-          }).catch(function (err) {
-            dbBtn.disabled = false;
+          } catch (err) {
             dbBtn.textContent = '☁️ ลองส่ง ZIP ชุด ' + (i + 1) + ' ขึ้น Drive ใหม่';
             alert('ส่ง ZIP ขึ้น Google Drive ไม่สำเร็จ: ' + (err && err.message ? err.message : err));
-          });
+          } finally {
+            busy = false;
+            dbBtn.disabled = false;
+          }
         };
         archiveDriveBtn = dbBtn;
         button.after(dbBtn);
       }
       button.textContent='เตรียมชุด '+(i+1)+' อีกครั้ง';
       // Release this bounded archive when replaced, or after a reasonable download window.
-      setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();if(archiveLink===a)archiveLink=null;if(archiveDriveBtn){archiveDriveBtn.remove();archiveDriveBtn=null;}},300000);
+      setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();if(archiveLink===a)archiveLink=null;if(dbBtn){dbBtn.remove();if(archiveDriveBtn===dbBtn)archiveDriveBtn=null;}},300000);
     }catch(e){button.textContent='ลองเตรียมชุด '+(i+1)+' ใหม่';alert('ส่งออกไม่สำเร็จ: '+e.message+' · ภาพในมือถือยังอยู่');}
     finally{busy=false;button.disabled=false;}
   }
@@ -2272,6 +2293,7 @@
   var photoCountsByUnit = {};
   var autoSaveTimer = null;
   var draftNeedsSave = false;
+  var formSurveyBase = null;
 
   function openPhotoDb() {
     if (photoDbPromise) return photoDbPromise;
@@ -2409,7 +2431,12 @@
     return result;
   }
   function loadSurveys() { surveys = pack ? readPackSurveys(pack) : {}; companionSurveyCache=companionPack?readPackSurveys(companionPack):{};companionUnitSet=new Set(companionPack?allUnitsInPack(companionPack):[]); }
-  function persistSurveys() {
+  function readSurveyBucket() {
+    var stored = JSON.parse(localStorage.getItem(surveyKey()) || '{}');
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) throw Error('อ่านข้อมูลสำรวจเดิมไม่ได้');
+    return stored;
+  }
+  function persistSurveys(formRecord, quiet) {
     vectorCacheRev++;
     try {
       var key = surveyKey();
@@ -2417,10 +2444,20 @@
       // in-memory snapshot. Merge by updatedAt instead of replacing the whole key,
       // otherwise the other tab's record vanishes with no warning.
       var merged = Object.assign({}, surveys);
-      var latest = null;
-      try { latest = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { latest = null; }
+      var latest = readSurveyBucket();
+      if (formRecord && formSurveyBase && formSurveyBase.unitId === formRecord.unitId) {
+        var stored = JSON.stringify(latest[formRecord.unitId] || null);
+        if (stored !== formSurveyBase.record) {
+          if (quiet || !window.confirm(
+            'อีกแท็บบันทึกรายการนี้แล้ว ต้องการใช้ข้อมูลที่เห็นในฟอร์มนี้แทนฉบับที่บันทึกไว้หรือไม่? กด “ยกเลิก” เพื่อเก็บฉบับที่บันทึกไว้และคงข้อมูลในฟอร์มนี้'
+          )) return 'conflict';
+          latest = readSurveyBucket();
+          if (JSON.stringify(latest[formRecord.unitId] || null) !== stored) return 'conflict';
+        }
+      }
       if (latest && typeof latest === 'object' && !Array.isArray(latest)) {
         Object.keys(latest).forEach(function (id) {
+          if (formRecord && id === formRecord.unitId) return;
           var incoming = latest[id];
           if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) return;
           var current = merged[id];
@@ -2434,6 +2471,7 @@
       var value = JSON.stringify(surveys);
       localStorage.setItem(key, value);
       var ok = localStorage.getItem(key) === value;
+      if (ok && formRecord) formSurveyBase = { unitId: formRecord.unitId, record: JSON.stringify(merged[formRecord.unitId]) };
       if (ok && typeof refreshBackupReminder === 'function') refreshBackupReminder();
       if (ok && typeof scheduleGdriveJsonSync === 'function') scheduleGdriveJsonSync();
       return ok;
@@ -2678,6 +2716,7 @@
     $('map-pick-banner').hidden = true;
     currentUnit = null;
     $('view-form').hidden = true;
+    $('view-discovery').hidden = true;
     $('view-list').hidden = false;
     loadSurveys();
     reloadDiscoveries();
@@ -2720,18 +2759,21 @@
   }
 
   function renderList() {
+    if (!bootViewRestored) {
+      var search = String(typeof location !== 'undefined' ? (location.search || '') : '');
+      var discoveryMatch = /(?:^|[?&])discovery=([^&]+)/.exec(search);
+      var unitMatch = /(?:^|[?&])unit=([^&]+)/.exec(search);
+      bootViewRestored = Boolean(pack || discoveryMatch);
+      try {
+        var restoredDiscovery = discoveryMatch && restoreDiscoveryView(decodeURIComponent(discoveryMatch[1]));
+        if (!restoredDiscovery && unitMatch && pack) openUnit(decodeURIComponent(unitMatch[1]));
+      } catch (e) { /* invalid URL -> list */ }
+    }
     if (!pack || !pack.units) {
       $('pack-loader-card').hidden = false;
       $('unit-list').innerHTML = '';
       $('progress-text').textContent = 'ยังไม่ได้โหลดไฟล์ข้อมูลสาขา';
       return;
-    }
-    if (!bootViewRestored) {
-      bootViewRestored = true;
-      var viewMatch = /(?:^|[?&])unit=([^&]+)/.exec(String(typeof location !== 'undefined' ? (location.search || '') : ''));
-      if (viewMatch) {
-        try { openUnit(decodeURIComponent(viewMatch[1])); } catch (e) { /* invalid/deleted unit -> list */ }
-      }
     }
     var q = ($('q-search').value || '').trim().toLowerCase();
     var villageListMode = !isSalesPack() && listSubKind === 'village' && packVillages(pack).length > 0;
@@ -3357,11 +3399,12 @@
     }
   }
 
-  function setMobileViewUrl(uid) {
+  function setMobileViewUrl(uid, discovery) {
     try {
       if (typeof history === 'undefined' || !history.replaceState || typeof location === 'undefined') return;
       var path = location.pathname || '/mobile-survey';
-      history.replaceState(null, '', path + (uid ? '?unit=' + encodeURIComponent(uid) : ''));
+      var query = discovery ? '?discovery=' + encodeURIComponent(discovery.id) : uid ? '?unit=' + encodeURIComponent(uid) : '';
+      history.replaceState(discovery || null, '', path + query);
     } catch (e) { /* URL state is best-effort */ }
   }
   var VILLAGE_FACTOR_KEYS = ['f8','f9','phase','projectArea','soldArea','areaEvidence','perimeter','guards','gateControl','visitorScreening','electronicSecurity','multipleAccessLayers','f12','f13','f14'];
@@ -3399,6 +3442,15 @@
     setMobileViewUrl(u.id);
     currentUnit = u;
     var saved = surveys[u.id] || null;
+    formSurveyBase = null;
+    try {
+      var stored = readSurveyBucket()[u.id] || null;
+      formSurveyBase = { unitId: u.id, record: JSON.stringify(stored) };
+      if (stored) {
+        saved = stored;
+        surveys[u.id] = stored;
+      }
+    } catch (e) { /* the save path checks the stored data again */ }
     if (saved && !surveyMatchesUnit(saved, u)) {
       alert('ผลสำรวจที่เก็บบนเครื่องนี้อ้างแนวเขตคนละรุ่น กรุณาตรวจหน่วยใหม่ก่อนบันทึก');
       saved = null;
@@ -3623,13 +3675,16 @@
     rec.f6EvidenceStatus = f6EvidenceDetails(rec).status;
     rec.f7EvidenceStatus = f7EvidenceDetails(rec).status;
     surveys[currentUnit.id] = rec;
-    if (!persistSurveys()) {
+    var savedResult = persistSurveys(rec, quiet);
+    if (savedResult !== true) {
       if (previous) surveys[currentUnit.id] = previous;
       else delete surveys[currentUnit.id];
       $('f-save-msg').className = 'warn-box';
-      $('f-save-msg').textContent = '✕ บันทึกลงเครื่องไม่สำเร็จ กรุณาตรวจพื้นที่ว่างหรือส่งออกข้อมูลที่บันทึกไว้ก่อน';
+      $('f-save-msg').textContent = savedResult === 'conflict'
+        ? 'อีกแท็บบันทึกรายการนี้แล้ว ข้อมูลที่กรอกยังอยู่ในฟอร์ม กดบันทึกเองเพื่อเลือกว่าจะใช้ข้อมูลนี้หรือเก็บฉบับเดิม'
+        : '✕ บันทึกลงเครื่องไม่สำเร็จ กรุณาตรวจพื้นที่ว่างหรือส่งออกข้อมูลที่บันทึกไว้ก่อน';
       $('f-save-msg').hidden = false;
-      if (!quiet) alert('บันทึกผลสำรวจลงเครื่องไม่สำเร็จ ข้อมูลในฟอร์มยังอยู่ กรุณาตรวจพื้นที่ว่างแล้วลองอีกครั้ง');
+      if (!quiet && savedResult !== 'conflict') alert('บันทึกผลสำรวจลงเครื่องไม่สำเร็จ ข้อมูลในฟอร์มยังอยู่ กรุณาตรวจพื้นที่ว่างแล้วลองอีกครั้ง');
       return;
     }
     draftNeedsSave = false;
@@ -3712,16 +3767,29 @@
     }
   }
 
-  function nextExportIdentity() {
-    var key = 'road_mobile_export_rev_v1_' + getDeviceId();
-    var revision = 0;
+  async function nextExportIdentity(deviceId) {
+    var legacyKey = 'road_mobile_export_rev_v1_' + deviceId;
+    var key = 'counter:field-results:' + deviceId;
+    var legacy = 0;
+    try { legacy = Number(localStorage.getItem(legacyKey)); } catch (e) {}
+    var db = await openPhotoDb();
+    if (!db) throw Error('เปิดที่เก็บเลขลำดับส่งออกไม่ได้ กรุณาเปิดแอปใหม่แล้วลองอีกครั้ง');
+    var revision = await new Promise(function (resolve, reject) {
+      var tx = db.transaction('exports', 'readwrite');
+      var store = tx.objectStore('exports');
+      var request = store.get(key);
+      var next;
+      request.onsuccess = function () {
+        var saved = request.result && request.result.revision;
+        next = Math.max(Date.now(), Number.isSafeInteger(legacy) ? legacy + 1 : 0, Number.isSafeInteger(saved) ? saved + 1 : 0);
+        store.put({ id: key, revision: next });
+      };
+      tx.oncomplete = function () { resolve(next); };
+      tx.onerror = tx.onabort = function () { reject(Error('บันทึกเลขลำดับส่งออกไม่สำเร็จ กรุณาลองใหม่')); };
+    });
     try {
-      var raw = localStorage.getItem(key);
-      revision = raw ? ((parseInt(raw, 10) || 0) + 1) : Date.now();
-      localStorage.setItem(key, String(revision));
-    } catch (e) {
-      revision = Date.now();
-    }
+      if ((Number(localStorage.getItem(legacyKey)) || 0) < revision) localStorage.setItem(legacyKey, String(revision));
+    } catch (e) {}
     var exportId = '';
     try { if (typeof crypto !== 'undefined' && crypto.randomUUID) exportId = crypto.randomUUID(); } catch (e) {}
     if (!exportId) exportId = 'exp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
@@ -3731,11 +3799,17 @@
     if(mobilePhotos.isBusy()){alert('กรุณารอให้เก็บภาพหรือเตรียมชุดส่งออกเสร็จก่อน');return;}
     if (!flushAutoSave()) { alert('ยังบันทึกฟอร์มปัจจุบันไม่สำเร็จ กรุณาตรวจข้อมูลก่อนส่งออก'); return; }
     if (!pack || !pack.units) { alert('กรุณาโหลดชุดสำรวจปัจจุบันก่อนส่งออก'); return; }
-    getAllPhotos(function (allPhotos, photoReadFailed) {
+    var activePack = pack;
+    getAllPhotos(async function (allPhotos, photoReadFailed) {
       if (photoReadFailed) {
         alert('อ่านภาพที่บันทึกไว้ไม่ได้ ระบบจะไม่ส่งออกไฟล์ที่อาจขาดภาพ กรุณาตรวจพื้นที่เก็บข้อมูลของเบราว์เซอร์');
         return;
       }
+      if (pack !== activePack) {
+        alert('ชุดสำรวจเปลี่ยนระหว่างอ่านภาพ กรุณาเริ่มส่งออกอีกครั้ง');
+        return;
+      }
+      var exportSurveys = readPackSurveys(activePack);
       var photosByUnit = {};
       var photoUnits = {};
       var includedPhotoCount = 0;
@@ -3773,10 +3847,10 @@
         photoUnits[ph.unitId] = ph;
       }
       var keyMap = {};
-      var sKeys = Object.keys(surveys);
+      var sKeys = Object.keys(exportSurveys);
       for (var i = 0; i < sKeys.length; i++) {
         var surveyUnit = currentUnits[sKeys[i]];
-        if (surveyMatchesUnit(surveys[sKeys[i]], surveyUnit)) keyMap[sKeys[i]] = true;
+        if (surveyMatchesUnit(exportSurveys[sKeys[i]], surveyUnit)) keyMap[sKeys[i]] = true;
         else skippedOld++;
       }
       var pKeys = Object.keys(photosByUnit);
@@ -3797,7 +3871,7 @@
       var exportedPhotoCount = 0;
       for (var k = 0; k < allUnitIds.length; k++) {
         var uid = allUnitIds[k];
-        var sRec = surveys[uid];
+        var sRec = surveyMatchesUnit(exportSurveys[uid], currentUnits[uid]) ? exportSurveys[uid] : null;
         var unitPhotos = photosByUnit[uid] || [];
         if (incrementalMode && isFinite(lastExportMs)) {
           var sMs = sRec ? Date.parse(sRec.updatedAt || sRec.surveyedAt || '') : NaN;
@@ -3838,12 +3912,16 @@
         items.push(base);
       }
       var exportNow = new Date().toISOString();
-      var exportIdentity = nextExportIdentity();
+      var deviceId = getDeviceId();
+      var exportIdentity;
+      try { exportIdentity = await nextExportIdentity(deviceId); }
+      catch (error) { alert(error.message); return; }
+      if (pack !== activePack) { alert('ชุดสำรวจเปลี่ยนระหว่างเตรียมส่งออก กรุณาเริ่มใหม่'); return; }
       var payload = {
         format: 'road-field-results-v1',
         packType: (pack && pack.packType) || 'road_units',
         schemaVersion: 2,
-        deviceId: getDeviceId(),
+        deviceId: deviceId,
         exportId: exportIdentity.exportId,
         sourceRevision: exportIdentity.sourceRevision,
         exportMode: incrementalMode ? 'incremental' : 'full',
@@ -4101,7 +4179,9 @@
 
     // Full-screen clean aerial capture (Google Earth style, 100% free)
     var aerialView = null;
+    var aerialShowCurrent = true;
     var aerialShowRoads = true;
+    var aerialShowVillages = true;
     var aerialShowSales = true;
     var aerialShowGrid = true;
     var aerialShowExcludedCats = { a: false, w: false, o: false };
@@ -4214,7 +4294,7 @@
       lastAerialRenderHadMap = drewMap;
       // Surrounding context layers (offscreen cached + GPU-blit during pan/pinch for locked 60fps)
       var avLayerKey = w + '|' + h + '|' + dpr +
-        '|' + (aerialShowRoads ? 1 : 0) + (aerialShowSales ? 1 : 0) + (aerialShowGrid ? 1 : 0) +
+        '|' + (aerialShowRoads ? 1 : 0) + (aerialShowVillages ? 1 : 0) + (aerialShowSales ? 1 : 0) + (aerialShowGrid ? 1 : 0) +
         (aerialShowExcludedCats.a ? 1 : 0) + (aerialShowExcludedCats.w ? 1 : 0) + (aerialShowExcludedCats.o ? 1 : 0) +
         '|' + (currentUnit ? currentUnit.id : '') + '|' + vectorCacheRev;
       var avKey = avLayerKey + '|' + aerialView.lng.toFixed(7) + '|' + aerialView.lat.toFixed(7) + '|' + zoom.toFixed(3) + '|' + (mapInteracting ? 1 : 0);
@@ -4299,11 +4379,10 @@
         for (var pi = 0; pi < ctxPacks.length; pi++) {
           var cp = ctxPacks[pi];
           var isSalesLayer = salesPack(cp);
-          if (isSalesLayer && !aerialShowSales) continue;
-          if (!isSalesLayer && !aerialShowRoads) continue;
+          var showContextUnits = isSalesLayer ? aerialShowSales : aerialShowRoads;
           avCtx.beginPath();
           var hasAny = false;
-          for (var ui = 0; ui < cp.units.length; ui++) {
+          for (var ui = 0; showContextUnits && ui < cp.units.length; ui++) {
             var u = cp.units[ui];
             if (u.id === currentUnit.id) continue;
             if (!u.bbox || u.bbox[3] < viewWest || u.bbox[1] > viewEast || u.bbox[2] < viewSouth || u.bbox[0] > viewNorth) continue;
@@ -4321,7 +4400,7 @@
             avCtx.strokeStyle = isSalesLayer ? '#00b4ff' : '#facc15';
             avCtx.stroke();
           }
-          if (!isSalesLayer && Array.isArray(cp.villages) && cp.villages.length) {
+          if (aerialShowVillages && !isSalesLayer && packVillages(cp).length) {
             avCtx.beginPath();
             var hasVil = false;
             for (var vi2 = 0; vi2 < cp.villages.length; vi2++) {
@@ -4349,7 +4428,7 @@
         }
       }
       // Highlight selected unit/parcel in bright red + white halo so it stands out from all neighbors
-      var hRings = projectedUnitRings(currentUnit);
+      var hRings = aerialShowCurrent ? projectedUnitRings(currentUnit) : [];
       for (var ri = 0; ri < hRings.length; ri++) {
         var r = hRings[ri];
         if (r.length < 2) continue;
@@ -4426,13 +4505,22 @@
       aerialEditSession = editOpts || null;
       var isEdit = Boolean(aerialEditSession);
       var isSalesTarget = Boolean((currentUnit && currentUnit.sales) || salesPack(pack));
+      var hasCurrentBoundary = !isEdit && currentUnit && !currentUnit._isDiscovery && unitRings(currentUnit).length > 0;
+      aerialShowCurrent = true;
       aerialShowRoads = true;
+      aerialShowVillages = packVillages(pack).length > 0 || packVillages(companionPack).length > 0;
       aerialShowSales = isEdit ? true : isSalesTarget;
       aerialShowGrid = activeGrid4000().length > 0;
       aerialShowExcludedCats = Object.assign({}, showExcludedCats);
       aerialShowGps = showGpsLayer;
       var exC = excludedCatCounts();
+      $('aerial-layer-current-wrap').hidden = !hasCurrentBoundary;
+      $('aerial-layer-current').checked = aerialShowCurrent;
+      $('aerial-layer-current-label').textContent = currentUnit && isVillageUnit(currentUnit)
+        ? 'หมู่บ้านนี้' : isSalesTarget ? 'แปลงนี้' : 'หน่วยที่ดินนี้';
       if ($('aerial-layer-roads')) $('aerial-layer-roads').checked = aerialShowRoads;
+      $('aerial-layer-villages-wrap').hidden = !aerialShowVillages;
+      $('aerial-layer-villages').checked = aerialShowVillages;
       if ($('aerial-layer-sales')) $('aerial-layer-sales').checked = aerialShowSales;
       if ($('aerial-layer-grid-wrap')) $('aerial-layer-grid-wrap').hidden = activeGrid4000().length === 0;
       if ($('aerial-layer-grid')) $('aerial-layer-grid').checked = aerialShowGrid;
@@ -4481,6 +4569,8 @@
       if ($('aerial-modal') && !$('aerial-modal').hidden) renderAerialNow(false);
     };
     if ($('aerial-layer-roads')) $('aerial-layer-roads').onchange = function () { aerialShowRoads = this.checked; renderAerialNow(false); };
+    $('aerial-layer-current').onchange = function () { aerialShowCurrent = this.checked; renderAerialNow(false); };
+    $('aerial-layer-villages').onchange = function () { aerialShowVillages = this.checked; renderAerialNow(false); };
     if ($('aerial-layer-sales')) $('aerial-layer-sales').onchange = function () { aerialShowSales = this.checked; renderAerialNow(false); };
     if ($('aerial-layer-grid')) $('aerial-layer-grid').onchange = function () { aerialShowGrid = this.checked; renderAerialNow(false); };
     if ($('aerial-layer-ex-a')) $('aerial-layer-ex-a').onchange = function () { aerialShowExcludedCats.a = this.checked; renderAerialNow(false); };
@@ -5142,8 +5232,11 @@
       });
     });
   }
-  async function gdriveFetch(url, opts) {
+  async function gdriveFetch(url, opts, expectedAccount) {
     var token = await requestGdriveToken(false);
+    if (expectedAccount && (gdriveAccountId !== expectedAccount || gdriveToken !== token)) {
+      throw new Error('บัญชี Google Drive เปลี่ยนระหว่างส่งออก กรุณาเชื่อมต่อบัญชีเดิมแล้วลองใหม่');
+    }
     var headers = Object.assign({}, (opts && opts.headers) || {}, { Authorization: 'Bearer ' + token });
     var options = Object.assign({}, opts || {}, { headers: headers });
     if (!options.signal) {
@@ -5172,11 +5265,11 @@
     if (!res.ok) throw new Error('Google Drive ตอบกลับ ' + res.status);
     return res;
   }
-  async function ensureGdriveFolder(name, parentId) {
-    var cacheKey = (parentId || 'root') + '/' + name;
+  async function ensureGdriveFolder(name, parentId, expectedAccount) {
+    var cacheKey = (expectedAccount || gdriveAccountId) + '/' + (parentId || 'root') + '/' + name;
     if (gdriveFolderCache[cacheKey]) return gdriveFolderCache[cacheKey];
     var q = "mimeType='application/vnd.google-apps.folder' and trashed=false and name='" + String(name).replace(/'/g, "\'") + "'" + (parentId ? (" and '" + parentId + "' in parents") : " and 'root' in parents");
-    var res = await gdriveFetch('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&fields=files(id,name)&pageSize=1');
+    var res = await gdriveFetch('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&fields=files(id,name)&pageSize=1', undefined, expectedAccount);
     var data = await res.json();
     if (data && data.files && data.files.length) {
       gdriveFolderCache[cacheKey] = data.files[0].id;
@@ -5188,7 +5281,7 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(meta)
-    });
+    }, expectedAccount);
     var created = await createRes.json();
     gdriveFolderCache[cacheKey] = created.id;
     return created.id;
@@ -5630,20 +5723,26 @@
     return { complete: complete, message: (complete ? '✓ กู้คืนจาก Drive ครบตามบัญชีสำรอง: ' : '⚠️ กู้คืนได้บางส่วนหรือยังยืนยันความครบไม่ได้: ') + details };
   }
   if (typeof window !== 'undefined') {
+    window.getExportDriveAccount = async function () {
+      await requestGdriveToken(true);
+      if (!gdriveAccountId) throw new Error('กรุณาเชื่อมต่อ Google Drive ก่อนส่งออก');
+      return gdriveAccountId;
+    };
     window.uploadExportZipToGdrive = async function (blob, filename, options) {
       if (!blob || !blob.size) throw new Error('ไม่พบไฟล์ ZIP');
-      await requestGdriveToken(true);
-      var branch = (pack && pack.branch) || 'branch';
-      var rootId = await ensureGdriveFolder('RoadSurvey_Backup', null);
-      var branchId = await ensureGdriveFolder(String(branch), rootId);
-      var exportsId = await ensureGdriveFolder('exports', branchId);
+      var account = options.account;
+      var branch = options.branch;
+      if (!branch || !account) throw new Error('ไม่พบสาขาของชุดส่งออกหรือบัญชี Google Drive');
+      var rootId = await ensureGdriveFolder('RoadSurvey_Backup', null, account);
+      var branchId = await ensureGdriveFolder(String(branch), rootId, account);
+      var exportsId = await ensureGdriveFolder('exports', branchId, account);
       var form = new FormData();
       form.append('metadata', new Blob([JSON.stringify({ name: filename || 'export.zip', parents: [exportsId], appProperties: { surveyExport: 'field-results', branch: String(branch) } })], { type: 'application/json' }));
       form.append('file', blob);
-      var uploaded = await gdriveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: form });
+      var uploaded = await gdriveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: form }, account);
       var info = await uploaded.json().catch(function () { return {}; });
-      if (!options || !options.quiet) alert('✓ ส่งไฟล์ ' + (filename || 'ZIP') + ' ขึ้น Google Drive (RoadSurvey_Backup/' + branch + '/exports/) เรียบร้อยแล้ว');
-      return info.id || '';
+      if (!info.id) throw new Error('Google Drive ยังไม่ยืนยันว่าได้รับไฟล์ ZIP');
+      return info.id;
     };
   }
   if ($('btn-gdrive-restore')) $('btn-gdrive-restore').onclick = function () {
@@ -5907,6 +6006,7 @@
     var discMapRaf = 0;
     var discExportBusy = false;
     var discAutoSaveTimer = null;
+    var discNeedsSave = false;
 
     function discStorageKey() {
       return DISCOVERY_PREFIX + ((pack && pack.province) || 'p') + '_' + ((pack && pack.branch) || 'b');
@@ -5935,10 +6035,21 @@
       loadDiscoveries();
     };
     flushDiscoveryAutoSave = function () {
-      if (!currentDisc || !discAutoSaveTimer) return true;
+      if (!currentDisc || !discNeedsSave) return true;
       clearTimeout(discAutoSaveTimer);
       discAutoSaveTimer = null;
-      saveCurrentDiscovery(false, true);
+      return saveCurrentDiscovery(false, true) === true;
+    };
+    restoreDiscoveryView = function (id) {
+      if (!pack) loadDiscoveries();
+      var state = typeof history !== 'undefined' && history.state;
+      if (state && (state.id !== id || state.key !== discStorageKey())) return false;
+      if (Object.prototype.hasOwnProperty.call(discoveries, id)) {
+        openDiscoveryForm(discoveries[id]);
+        return true;
+      }
+      if (!state || !['new_sale_parcel', 'new_road_unit', 'new_village'].includes(state.draftKind)) return false;
+      openDiscoveryForm({ id: id, kind: state.draftKind, status: 'draft', locationOrigin: 'aerial_pin', geometry: null });
       return true;
     };
     ensureCurrentDiscoverySaved = function () {
@@ -6280,8 +6391,11 @@
     }
 
     function openDiscoveryForm(disc) {
-      setMobileViewUrl('');
+      if (discAutoSaveTimer) clearTimeout(discAutoSaveTimer);
+      discAutoSaveTimer = null;
+      discNeedsSave = false;
       currentDisc = Object.assign({}, disc);
+      syncDiscoveryViewUrl();
       currentUnit = makeVirtualDiscoveryUnit(currentDisc);
       $('view-list').hidden = true;
       $('view-form').hidden = true;
@@ -6303,6 +6417,10 @@
       $('disc-note').value = currentDisc.note || '';
       $('disc-save-msg').hidden = true;
       refreshDiscoveryPhotoGrid();
+    }
+
+    function syncDiscoveryViewUrl() {
+      setMobileViewUrl('', { id: currentDisc.id, key: discStorageKey(), draftKind: discoveries[currentDisc.id] ? '' : currentDisc.kind });
     }
 
     function saveCurrentDiscovery(ready, quiet) {
@@ -6350,12 +6468,21 @@
         alert('ยังไม่ได้ระบุตำแหน่งจริงบนแผนที่ กรุณาปักหมุดหรือขีดเส้นก่อนกดเสร็จหน้างาน (หรือกด "บันทึกร่าง" ไว้ระบุทีหลัง)');
         return;
       }
-      currentDisc.status = !currentDisc.geometry ? 'pending_location' : (ready ? 'ready' : 'draft');
+      currentDisc.status = !currentDisc.geometry ? 'pending_location' : (ready || (quiet && currentDisc.status === 'ready') ? 'ready' : 'draft');
       currentDisc.updatedAt = now;
       if (!currentDisc.createdAt) currentDisc.createdAt = now;
+      var previous = discoveries[currentDisc.id];
       discoveries[currentDisc.id] = Object.assign({}, currentDisc);
       currentUnit = makeVirtualDiscoveryUnit(currentDisc);
-      if (!saveDiscoveries()) return;
+      if (!saveDiscoveries()) {
+        if (previous) discoveries[currentDisc.id] = previous;
+        else delete discoveries[currentDisc.id];
+        return false;
+      }
+      if (discAutoSaveTimer) clearTimeout(discAutoSaveTimer);
+      discAutoSaveTimer = null;
+      discNeedsSave = false;
+      syncDiscoveryViewUrl();
       renderDiscoveryList();
       drawOverviewMap();
       if (typeof refreshBackupReminder === 'function') refreshBackupReminder();
@@ -6363,6 +6490,7 @@
         $('disc-save-msg').textContent = ready ? '✓ บันทึกเสร็จหน้างานแล้ว' : '✓ บันทึกร่างแล้ว';
         $('disc-save-msg').hidden = false;
       }
+      return true;
     }
 
     // --- Reuse the proven full-screen #aerial-modal (pinch-zoom, pan, layers, exact center) ---
@@ -6583,33 +6711,18 @@
         if ($('disc-list-card') && Object.keys(discoveries).length > 0) $('disc-list-card').hidden = false;
       }
     });
-    if ($('btn-disc-kind-sale')) $('btn-disc-kind-sale').onclick = function () {
-      if (!currentDisc) return;
-      if (currentDisc.kind !== 'new_sale_parcel') {
-        currentDisc.kind = 'new_sale_parcel';
-        if (currentDisc.geometry && currentDisc.geometry.type !== 'Point') currentDisc.geometry = null;
-        updateDiscKindUi('new_sale_parcel');
-        updateDiscPosSummary(currentDisc);
-      }
-    };
-    if ($('btn-disc-kind-village')) $('btn-disc-kind-village').onclick = function () {
-      if (!currentDisc) return;
-      if (currentDisc.kind !== 'new_village') {
-        currentDisc.kind = 'new_village';
-        if (currentDisc.geometry && currentDisc.geometry.type !== 'Point') currentDisc.geometry = null;
-        updateDiscKindUi('new_village');
-        updateDiscPosSummary(currentDisc);
-      }
-    };
-    if ($('btn-disc-kind-road')) $('btn-disc-kind-road').onclick = function () {
-      if (!currentDisc) return;
-      if (currentDisc.kind !== 'new_road_unit') {
-        currentDisc.kind = 'new_road_unit';
-        if (currentDisc.geometry && currentDisc.geometry.type !== 'LineString') currentDisc.geometry = null;
-        updateDiscKindUi('new_road_unit');
-        updateDiscPosSummary(currentDisc);
-      }
-    };
+    function changeDiscoveryKind(kind, geometryType) {
+      if (!currentDisc || currentDisc.kind === kind) return;
+      currentDisc.kind = kind;
+      if (currentDisc.geometry && currentDisc.geometry.type !== geometryType) currentDisc.geometry = null;
+      updateDiscKindUi(kind);
+      updateDiscPosSummary(currentDisc);
+      if (discoveries[currentDisc.id]) scheduleDiscoveryAutoSave();
+      else syncDiscoveryViewUrl();
+    }
+    if ($('btn-disc-kind-sale')) $('btn-disc-kind-sale').onclick = function () { changeDiscoveryKind('new_sale_parcel', 'Point'); };
+    if ($('btn-disc-kind-village')) $('btn-disc-kind-village').onclick = function () { changeDiscoveryKind('new_village', 'Point'); };
+    if ($('btn-disc-kind-road')) $('btn-disc-kind-road').onclick = function () { changeDiscoveryKind('new_road_unit', 'LineString'); };
     if ($('btn-disc-open-map')) $('btn-disc-open-map').onclick = openDiscMapModal;
     if ($('btn-disc-gps-here')) $('btn-disc-gps-here').onclick = function () {
       if (!currentDisc) return;
@@ -6661,19 +6774,9 @@
       drawOverviewMap();
     };
     if ($('btn-disc-back')) $('btn-disc-back').onclick = function () {
-      if (discAutoSaveTimer) { clearTimeout(discAutoSaveTimer); discAutoSaveTimer = null; }
-      if (currentDisc) {
-        var hasContent = Boolean(
-          discoveries[currentDisc.id] ||
-          currentDisc.geometry ||
-          currentDisc.passbyLat != null ||
-          ($('disc-title') && $('disc-title').value.trim()) ||
-          ($('disc-note') && $('disc-note').value.trim()) ||
-          ($('disc-price') && $('disc-price').value.trim()) ||
-          ($('disc-surface') && $('disc-surface').value) ||
-          (photoCountsByUnit[currentDisc.id] > 0)
-        );
-        if (hasContent) saveCurrentDiscovery(false, true);
+      if (!flushDiscoveryAutoSave()) {
+        alert('ยังบันทึกร่างไม่สำเร็จ กรุณาตรวจข้อมูลและพื้นที่ว่างก่อนกลับแผนที่');
+        return;
       }
       currentDisc = null; currentUnit = null;
       setMobileViewUrl('');
@@ -6707,15 +6810,16 @@
       });
     }
     // Auto-save discovery draft on input so closing/navigating away never silently loses field notes
+    function scheduleDiscoveryAutoSave() {
+      if (!currentDisc) return;
+      discNeedsSave = true;
+      if (discAutoSaveTimer) clearTimeout(discAutoSaveTimer);
+      discAutoSaveTimer = setTimeout(function () { discAutoSaveTimer = null; saveCurrentDiscovery(false, true); }, 600);
+    }
     ['disc-title', 'disc-price', 'disc-price-unit', 'disc-area', 'disc-phone', 'disc-land-cond', 'disc-constr-status', 'disc-surface', 'disc-cw', 'disc-row', 'disc-note'].forEach(function (id) {
       if (!$(id)) return;
-      var onChange = function () {
-        if (!currentDisc) return;
-        if (discAutoSaveTimer) clearTimeout(discAutoSaveTimer);
-        discAutoSaveTimer = setTimeout(function () { discAutoSaveTimer = null; saveCurrentDiscovery(false, true); }, 600);
-      };
-      $(id).addEventListener('input', onChange);
-      $(id).addEventListener('change', onChange);
+      $(id).addEventListener('input', scheduleDiscoveryAutoSave);
+      $(id).addEventListener('change', scheduleDiscoveryAutoSave);
     });
 
     if ($('btn-disc-export')) $('btn-disc-export').onclick = function () {
