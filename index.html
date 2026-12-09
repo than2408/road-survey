@@ -246,7 +246,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v140</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v141</div>
       </nav>
     </details>
     </div>
@@ -4653,6 +4653,15 @@
     if (!switchActivePackFast()) return;
     renderList();
   };
+  function resetFilterTabToCollapsed() {
+    currentTab = 'none';
+    showLimit = 40;
+    var filterBox = $('filter-tabs');
+    if (filterBox) {
+      var btns = filterBox.querySelectorAll('[data-tab]');
+      for (var i = 0; i < btns.length; i++) btns[i].className = 'tab-btn';
+    }
+  }
   function updateKindTabsUi() {
     var roadPackObj = isSalesPack() ? companionPack : pack;
     var vCount = packVillages(roadPackObj).length;
@@ -4663,6 +4672,7 @@
   }
   if ($('btn-kind-road')) $('btn-kind-road').onclick = function () {
     listSubKind = 'road';
+    resetFilterTabToCollapsed();
     if (companionPack && isSalesPack()) {
       if (!switchActivePackFast('road')) return;
       renderList();
@@ -4673,29 +4683,24 @@
   };
   if ($('btn-kind-village')) $('btn-kind-village').onclick = function () {
     listSubKind = 'village';
+    resetFilterTabToCollapsed();
     if (companionPack && isSalesPack()) {
       if (!switchActivePackFast('village')) return;
-      if (currentTab === 'none') {
-        currentTab = 'all';
-        var tabBtns0 = document.querySelectorAll('#filter-tabs .tab-btn');
-        for (var tb0 = 0; tb0 < tabBtns0.length; tb0++) tabBtns0[tb0].className = 'tab-btn' + (tabBtns0[tb0].dataset.tab === 'all' ? ' active' : '');
-      }
       renderList();
       return;
-    }
-    if (currentTab === 'none') {
-      currentTab = 'all';
-      var tabBtns = document.querySelectorAll('#filter-tabs .tab-btn');
-      for (var tb = 0; tb < tabBtns.length; tb++) tabBtns[tb].className = 'tab-btn' + (tabBtns[tb].dataset.tab === 'all' ? ' active' : '');
     }
     updateKindTabsUi();
     renderList();
   };
   if ($('btn-kind-sales')) $('btn-kind-sales').onclick = function () {
+    resetFilterTabToCollapsed();
     if (companionPack && !isSalesPack()) {
       if (!switchActivePackFast()) return;
       renderList();
+      return;
     }
+    updateKindTabsUi();
+    renderList();
   };
   function closeToolsMenu() { $('mobile-tools-menu').removeAttribute('open'); }
   (function initPhonePreview() {
