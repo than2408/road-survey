@@ -246,7 +246,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v137</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v138</div>
       </nav>
     </details>
     </div>
@@ -311,8 +311,8 @@
         <label><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
         <label id="layer-villages-wrap" hidden><input type="checkbox" id="layer-villages" checked> <span style="display:inline-block;width:10px;border-top:3px solid #a855f7;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
         <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #00b4ff;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
-        <label><input type="checkbox" id="layer-disc-sales" checked> <span class="legend-sale-tag" aria-hidden="true"></span> แปลงขาย</label>
-        <label><input type="checkbox" id="layer-disc-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #d946ef;vertical-align:middle" aria-hidden="true"></span> ถนนใหม่</label>
+        <label><input type="checkbox" id="layer-disc-sales"> <span class="legend-sale-tag" aria-hidden="true"></span> แปลงขาย</label>
+        <label><input type="checkbox" id="layer-disc-roads"> <span style="display:inline-block;width:10px;border-top:3px solid #d946ef;vertical-align:middle" aria-hidden="true"></span> ถนนใหม่</label>
         <label id="layer-grid-wrap" hidden><input type="checkbox" id="layer-grid" checked> <span style="display:inline-block;width:10px;border-top:1.5px solid #94a3b8;vertical-align:middle" aria-hidden="true"></span> ระวาง</label>
         <label id="layer-ex-a-wrap" hidden><input type="checkbox" id="layer-ex-a"> <span style="display:inline-block;width:11px;border-top:2px dashed #fb923c;vertical-align:middle" aria-hidden="true"></span> ซอยทาง</label>
         <label id="layer-ex-w-wrap" hidden><input type="checkbox" id="layer-ex-w"> <span style="display:inline-block;width:11px;border-top:2px dashed #38bdf8;vertical-align:middle" aria-hidden="true"></span> แหล่งน้ำ</label>
@@ -892,7 +892,7 @@
       return 'dev-local';
     }
   }
-  var showDiscSalesLayer = true, showDiscRoadsLayer = true;
+  var showDiscSalesLayer = false, showDiscRoadsLayer = false;
 
   var pack = null;
   var companionPack = null;
