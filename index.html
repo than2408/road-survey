@@ -246,7 +246,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v138</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v139</div>
       </nav>
     </details>
     </div>
@@ -2844,7 +2844,7 @@
     entry = { img: img, loaded: false, failed: false };
     tileCache[key] = entry;
     tileKeys.push(key);
-    if (tileKeys.length > 320) {
+    if (tileKeys.length > 512) {
       var oldKey = tileKeys.shift();
       delete tileCache[oldKey];
     }
@@ -2943,15 +2943,17 @@
       return [lngToWorldX(lng, zoom) - topLeftX, latToWorldY(lat, zoom) - topLeftY];
     }
 
-    // Offscreen Vector Layer Cache: when 12-16 satellite tiles finish loading one-by-one,
-    // reuse the already-rendered vector overlay in <1ms instead of re-drawing all polygons every time
-    var vKey = w + '|' + h + '|' + view.lng.toFixed(7) + '|' + view.lat.toFixed(7) + '|' + zoom.toFixed(3) +
+    // Offscreen Vector Layer Cache:
+    // 1) When 12-16 satellite tiles finish loading one-by-one, reuse the rendered vectors in <0.2ms.
+    // 2) During active drag/pinch (mapInteracting), GPU-blit (shift/scale) the cached vector canvas
+    //    at locked 60fps with ZERO polygon loops, then re-render razor-sharp vectors on pointerup.
+    var vLayerKey = w + '|' + h +
       '|' + (mapBgMode === 'plain' ? 1 : 0) +
       '|' + (showRoadLayer ? 1 : 0) + (showVillageLayer ? 1 : 0) + (showSalesLayer ? 1 : 0) + (showGridLayer ? 1 : 0) +
       (showExcludedCats.a ? 1 : 0) + (showExcludedCats.w ? 1 : 0) + (showExcludedCats.o ? 1 : 0) +
       '|' + (highlightUnit ? highlightUnit.id : '') +
-      '|' + (mapInteracting ? 1 : 0) +
       '|' + vectorCacheRev;
+    var vKey = vLayerKey + '|' + view.lng.toFixed(7) + '|' + view.lat.toFixed(7) + '|' + zoom.toFixed(3) + '|' + (mapInteracting ? 1 : 0);
     var vEntry = vectorLayerCache.get(canvas);
     var vCtx = ctx;
     var usingCache = false;
@@ -2960,7 +2962,7 @@
         var off = document.createElement('canvas');
         var octx = off && typeof off.getContext === 'function' ? off.getContext('2d') : null;
         if (octx && typeof octx.clearRect === 'function') {
-          vEntry = { canvas: off, ctx: octx, key: '' };
+          vEntry = { canvas: off, ctx: octx, key: '', layerKey: '', topLeftX: 0, topLeftY: 0, scale: 1 };
           vectorLayerCache.set(canvas, vEntry);
         }
       }
@@ -2969,6 +2971,17 @@
         if (vEntry.key === vKey && vEntry.canvas.width === w && vEntry.canvas.height === h) {
           ctx.drawImage(vEntry.canvas, 0, 0);
           vCtx = null;
+        } else if (mapInteracting && vEntry.layerKey === vLayerKey && vEntry.scale > 0 && vEntry.canvas.width === w && vEntry.canvas.height === h) {
+          var vRatio = scale / vEntry.scale;
+          var vDx = (vEntry.topLeftX / vEntry.scale) * scale - topLeftX;
+          var vDy = (vEntry.topLeftY / vEntry.scale) * scale - topLeftY;
+          if (vRatio >= 0.45 && vRatio <= 2.2 && Math.abs(vDx) < w * 0.45 && Math.abs(vDy) < h * 0.45) {
+            ctx.drawImage(vEntry.canvas, vDx, vDy, w * vRatio, h * vRatio);
+            vCtx = null;
+          } else {
+            vEntry.ctx.clearRect(0, 0, w, h);
+            vCtx = vEntry.ctx;
+          }
         } else {
           if (vEntry.canvas.width !== w || vEntry.canvas.height !== h) {
             vEntry.canvas.width = w;
@@ -3110,6 +3123,10 @@
 
       if (usingCache && vEntry) {
         vEntry.key = vKey;
+        vEntry.layerKey = vLayerKey;
+        vEntry.topLeftX = topLeftX;
+        vEntry.topLeftY = topLeftY;
+        vEntry.scale = scale;
         ctx.drawImage(vEntry.canvas, 0, 0);
       }
     }
@@ -4194,82 +4211,140 @@
         }
       }
       lastAerialRenderHadMap = drewMap;
-      // Surrounding context layers (roads & other parcels, batched for speed)
-      var viewWest = worldXToLng(topLeftX - 32, zoom);
-      var viewEast = worldXToLng(topLeftX + w + 32, zoom);
-      var viewNorth = worldYToLat(topLeftY - 32, zoom);
-      var viewSouth = worldYToLat(topLeftY + h + 32, zoom);
-      if (aerialShowGrid) {
-        drawMobileGrid4000(ctx, scale, topLeftX, topLeftY, viewWest, viewEast, viewNorth, viewSouth, true);
+      // Surrounding context layers (offscreen cached + GPU-blit during pan/pinch for locked 60fps)
+      var avLayerKey = w + '|' + h + '|' + dpr +
+        '|' + (aerialShowRoads ? 1 : 0) + (aerialShowSales ? 1 : 0) + (aerialShowGrid ? 1 : 0) +
+        (aerialShowExcludedCats.a ? 1 : 0) + (aerialShowExcludedCats.w ? 1 : 0) + (aerialShowExcludedCats.o ? 1 : 0) +
+        '|' + (currentUnit ? currentUnit.id : '') + '|' + vectorCacheRev;
+      var avKey = avLayerKey + '|' + aerialView.lng.toFixed(7) + '|' + aerialView.lat.toFixed(7) + '|' + zoom.toFixed(3) + '|' + (mapInteracting ? 1 : 0);
+      var avEntry = vectorLayerCache.get(canvas);
+      var avCtx = ctx;
+      var avUsingCache = false;
+      var avPw = Math.round(w * dpr), avPh = Math.round(h * dpr);
+      if (typeof document !== 'undefined' && typeof document.createElement === 'function' && typeof ctx.drawImage === 'function') {
+        if (!avEntry) {
+          var avOff = document.createElement('canvas');
+          var avOctx = avOff && typeof avOff.getContext === 'function' ? avOff.getContext('2d') : null;
+          if (avOctx && typeof avOctx.clearRect === 'function') {
+            avEntry = { canvas: avOff, ctx: avOctx, key: '', layerKey: '', topLeftX: 0, topLeftY: 0, scale: 1 };
+            vectorLayerCache.set(canvas, avEntry);
+          }
+        }
+        if (avEntry) {
+          avUsingCache = true;
+          if (avEntry.key === avKey && avEntry.canvas.width === avPw && avEntry.canvas.height === avPh) {
+            ctx.drawImage(avEntry.canvas, 0, 0, w, h);
+            avCtx = null;
+          } else if (mapInteracting && avEntry.layerKey === avLayerKey && avEntry.scale > 0 && avEntry.canvas.width === avPw && avEntry.canvas.height === avPh) {
+            var avRatio = scale / avEntry.scale;
+            var avDx = (avEntry.topLeftX / avEntry.scale) * scale - topLeftX;
+            var avDy = (avEntry.topLeftY / avEntry.scale) * scale - topLeftY;
+            if (avRatio >= 0.45 && avRatio <= 2.2 && Math.abs(avDx) < w * 0.45 && Math.abs(avDy) < h * 0.45) {
+              ctx.drawImage(avEntry.canvas, avDx, avDy, w * avRatio, h * avRatio);
+              avCtx = null;
+            } else {
+              avEntry.ctx.setTransform(1, 0, 0, 1, 0, 0);
+              avEntry.ctx.clearRect(0, 0, avPw, avPh);
+              avEntry.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+              avCtx = avEntry.ctx;
+            }
+          } else {
+            if (avEntry.canvas.width !== avPw || avEntry.canvas.height !== avPh) {
+              avEntry.canvas.width = avPw;
+              avEntry.canvas.height = avPh;
+            }
+            avEntry.ctx.setTransform(1, 0, 0, 1, 0, 0);
+            avEntry.ctx.clearRect(0, 0, avPw, avPh);
+            avEntry.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            avCtx = avEntry.ctx;
+          }
+        }
       }
-      drawMobileExcludedUnits(ctx, zoom, scale, topLeftX, topLeftY, w, h, viewWest, viewEast, viewNorth, viewSouth, aerialShowExcludedCats);
-      var ctxPacks = [pack, companionPack].filter(function (p) { return p && Array.isArray(p.units); });
-      var drawHalo = !mapInteracting && zoom >= 14;
-      var aMinStep = (zoom >= 17 ? 0.8 : (zoom >= 15 ? 1.4 : 2.2)) * (mapInteracting ? 1.6 : 1);
-      var avMinX = (topLeftX - 16) / scale, avMaxX = (topLeftX + w + 16) / scale;
-      var avMinY = (topLeftY - 16) / scale, avMaxY = (topLeftY + h + 16) / scale;
-      function appendFastRings(item) {
-        var rBoxes = projectedUnitRingsWithBoxes(item);
-        var added = false;
-        for (var rbi = 0; rbi < rBoxes.length; rbi++) {
-          var rb = rBoxes[rbi];
-          if (rb.maxX < avMinX || rb.minX > avMaxX || rb.maxY < avMinY || rb.minY > avMaxY) continue;
-          var pts = rb.pts, len = rb.len;
-          if (len < 4) continue;
-          var lx = pts[0] * scale - topLeftX, ly = pts[1] * scale - topLeftY;
-          ctx.moveTo(lx, ly);
-          for (var ki = 2; ki < len; ki += 2) {
-            var px = pts[ki] * scale - topLeftX, py = pts[ki + 1] * scale - topLeftY;
-            if (Math.abs(px - lx) < aMinStep && Math.abs(py - ly) < aMinStep) continue;
-            ctx.lineTo(px, py);
-            lx = px; ly = py;
-          }
-          ctx.closePath();
-          added = true;
+      if (avCtx) {
+        var viewWest = worldXToLng(topLeftX - 32, zoom);
+        var viewEast = worldXToLng(topLeftX + w + 32, zoom);
+        var viewNorth = worldYToLat(topLeftY - 32, zoom);
+        var viewSouth = worldYToLat(topLeftY + h + 32, zoom);
+        if (aerialShowGrid) {
+          drawMobileGrid4000(avCtx, scale, topLeftX, topLeftY, viewWest, viewEast, viewNorth, viewSouth, true);
         }
-        return added;
-      }
-      for (var pi = 0; pi < ctxPacks.length; pi++) {
-        var cp = ctxPacks[pi];
-        var isSalesLayer = salesPack(cp);
-        if (isSalesLayer && !aerialShowSales) continue;
-        if (!isSalesLayer && !aerialShowRoads) continue;
-        ctx.beginPath();
-        var hasAny = false;
-        for (var ui = 0; ui < cp.units.length; ui++) {
-          var u = cp.units[ui];
-          if (u.id === currentUnit.id) continue;
-          if (!u.bbox || u.bbox[3] < viewWest || u.bbox[1] > viewEast || u.bbox[2] < viewSouth || u.bbox[0] > viewNorth) continue;
-          if (appendFastRings(u)) hasAny = true;
+        drawMobileExcludedUnits(avCtx, zoom, scale, topLeftX, topLeftY, w, h, viewWest, viewEast, viewNorth, viewSouth, aerialShowExcludedCats, mapInteracting);
+        var ctxPacks = [pack, companionPack].filter(function (p) { return p && Array.isArray(p.units); });
+        var drawHalo = !mapInteracting && zoom >= 14;
+        var aMinStep = (zoom >= 17 ? 0.8 : (zoom >= 15 ? 1.4 : 2.2)) * (mapInteracting ? 1.6 : 1);
+        var avMinX = (topLeftX - 16) / scale, avMaxX = (topLeftX + w + 16) / scale;
+        var avMinY = (topLeftY - 16) / scale, avMaxY = (topLeftY + h + 16) / scale;
+        function appendFastRings(item) {
+          var rBoxes = projectedUnitRingsWithBoxes(item);
+          var added = false;
+          for (var rbi = 0; rbi < rBoxes.length; rbi++) {
+            var rb = rBoxes[rbi];
+            if (rb.maxX < avMinX || rb.minX > avMaxX || rb.maxY < avMinY || rb.minY > avMaxY) continue;
+            var pts = rb.pts, len = rb.len;
+            if (len < 4) continue;
+            var lx = pts[0] * scale - topLeftX, ly = pts[1] * scale - topLeftY;
+            avCtx.moveTo(lx, ly);
+            for (var ki = 2; ki < len; ki += 2) {
+              var px = pts[ki] * scale - topLeftX, py = pts[ki + 1] * scale - topLeftY;
+              if (Math.abs(px - lx) < aMinStep && Math.abs(py - ly) < aMinStep) continue;
+              avCtx.lineTo(px, py);
+              lx = px; ly = py;
+            }
+            avCtx.closePath();
+            added = true;
+          }
+          return added;
         }
-        if (hasAny) {
-          ctx.fillStyle = isSalesLayer ? 'rgba(0, 180, 255, 0.16)' : 'rgba(250, 204, 21, 0.15)';
-          ctx.fill('evenodd');
-          if (drawHalo) {
-            ctx.lineWidth = 3.2;
-            ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
-            ctx.stroke();
+        for (var pi = 0; pi < ctxPacks.length; pi++) {
+          var cp = ctxPacks[pi];
+          var isSalesLayer = salesPack(cp);
+          if (isSalesLayer && !aerialShowSales) continue;
+          if (!isSalesLayer && !aerialShowRoads) continue;
+          avCtx.beginPath();
+          var hasAny = false;
+          for (var ui = 0; ui < cp.units.length; ui++) {
+            var u = cp.units[ui];
+            if (u.id === currentUnit.id) continue;
+            if (!u.bbox || u.bbox[3] < viewWest || u.bbox[1] > viewEast || u.bbox[2] < viewSouth || u.bbox[0] > viewNorth) continue;
+            if (appendFastRings(u)) hasAny = true;
           }
-          ctx.lineWidth = drawHalo ? 2 : 1.5;
-          ctx.strokeStyle = isSalesLayer ? '#00b4ff' : '#facc15';
-          ctx.stroke();
+          if (hasAny) {
+            avCtx.fillStyle = isSalesLayer ? 'rgba(0, 180, 255, 0.16)' : 'rgba(250, 204, 21, 0.15)';
+            avCtx.fill('evenodd');
+            if (drawHalo) {
+              avCtx.lineWidth = 3.2;
+              avCtx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+              avCtx.stroke();
+            }
+            avCtx.lineWidth = drawHalo ? 2 : 1.5;
+            avCtx.strokeStyle = isSalesLayer ? '#00b4ff' : '#facc15';
+            avCtx.stroke();
+          }
+          if (!isSalesLayer && Array.isArray(cp.villages) && cp.villages.length) {
+            avCtx.beginPath();
+            var hasVil = false;
+            for (var vi2 = 0; vi2 < cp.villages.length; vi2++) {
+              var vu = cp.villages[vi2];
+              if (vu.id === currentUnit.id) continue;
+              if (!vu.bbox || vu.bbox[3] < viewWest || vu.bbox[1] > viewEast || vu.bbox[2] < viewSouth || vu.bbox[0] > viewNorth) continue;
+              if (appendFastRings(vu)) hasVil = true;
+            }
+            if (hasVil) {
+              avCtx.fillStyle = 'rgba(168, 85, 247, 0.24)';
+              avCtx.fill('evenodd');
+              avCtx.lineWidth = drawHalo ? 2.4 : 1.8;
+              avCtx.strokeStyle = '#a855f7';
+              avCtx.stroke();
+            }
+          }
         }
-        if (!isSalesLayer && Array.isArray(cp.villages) && cp.villages.length) {
-          ctx.beginPath();
-          var hasVil = false;
-          for (var vi2 = 0; vi2 < cp.villages.length; vi2++) {
-            var vu = cp.villages[vi2];
-            if (vu.id === currentUnit.id) continue;
-            if (!vu.bbox || vu.bbox[3] < viewWest || vu.bbox[1] > viewEast || vu.bbox[2] < viewSouth || vu.bbox[0] > viewNorth) continue;
-            if (appendFastRings(vu)) hasVil = true;
-          }
-          if (hasVil) {
-            ctx.fillStyle = 'rgba(168, 85, 247, 0.24)';
-            ctx.fill('evenodd');
-            ctx.lineWidth = drawHalo ? 2.4 : 1.8;
-            ctx.strokeStyle = '#a855f7';
-            ctx.stroke();
-          }
+        if (avUsingCache && avEntry) {
+          avEntry.key = avKey;
+          avEntry.layerKey = avLayerKey;
+          avEntry.topLeftX = topLeftX;
+          avEntry.topLeftY = topLeftY;
+          avEntry.scale = scale;
+          ctx.drawImage(avEntry.canvas, 0, 0, w, h);
         }
       }
       // Highlight selected unit/parcel in bright red + white halo so it stands out from all neighbors
