@@ -245,7 +245,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v130</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v131</div>
       </nav>
     </details>
     </div>
@@ -3021,15 +3021,14 @@
         if (isVillageUnit(highlightUnit) && Array.isArray(highlightUnit.village.roads) && highlightUnit.village.roads.length) {
           for (var vrIdx = 0; vrIdx < highlightUnit.village.roads.length; vrIdx++) {
             var vRoad = highlightUnit.village.roads[vrIdx];
-            var vrRings = vRoad && Array.isArray(vRoad.rs) ? vRoad.rs : [];
-            for (var vrr = 0; vrr < vrRings.length; vrr++) {
-              var vrRing = vrRings[vrr];
-              if (!vrRing || vrRing.length < 2) continue;
+            var vrBoxes = projectedUnitRingsWithBoxes(vRoad);
+            for (var vrr = 0; vrr < vrBoxes.length; vrr++) {
+              var vPts = vrBoxes[vrr].pts, vLen = vrBoxes[vrr].len;
+              if (vLen < 4) continue;
               vCtx.beginPath();
-              for (var vrp = 0; vrp < vrRing.length; vrp++) {
-                var vp = proj(vrRing[vrp][0], vrRing[vrp][1]);
-                if (vrp === 0) vCtx.moveTo(vp[0], vp[1]);
-                else vCtx.lineTo(vp[0], vp[1]);
+              vCtx.moveTo(vPts[0] * scale - topLeftX, vPts[1] * scale - topLeftY);
+              for (var vrp = 2; vrp < vLen; vrp += 2) {
+                vCtx.lineTo(vPts[vrp] * scale - topLeftX, vPts[vrp + 1] * scale - topLeftY);
               }
               vCtx.closePath();
               vCtx.fillStyle = vRoad.internal ? 'rgba(34, 197, 94, 0.34)' : 'rgba(251, 146, 60, 0.28)';
@@ -3164,12 +3163,52 @@
     ovView.zoom = fitZoomForBbox($('overview-map'), b[0], b[1], b[2], b[3], 18);
     drawOverviewMap();
   }
+  var ovRafId = 0, miniRafId = 0, zoomAnimId = 0;
+  function animateMapZoom(viewObj, targetZoom, onFrame) {
+    if (!viewObj) return;
+    if (zoomAnimId && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(zoomAnimId); zoomAnimId = 0; }
+    var startZ = clampZoom(viewObj.zoom);
+    var endZ = Math.max(7, Math.min(20, targetZoom));
+    if (Math.abs(endZ - startZ) < 0.01 || typeof requestAnimationFrame !== 'function') {
+      viewObj.zoom = endZ;
+      onFrame();
+      return;
+    }
+    var startT = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+    var dur = 130;
+    mapInteracting = true;
+    function step(now) {
+      var t = Math.min(1, ((now || Date.now()) - startT) / dur);
+      var ease = 1 - Math.pow(1 - t, 3);
+      viewObj.zoom = startZ + (endZ - startZ) * ease;
+      if (t < 1) {
+        onFrame();
+        zoomAnimId = requestAnimationFrame(step);
+      } else {
+        zoomAnimId = 0;
+        viewObj.zoom = endZ;
+        mapInteracting = false;
+        onFrame();
+      }
+    }
+    zoomAnimId = requestAnimationFrame(step);
+  }
+  function scheduleOverviewMap() {
+    if (ovRafId) return;
+    if (typeof requestAnimationFrame !== 'function') { drawOverviewMap(); return; }
+    ovRafId = requestAnimationFrame(function () { ovRafId = 0; drawOverviewMap(); });
+  }
+  function scheduleMiniMap() {
+    if (miniRafId) return;
+    if (typeof requestAnimationFrame !== 'function') { if (currentUnit) drawMiniMap(currentUnit, false); return; }
+    miniRafId = requestAnimationFrame(function () { miniRafId = 0; if (currentUnit && !$('view-form').hidden) drawMiniMap(currentUnit, false); });
+  }
   function drawOverviewMap() {
     $('btn-map-center').disabled = !selectedOverviewUnit();
     if(ovPickedUnit){var p=progressForUnit(ovPickedUnit);$('map-pick-text').textContent=(ovPickedUnit.sales?'แปลง · '+(ovPickedUnit.code||ovPickedUnit.id):'หน่วย · '+(ovPickedUnit.name||ovPickedUnit.id))+' · '+p.label+' '+p.count+'/'+p.total+' · ภาพ '+p.photos;}
     var canvas = $('overview-map');
     if (!canvas || $('view-list').hidden || $('overview-map-card').hidden) return;
-    renderMercatorMap(canvas, ovView, ovPickedUnit, drawOverviewMap);
+    renderMercatorMap(canvas, ovView, ovPickedUnit, scheduleOverviewMap);
   }
 
   function fitMiniMapToViewport() {
@@ -3201,7 +3240,7 @@
       var z = fitZoomForBbox(canvas, s, west, n, east, 18);
       miniView = { uid: u.id, lat: (s + n) / 2, lng: (west + east) / 2, zoom: z };
     }
-    renderMercatorMap(canvas, miniView, u, function () { if (currentUnit && currentUnit.id === u.id) drawMiniMap(u, false); });
+    renderMercatorMap(canvas, miniView, u, scheduleMiniMap);
   }
 
   function pointToSegDist(px, py, ax, ay, bx, by) {
@@ -3791,8 +3830,8 @@
   };
   $('btn-map-center').onclick = function(){setGpsFollow(false);centerOverviewSelection();};
   $('btn-map-fit').onclick = function(){setGpsFollow(false);fitOverviewToBranch();};
-  $('btn-map-zin').onclick = function () { ovView.zoom = Math.min(20, Math.round((clampZoom(ovView.zoom) + 0.5) * 2) / 2); drawOverviewMap(); };
-  $('btn-map-zout').onclick = function () { ovView.zoom = Math.max(7, Math.round((clampZoom(ovView.zoom) - 0.5) * 2) / 2); drawOverviewMap(); };
+  $('btn-map-zin').onclick = function () { animateMapZoom(ovView, Math.min(20, Math.round((clampZoom(ovView.zoom) + 0.75) * 4) / 4), drawOverviewMap); };
+  $('btn-map-zout').onclick = function () { animateMapZoom(ovView, Math.max(7, Math.round((clampZoom(ovView.zoom) - 0.75) * 4) / 4), drawOverviewMap); };
   $('btn-map-pick-open').onclick = function () { if (ovPickedUnit) { try { activateMapUnit(ovPickedUnit); } catch(e) { alert(e.message); } } };
 
   // Touch & Mouse Pan + 2-Finger Pinch-to-Zoom + Tap-to-pick road on Overview Map
@@ -4003,8 +4042,8 @@
       if (currentUnit) drawMiniMap(currentUnit, false);
     };
     $('btn-mini-center').onclick = function () { if (currentUnit) drawMiniMap(currentUnit, true); };
-    $('btn-mini-zin').onclick = function () { if (miniView) { miniView.zoom = Math.min(20, Math.round((clampZoom(miniView.zoom) + 0.5) * 2) / 2); if (currentUnit) drawMiniMap(currentUnit, false); } };
-    $('btn-mini-zout').onclick = function () { if (miniView) { miniView.zoom = Math.max(7, Math.round((clampZoom(miniView.zoom) - 0.5) * 2) / 2); if (currentUnit) drawMiniMap(currentUnit, false); } };
+    $('btn-mini-zin').onclick = function () { if (miniView) animateMapZoom(miniView, Math.min(20, Math.round((clampZoom(miniView.zoom) + 0.75) * 4) / 4), scheduleMiniMap); };
+    $('btn-mini-zout').onclick = function () { if (miniView) animateMapZoom(miniView, Math.max(7, Math.round((clampZoom(miniView.zoom) - 0.75) * 4) / 4), scheduleMiniMap); };
 
     // Full-screen clean aerial capture (Google Earth style, 100% free)
     var aerialView = null;
@@ -4014,13 +4053,22 @@
     var aerialShowExcludedCats = { a: false, w: false, o: false };
     var aerialShowGps = true;
     var lastAerialRenderHadMap = false;
+    var aerialRafId = 0;
+    function scheduleAerialRender() {
+      if (aerialRafId) return;
+      if (typeof requestAnimationFrame !== 'function') { renderAerialNow(false); return; }
+      aerialRafId = requestAnimationFrame(function () {
+        aerialRafId = 0;
+        if ($('aerial-modal') && !$('aerial-modal').hidden) renderAerialNow(false);
+      });
+    }
     function renderAerialNow(fitUnit, captureCanvas) {
       var displayCanvas = $('aerial-canvas');
       var canvas = captureCanvas || displayCanvas;
       if (!canvas || !canvas.getContext || (!currentUnit && !aerialEditSession)) return;
       var w = displayCanvas.clientWidth || window.innerWidth || 360;
       var h = displayCanvas.clientHeight || window.innerHeight || 640;
-      var dpr = Math.max(2, Math.min(3, window.devicePixelRatio || 2));
+      var dpr = (captureCanvas || !mapInteracting) ? Math.max(2, Math.min(3, window.devicePixelRatio || 2)) : 1;
       var pw = Math.round(w * dpr), ph = Math.round(h * dpr);
       if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
       if (fitUnit || !aerialView) {
@@ -4081,22 +4129,29 @@
           var wxTile = ((tx % maxTile) + maxTile) % maxTile;
           var dxTile = Math.floor(tx * tilePx - topLeftX);
           var dyTile = Math.floor(ty * tilePx - topLeftY);
-          var tile = getMapTile('sat_hd', tileZ, wxTile, ty, function () { if ($('aerial-modal') && !$('aerial-modal').hidden) renderAerialNow(false); });
+          var tile = getMapTile('sat_hd', tileZ, wxTile, ty, scheduleAerialRender);
           if (tile.loaded) {
             ctx.drawImage(tile.img, dxTile, dyTile, drawSz, drawSz);
             drewMap = true;
           } else {
-            for (var d = 1; d <= 3 && tileZ - d >= 7; d++) {
-              var sub = 1 << d;
-              var pz = tileZ - d;
-              var pTile = tileCache['sat_hd/' + pz + '/' + Math.floor(wxTile / sub) + '/' + Math.floor(ty / sub)];
-              if (pTile && pTile.loaded) {
-                var iw = pTile.img.naturalWidth || pTile.img.width || 256;
-                var ih = pTile.img.naturalHeight || pTile.img.height || 256;
-                var sw = iw / sub, sh = ih / sub;
-                ctx.drawImage(pTile.img, (wxTile % sub) * sw, (ty % sub) * sh, sw, sh, dxTile, dyTile, drawSz, drawSz);
-                drewMap = true;
-                break;
+            var fastSat = tileCache['sat/' + tileZ + '/' + wxTile + '/' + ty];
+            if (fastSat && fastSat.loaded) {
+              ctx.drawImage(fastSat.img, dxTile, dyTile, drawSz, drawSz);
+              drewMap = true;
+            } else {
+              for (var d = 1; d <= 3 && tileZ - d >= 7; d++) {
+                var sub = 1 << d;
+                var pz = tileZ - d;
+                var pTile = tileCache['sat_hd/' + pz + '/' + Math.floor(wxTile / sub) + '/' + Math.floor(ty / sub)]
+                  || tileCache['sat/' + pz + '/' + Math.floor(wxTile / sub) + '/' + Math.floor(ty / sub)];
+                if (pTile && pTile.loaded) {
+                  var iw = pTile.img.naturalWidth || pTile.img.width || 256;
+                  var ih = pTile.img.naturalHeight || pTile.img.height || 256;
+                  var sw = iw / sub, sh = ih / sub;
+                  ctx.drawImage(pTile.img, (wxTile % sub) * sw, (ty % sub) * sh, sw, sh, dxTile, dyTile, drawSz, drawSz);
+                  drewMap = true;
+                  break;
+                }
               }
             }
           }
@@ -4113,7 +4168,31 @@
       }
       drawMobileExcludedUnits(ctx, zoom, scale, topLeftX, topLeftY, w, h, viewWest, viewEast, viewNorth, viewSouth, aerialShowExcludedCats);
       var ctxPacks = [pack, companionPack].filter(function (p) { return p && Array.isArray(p.units); });
-      var drawHalo = zoom >= 14;
+      var drawHalo = !mapInteracting && zoom >= 14;
+      var aMinStep = (zoom >= 17 ? 0.8 : (zoom >= 15 ? 1.4 : 2.2)) * (mapInteracting ? 1.6 : 1);
+      var avMinX = (topLeftX - 16) / scale, avMaxX = (topLeftX + w + 16) / scale;
+      var avMinY = (topLeftY - 16) / scale, avMaxY = (topLeftY + h + 16) / scale;
+      function appendFastRings(item) {
+        var rBoxes = projectedUnitRingsWithBoxes(item);
+        var added = false;
+        for (var rbi = 0; rbi < rBoxes.length; rbi++) {
+          var rb = rBoxes[rbi];
+          if (rb.maxX < avMinX || rb.minX > avMaxX || rb.maxY < avMinY || rb.minY > avMaxY) continue;
+          var pts = rb.pts, len = rb.len;
+          if (len < 4) continue;
+          var lx = pts[0] * scale - topLeftX, ly = pts[1] * scale - topLeftY;
+          ctx.moveTo(lx, ly);
+          for (var ki = 2; ki < len; ki += 2) {
+            var px = pts[ki] * scale - topLeftX, py = pts[ki + 1] * scale - topLeftY;
+            if (Math.abs(px - lx) < aMinStep && Math.abs(py - ly) < aMinStep) continue;
+            ctx.lineTo(px, py);
+            lx = px; ly = py;
+          }
+          ctx.closePath();
+          added = true;
+        }
+        return added;
+      }
       for (var pi = 0; pi < ctxPacks.length; pi++) {
         var cp = ctxPacks[pi];
         var isSalesLayer = salesPack(cp);
@@ -4125,15 +4204,7 @@
           var u = cp.units[ui];
           if (u.id === currentUnit.id) continue;
           if (!u.bbox || u.bbox[3] < viewWest || u.bbox[1] > viewEast || u.bbox[2] < viewSouth || u.bbox[0] > viewNorth) continue;
-          var uRings = projectedUnitRings(u);
-          for (var uri = 0; uri < uRings.length; uri++) {
-            var ur = uRings[uri];
-            if (ur.length < 2) continue;
-            hasAny = true;
-            ctx.moveTo(ur[0][0] * scale - topLeftX, ur[0][1] * scale - topLeftY);
-            for (var uk = 1; uk < ur.length; uk++) ctx.lineTo(ur[uk][0] * scale - topLeftX, ur[uk][1] * scale - topLeftY);
-            ctx.closePath();
-          }
+          if (appendFastRings(u)) hasAny = true;
         }
         if (hasAny) {
           ctx.fillStyle = isSalesLayer ? 'rgba(103, 232, 249, 0.16)' : 'rgba(250, 204, 21, 0.15)';
@@ -4154,15 +4225,7 @@
             var vu = cp.villages[vi2];
             if (vu.id === currentUnit.id) continue;
             if (!vu.bbox || vu.bbox[3] < viewWest || vu.bbox[1] > viewEast || vu.bbox[2] < viewSouth || vu.bbox[0] > viewNorth) continue;
-            var vRings = projectedUnitRings(vu);
-            for (var vri = 0; vri < vRings.length; vri++) {
-              var vr = vRings[vri];
-              if (vr.length < 2) continue;
-              hasVil = true;
-              ctx.moveTo(vr[0][0] * scale - topLeftX, vr[0][1] * scale - topLeftY);
-              for (var vk2 = 1; vk2 < vr.length; vk2++) ctx.lineTo(vr[vk2][0] * scale - topLeftX, vr[vk2][1] * scale - topLeftY);
-              ctx.closePath();
-            }
+            if (appendFastRings(vu)) hasVil = true;
           }
           if (hasVil) {
             ctx.fillStyle = 'rgba(20, 184, 166, 0.18)';
@@ -4368,7 +4431,7 @@
         if (aerialEditSession && aerialEditSession.onFreeEnd) aerialEditSession.onFreeEnd();
       });
     })();
-    bindCanvasNav($('aerial-canvas'), function () { return aerialView; }, function () { renderAerialNow(false); }, function (x, y) {
+    bindCanvasNav($('aerial-canvas'), function () { return aerialView; }, scheduleAerialRender, function (x, y) {
       if (!aerialEditSession || !aerialEditSession.onTapLngLat) return;
       var pt = aerialXYToLngLat(x, y);
       if (pt) aerialEditSession.onTapLngLat(pt);
@@ -4389,8 +4452,8 @@
         if ($('aerial-toast')) { $('aerial-toast').textContent = 'กำลังจับสัญญาณ GPS… กด 🎯 อีกครั้งเมื่อพบตำแหน่ง'; $('aerial-toast').hidden = false; }
       }
     };
-    if ($('btn-aerial-zin')) $('btn-aerial-zin').onclick = function () { if (aerialView) { aerialView.zoom = Math.min(20, Math.round((clampZoom(aerialView.zoom) + 0.5) * 2) / 2); renderAerialNow(false); } };
-    if ($('btn-aerial-zout')) $('btn-aerial-zout').onclick = function () { if (aerialView) { aerialView.zoom = Math.max(7, Math.round((clampZoom(aerialView.zoom) - 0.5) * 2) / 2); renderAerialNow(false); } };
+    if ($('btn-aerial-zin')) $('btn-aerial-zin').onclick = function () { if (aerialView) animateMapZoom(aerialView, Math.min(20, Math.round((clampZoom(aerialView.zoom) + 0.75) * 4) / 4), scheduleAerialRender); };
+    if ($('btn-aerial-zout')) $('btn-aerial-zout').onclick = function () { if (aerialView) animateMapZoom(aerialView, Math.max(7, Math.round((clampZoom(aerialView.zoom) - 0.75) * 4) / 4), scheduleAerialRender); };
     var AERIAL_CAPTURE_LABEL = '📸 แคปภาพถ่ายทางอากาศ (มีแผนที่)';
     if ($('btn-aerial-capture')) $('btn-aerial-capture').onclick = function () {
       var capBtn = $('btn-aerial-capture');
@@ -4398,6 +4461,7 @@
       if (!canvas || !currentUnit) return;
       capBtn.disabled = true;
       capBtn.textContent = 'กำลังรอแผนที่และบันทึกภาพ…';
+      mapInteracting = false;
       // RULE: aerial evidence photos must always include the Google basemap.
       renderAerialNow(false);
       if (!lastAerialRenderHadMap) {
