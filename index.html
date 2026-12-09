@@ -246,7 +246,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v139</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v140</div>
       </nav>
     </details>
     </div>
@@ -336,7 +336,7 @@
       <p class="muted">เคาะ 2 ครั้งซูมเข้า · เคาะ 3 ครั้งซูมออก · ใช้ปุ่ม +/− หรือหุบ/กางนิ้วได้ด้วย · ปุ่มตามตำแหน่งฉันเปิด/ปิดการตาม GPS</p>
       <p class="muted">แนวหน่วยและ GPS ใช้ออฟไลน์ได้ ภาพดาวเทียมและแผนที่ถนนต้องใช้อินเทอร์เน็ต</p>
       <details id="disc-drawer" style="margin-top:8px;border-top:1px solid #e2e8f0;padding-top:6px;">
-        <summary style="cursor:pointer;font-size:12.5px;color:#475569;font-weight:600;padding:4px 2px;">➕ พบใหม่หน้างาน (แปลงประกาศขาย / ถนนตัดใหม่) · <span id="disc-count-badge">0</span> รายการ</summary>
+        <summary style="cursor:pointer;font-size:12.5px;color:#475569;font-weight:600;padding:4px 2px;">➕ พบใหม่หน้างาน (แปลงประกาศขาย / หมู่บ้านใหม่ / ถนนตัดใหม่) · <span id="disc-count-badge">0</span> รายการ</summary>
         <div class="row" id="disc-quick-bar" style="gap:6px;margin:6px 0;">
           <button type="button" class="btn btn-sec btn-sm" id="btn-disc-passby" style="margin:0;min-height:44px;font-size:12.5px;">📌 จดไว้ก่อน</button>
           <button type="button" class="btn btn-sec btn-sm" id="btn-disc-new" style="margin:0;min-height:44px;font-size:12.5px;">➕ เพิ่มพบใหม่</button>
@@ -660,6 +660,7 @@
       </div>
       <div class="row" style="gap:6px;margin-bottom:8px;">
         <button type="button" class="btn btn-sm" id="btn-disc-kind-sale" style="margin:0;">🏷️ แปลงประกาศขายใหม่ (ปักหมุด)</button>
+        <button type="button" class="btn btn-sec btn-sm" id="btn-disc-kind-village" style="margin:0;">🏘️ หมู่บ้านจัดสรรใหม่ (ปักหมุด)</button>
         <button type="button" class="btn btn-sec btn-sm" id="btn-disc-kind-road" style="margin:0;">🛣️ ถนนตัดใหม่ (ขีดเส้น)</button>
       </div>
       <div id="disc-pos-card" style="padding:8px 10px;border-radius:10px;background:#fdf2f8;border:1px solid #fbcfe8;margin-bottom:8px;">
@@ -669,8 +670,8 @@
           <button type="button" class="btn btn-sec btn-sm" id="btn-disc-gps-here" style="margin:0;flex:0 0 auto;">📍 ปัก GPS ฉัน</button>
         </div>
       </div>
-      <label for="disc-title">ชื่อจุดสังเกต / ชื่อถนนใหม่</label>
-      <input id="disc-title" placeholder="เช่น ป้ายขายติดวัด / ซอยตัดใหม่เชื่อมทางหลวง" />
+      <label for="disc-title" id="disc-title-label">ชื่อจุดสังเกต / ชื่อหมู่บ้านใหม่ / ชื่อถนนใหม่</label>
+      <input id="disc-title" placeholder="เช่น ป้ายขายติดวัด / หมู่บ้านจัดสรรใหม่ / ซอยตัดใหม่" />
 
       <div id="disc-sale-fields">
         <div class="row" style="gap:8px;">
@@ -6011,7 +6012,7 @@
       return [coords[0], coords[coords.length - 1]];
     }
     function makeDiscId(kind) {
-      var prefix = kind === 'new_road_unit' ? 'NEW-ROAD' : 'NEW-SALE';
+      var prefix = kind === 'new_road_unit' ? 'NEW-ROAD' : (kind === 'new_village' ? 'NEW-VILLAGE' : 'NEW-SALE');
       var dev = getDeviceId().replace(/[^a-zA-Z0-9]/g, '').slice(-5) || 'dev';
       var rand = Math.random().toString(36).slice(2, 6);
       return prefix + '-' + dev + '-' + Date.now().toString(36) + '-' + rand;
@@ -6038,7 +6039,7 @@
       return {
         id: disc.id,
         code: disc.id,
-        name: disc.title || (disc.kind === 'new_road_unit' ? 'ถนนตัดใหม่' : 'แปลงประกาศขายใหม่'),
+        name: disc.title || (disc.kind === 'new_road_unit' ? 'ถนนตัดใหม่' : (disc.kind === 'new_village' ? 'หมู่บ้านจัดสรรใหม่' : 'แปลงประกาศขายใหม่')),
         photoBase: disc.id,
         gv: 1,
         gh: '',
@@ -6142,7 +6143,7 @@
         return;
       }
       body.innerHTML = list.map(function (d) {
-        var icon = d.kind === 'new_road_unit' ? '🛣️ ถนนตัดใหม่' : '🏷️ แปลงขายใหม่';
+        var icon = d.kind === 'new_road_unit' ? '🛣️ ถนนตัดใหม่' : (d.kind === 'new_village' ? '🏘️ หมู่บ้านจัดสรรใหม่' : '🏷️ แปลงขายใหม่');
         var st = d.status === 'pending_location' ? '<span style="color:#d97706;font-weight:700;">⏳ รอระบุตำแหน่ง</span>'
           : (d.status === 'ready' ? '<span style="color:#16a34a;font-weight:700;">✓ เสร็จหน้างาน</span>' : '<span style="color:#64748b;">ร่าง</span>');
         var pCount = photoCountsByUnit[d.id] || 0;
@@ -6243,11 +6244,17 @@
 
     function updateDiscKindUi(kind) {
       var isRoad = kind === 'new_road_unit';
-      if ($('btn-disc-kind-sale')) { $('btn-disc-kind-sale').className = isRoad ? 'btn btn-sec btn-sm' : 'btn btn-sm'; $('btn-disc-kind-sale').style.background = isRoad ? '' : '#be185d'; }
+      var isVillage = kind === 'new_village';
+      var isSale = !isRoad && !isVillage;
+      if ($('btn-disc-kind-sale')) { $('btn-disc-kind-sale').className = isSale ? 'btn btn-sm' : 'btn btn-sec btn-sm'; $('btn-disc-kind-sale').style.background = isSale ? '#be185d' : ''; }
+      if ($('btn-disc-kind-village')) { $('btn-disc-kind-village').className = isVillage ? 'btn btn-sm' : 'btn btn-sec btn-sm'; $('btn-disc-kind-village').style.background = isVillage ? '#7e22ce' : ''; }
       if ($('btn-disc-kind-road')) { $('btn-disc-kind-road').className = isRoad ? 'btn btn-sm' : 'btn btn-sec btn-sm'; $('btn-disc-kind-road').style.background = isRoad ? '#be185d' : ''; }
+      if ($('disc-form-title')) $('disc-form-title').textContent = isRoad ? '🛣️ หน่วยที่ดิน / ถนนตัดใหม่' : (isVillage ? '🏘️ หมู่บ้านจัดสรรใหม่' : '🏷️ แปลงประกาศขายใหม่');
+      if ($('disc-title-label')) $('disc-title-label').textContent = isRoad ? 'ชื่อถนนใหม่ / ซอยตัดใหม่' : (isVillage ? 'ชื่อหมู่บ้านจัดสรรใหม่ / ชื่อโครงการ' : 'ชื่อจุดสังเกต / แปลงประกาศขาย');
+      if ($('disc-title')) $('disc-title').placeholder = isRoad ? 'เช่น ซอยตัดใหม่เชื่อมทางหลวง' : (isVillage ? 'เช่น หมู่บ้านสารินวิลล่า โครงการใหม่' : 'เช่น ป้ายขายติดวัด / ที่ดินเปล่าใกล้แยก');
       if ($('disc-sale-fields')) $('disc-sale-fields').hidden = isRoad;
       if ($('disc-road-fields')) $('disc-road-fields').hidden = !isRoad;
-      if ($('btn-disc-open-map')) $('btn-disc-open-map').textContent = isRoad ? '🗺️ ขีดเส้นแนวถนนบนภาพทางอากาศ' : '🗺️ ปักหมุดแปลงบนภาพทางอากาศ';
+      if ($('btn-disc-open-map')) $('btn-disc-open-map').textContent = isRoad ? '🗺️ ขีดเส้นแนวถนนบนภาพทางอากาศ' : (isVillage ? '🗺️ ปักหมุดหมู่บ้านบนภาพทางอากาศ' : '🗺️ ปักหมุดแปลงบนภาพทางอากาศ');
       if ($('btn-disc-gps-here')) $('btn-disc-gps-here').hidden = isRoad;
     }
 
@@ -6275,7 +6282,7 @@
       $('view-form').hidden = true;
       $('view-discovery').hidden = false;
       window.scrollTo(0, 0);
-      $('disc-form-title').textContent = currentDisc.kind === 'new_road_unit' ? '🛣️ หน่วยที่ดิน / ถนนตัดใหม่' : '🏷️ แปลงประกาศขายใหม่';
+      $('disc-form-title').textContent = currentDisc.kind === 'new_road_unit' ? '🛣️ หน่วยที่ดิน / ถนนตัดใหม่' : (currentDisc.kind === 'new_village' ? '🏘️ หมู่บ้านจัดสรรใหม่' : '🏷️ แปลงประกาศขายใหม่');
       updateDiscKindUi(currentDisc.kind);
       updateDiscPosSummary(currentDisc);
       $('disc-title').value = currentDisc.title || '';
@@ -6376,10 +6383,11 @@
       });
       if ($('aerial-toast') && currentDisc && aerialEditSession) {
         $('aerial-toast').hidden = false;
-        if (currentDisc.kind === 'new_sale_parcel') {
+        if (currentDisc.kind === 'new_sale_parcel' || currentDisc.kind === 'new_village') {
+          var pinLabel = currentDisc.kind === 'new_village' ? 'หมู่บ้านใหม่' : 'แปลงขาย';
           $('aerial-toast').textContent = discTempGeom
-            ? ('📍 หมุดแปลง: ' + discTempGeom.coordinates[1].toFixed(5) + ', ' + discTempGeom.coordinates[0].toFixed(5) + ' · แตะเพื่อย้าย · หุบ/กางซูมได้')
-            : 'แตะจุดที่ต้องการปักหมุดแปลงขาย (เลื่อนและหุบ/กางนิ้วซูมได้เหมือนแผนที่ปกติ)';
+            ? ('📍 หมุด' + pinLabel + ': ' + discTempGeom.coordinates[1].toFixed(5) + ', ' + discTempGeom.coordinates[0].toFixed(5) + ' · แตะเพื่อย้าย · หุบ/กางซูมได้')
+            : ('แตะจุดที่ต้องการปักหมุด' + pinLabel + ' (เลื่อนและหุบ/กางนิ้วซูมได้เหมือนแผนที่ปกติ)');
         } else {
           var len = discTempGeom && discTempGeom.coordinates ? Math.round(lineLenM(discTempGeom.coordinates)) : 0;
           var cnt = discTempGeom && discTempGeom.coordinates ? discTempGeom.coordinates.length : 0;
@@ -6403,7 +6411,7 @@
         onRefreshToast: updateDrawModeButtons,
         onClose: stopDiscGpsTrack,
         onTapLngLat: function (pt) {
-          if (currentDisc.kind === 'new_sale_parcel') {
+          if (currentDisc.kind === 'new_sale_parcel' || currentDisc.kind === 'new_village') {
             discTempGeom = { type: 'Point', coordinates: pt };
             session.tempGeom = discTempGeom;
             updateDrawModeButtons();
@@ -6502,8 +6510,8 @@
         alert('กรุณาแตะหรือขีดเส้นอย่างน้อย 2 จุดสำหรับแนวถนนใหม่');
         return;
       }
-      if (currentDisc.kind === 'new_sale_parcel' && (!discTempGeom || discTempGeom.type !== 'Point')) {
-        alert('กรุณาแตะบนแผนที่เพื่อปักหมุดแปลงขาย');
+      if ((currentDisc.kind === 'new_sale_parcel' || currentDisc.kind === 'new_village') && (!discTempGeom || discTempGeom.type !== 'Point')) {
+        alert(currentDisc.kind === 'new_village' ? 'กรุณาแตะบนแผนที่เพื่อปักหมุดหมู่บ้านใหม่' : 'กรุณาแตะบนแผนที่เพื่อปักหมุดแปลงขาย');
         return;
       }
       currentDisc.geometry = discTempGeom;
@@ -6576,6 +6584,15 @@
         currentDisc.kind = 'new_sale_parcel';
         if (currentDisc.geometry && currentDisc.geometry.type !== 'Point') currentDisc.geometry = null;
         updateDiscKindUi('new_sale_parcel');
+        updateDiscPosSummary(currentDisc);
+      }
+    };
+    if ($('btn-disc-kind-village')) $('btn-disc-kind-village').onclick = function () {
+      if (!currentDisc) return;
+      if (currentDisc.kind !== 'new_village') {
+        currentDisc.kind = 'new_village';
+        if (currentDisc.geometry && currentDisc.geometry.type !== 'Point') currentDisc.geometry = null;
+        updateDiscKindUi('new_village');
         updateDiscPosSummary(currentDisc);
       }
     };
