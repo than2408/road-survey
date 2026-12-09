@@ -229,7 +229,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v120</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v121</div>
       </nav>
     </details>
     </div>
@@ -690,7 +690,7 @@
     <button type="button" class="map-ctrl-btn" id="btn-aerial-me" aria-label="ซูมมาตำแหน่งฉัน (GPS)">🎯</button>
   </div>
   <div class="aerial-ctrl-bottom">
-    <button type="button" class="btn" id="btn-aerial-capture">📸 บันทึกภาพประกอบแนวเขต</button>
+    <button type="button" class="btn" id="btn-aerial-capture">📸 แคปภาพถ่ายทางอากาศ (มีแผนที่)</button>
     <button type="button" class="btn btn-sec" id="btn-aerial-gpspin" hidden>📍 ปักที่ GPS ฉัน</button>
     <button type="button" class="btn" id="btn-aerial-disc-done" hidden style="background:#be185d;">✓ ใช้ตำแหน่ง/แนวนี้</button>
   </div>
@@ -3631,6 +3631,7 @@
     var aerialShowGrid = true;
     var aerialShowExcludedCats = { a: false, w: false, o: false };
     var aerialShowGps = true;
+    var lastAerialRenderHadMap = false;
     function renderAerialNow(fitUnit, captureCanvas) {
       var displayCanvas = $('aerial-canvas');
       var canvas = captureCanvas || displayCanvas;
@@ -3691,7 +3692,8 @@
       var maxTile = Math.pow(2, tileZ);
       var tx0 = Math.floor(topLeftX / tilePx), tx1 = Math.floor((topLeftX + w) / tilePx);
       var ty0 = Math.floor(topLeftY / tilePx), ty1 = Math.floor((topLeftY + h) / tilePx);
-      for (var tx = tx0; !captureCanvas && tx <= tx1; tx++) {
+      var drewMap = false;
+      for (var tx = tx0; tx <= tx1; tx++) {
         for (var ty = ty0; ty <= ty1; ty++) {
           if (ty < 0 || ty >= maxTile) continue;
           var wxTile = ((tx % maxTile) + maxTile) % maxTile;
@@ -3700,6 +3702,7 @@
           var tile = getMapTile('sat_hd', tileZ, wxTile, ty, function () { if ($('aerial-modal') && !$('aerial-modal').hidden) renderAerialNow(false); });
           if (tile.loaded) {
             ctx.drawImage(tile.img, dxTile, dyTile, drawSz, drawSz);
+            drewMap = true;
           } else {
             for (var d = 1; d <= 3 && tileZ - d >= 7; d++) {
               var sub = 1 << d;
@@ -3710,12 +3713,14 @@
                 var ih = pTile.img.naturalHeight || pTile.img.height || 256;
                 var sw = iw / sub, sh = ih / sub;
                 ctx.drawImage(pTile.img, (wxTile % sub) * sw, (ty % sub) * sh, sw, sh, dxTile, dyTile, drawSz, drawSz);
+                drewMap = true;
                 break;
               }
             }
           }
         }
       }
+      lastAerialRenderHadMap = drewMap;
       // Surrounding context layers (roads & other parcels, batched for speed)
       var viewWest = worldXToLng(topLeftX - 32, zoom);
       var viewEast = worldXToLng(topLeftX + w + 32, zoom);
@@ -3979,22 +3984,29 @@
     };
     if ($('btn-aerial-zin')) $('btn-aerial-zin').onclick = function () { if (aerialView) { aerialView.zoom = Math.min(20, Math.round((clampZoom(aerialView.zoom) + 0.5) * 2) / 2); renderAerialNow(false); } };
     if ($('btn-aerial-zout')) $('btn-aerial-zout').onclick = function () { if (aerialView) { aerialView.zoom = Math.max(7, Math.round((clampZoom(aerialView.zoom) - 0.5) * 2) / 2); renderAerialNow(false); } };
+    var AERIAL_CAPTURE_LABEL = '📸 แคปภาพถ่ายทางอากาศ (มีแผนที่)';
     if ($('btn-aerial-capture')) $('btn-aerial-capture').onclick = function () {
       var capBtn = $('btn-aerial-capture');
-      if (!currentUnit) return;
-      var canvas = document.createElement('canvas');
+      var canvas = $('aerial-canvas');
+      if (!canvas || !currentUnit) return;
       capBtn.disabled = true;
-      capBtn.textContent = 'กำลังบันทึกภาพประกอบแนวเขต…';
-      renderAerialNow(false, canvas);
+      capBtn.textContent = 'กำลังรอแผนที่และบันทึกภาพ…';
+      // RULE: aerial evidence photos must always include the Google basemap.
+      renderAerialNow(false);
+      if (!lastAerialRenderHadMap) {
+        capBtn.disabled = false; capBtn.textContent = AERIAL_CAPTURE_LABEL;
+        alert('ภาพถ่ายทางอากาศต้องมีแผนที่ Google กรุณารอให้แผนที่โหลดสักครู่แล้วกดบันทึกอีกครั้ง');
+        return;
+      }
       try {
         canvas.toBlob(function (blob) {
           if (!blob) {
-            capBtn.disabled = false; capBtn.textContent = '📸 บันทึกภาพประกอบแนวเขต';
-            alert('สร้างไฟล์ภาพประกอบแนวเขตไม่สำเร็จ กรุณาลองใหม่');
+            capBtn.disabled = false; capBtn.textContent = AERIAL_CAPTURE_LABEL;
+            alert('สร้างไฟล์ภาพถ่ายทางอากาศไม่สำเร็จ กรุณาลองใหม่');
             return;
           }
           mobilePhotos.saveCapturedBlob(blob, { suffixTag: 'ภาพถ่ายทางอากาศ', captureKind: 'aerial' }).then(function (rec) {
-            capBtn.disabled = false; capBtn.textContent = '📸 บันทึกภาพประกอบแนวเขต';
+            capBtn.disabled = false; capBtn.textContent = AERIAL_CAPTURE_LABEL;
             if ($('aerial-save-dl') && $('aerial-save-dl').checked) {
               try {
                 var dlUrl = URL.createObjectURL(blob);
@@ -4011,12 +4023,12 @@
             refreshDiscoveryPhotoGrid();
             setTimeout(closeAerialModal, 700);
           }).catch(function (err) {
-            capBtn.disabled = false; capBtn.textContent = '📸 บันทึกภาพประกอบแนวเขต';
+            capBtn.disabled = false; capBtn.textContent = AERIAL_CAPTURE_LABEL;
             alert('บันทึกภาพทางอากาศไม่สำเร็จ: ' + err.message);
           });
         }, 'image/jpeg', 0.95);
       } catch (e) {
-        capBtn.disabled = false; capBtn.textContent = '📸 บันทึกภาพประกอบแนวเขต';
+        capBtn.disabled = false; capBtn.textContent = AERIAL_CAPTURE_LABEL;
         alert('ไม่สามารถแคปภาพได้: ' + e.message);
       }
     };
