@@ -1,0 +1,1117 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ฐานข้อมูลประกอบหน่วยที่ดิน</title>
+<link rel="stylesheet" href="/style.css">
+<script>if (new URLSearchParams(location.search).get('mapOnly') === '1') document.documentElement.classList.add('map-embed');</script>
+<header>
+  <div class="header-inner">
+    <div class="header-title-group">
+      <h1>ฐานข้อมูลประกอบหน่วยที่ดิน</h1>
+      <p class="header-subtitle">ตรวจหลักฐานหน่วยที่ดินทั่วไปและบันทึกปัจจัยหมู่บ้านจัดสรร</p>
+    </div>
+    <div class="header-meta">
+      <a class="header-link" href="/PDF-FACTOR-TRACEABILITY.md" target="_blank" rel="noopener">ตารางอ้างอิงคู่มือ PDF</a>
+      <a class="header-link" id="open-village-workspace" href="#village-workspace">หมู่บ้านจัดสรร</a>
+      <span class="storage-status">จัดเก็บบนเครื่อง</span>
+    </div>
+  </div>
+</header>
+<main>
+  <div id="source-reconciliation-warning" role="alert" hidden style="padding:14px 18px;margin-bottom:16px;border:2px solid #b45309;border-radius:12px;background:#fffbeb;color:#78350f"></div>
+  <details class="card glossary" id="glossary">
+    <summary>คำย่อและชื่อไฟล์ในระบบ — กดดูคำอธิบายภาษาไทย</summary>
+    <div class="glossary-grid">
+      <p><strong>ทล.</strong> กรมทางหลวง / ทางหลวงแผ่นดิน</p>
+      <p><strong>ทช.</strong> กรมทางหลวงชนบท / ทางหลวงชนบท</p>
+      <p><strong>ทถ.</strong> ถนนท้องถิ่นขององค์กรปกครองส่วนท้องถิ่น</p>
+      <p><strong>DPT</strong> กรมโยธาธิการและผังเมือง (แหล่งข้อมูลผังเมือง)</p>
+      <p><strong>LDD</strong> กรมพัฒนาที่ดิน (แหล่งข้อมูลการใช้ที่ดิน)</p>
+      <p><strong>OSM</strong> OpenStreetMap แผนที่ชุมชน ไม่ใช่ทะเบียนทางราชการ</p>
+      <p><strong>POI</strong> จุดสถานที่สำคัญ เช่น โรงเรียน โรงพยาบาล หรือตลาด</p>
+      <p><strong>AADT</strong> ปริมาณรถเฉลี่ยต่อวันตลอดปีตามจุด/สายทาง ไม่ใช่ค่าของทุกท่อน</p>
+      <p><strong>GIS / SQLite</strong> ข้อมูลแผนที่ / ฐานข้อมูลบนเครื่อง (เปิดดูได้แม้ออฟไลน์)</p>
+      <p><strong>GID / CB_ID / PL_USE</strong> รหัสระเบียนในชั้นข้อมูลต้นทาง / รหัสผัง / รหัสสีผังเมือง</p>
+      <p><strong>CHANGWAT_C / BRANCH_COD</strong> รหัสจังหวัด / รหัสสำนักงานที่ดิน</p>
+      <p><strong>ST / S</strong> คำนำหน้ารหัสหน่วยในไฟล์จังหวัด (ไม่ใช่ประเภทถนนตามคู่มือ)</p>
+    </div>
+  </details>
+
+  <details class="card" id="gdb-converter-panel">
+    <summary>นำเข้า GDB · ROAD / PARCEL / BLOCK_FIX และสำนักงานที่ดิน</summary>
+    <p class="muted">เลือกโฟลเดอร์ .gdb หรือวางพาธแล้วกด “ตรวจ GDB” ระบบกรองชั้นถนน รูปแปลง และหมู่บ้านตามรหัสสำนักงานเดียวกัน แล้วบันทึกเป็น GeoPackage ใน data/converted-gpkg</p>
+    <p class="muted">ทุกครั้งที่กดแปลง GDB ใหม่หรือล้างข้อมูล ระบบจะลบข้อมูลโครงการเดิมทั้งหมดโดยไม่สร้างชุดสำรอง (จะมีหน้าต่างให้กดยืนยันก่อนทุกครั้งเพื่อป้องกันข้อมูลหายโดยไม่ตั้งใจ)</p>
+    <div id="gdb-dropzone" class="gdb-dropzone">
+      <div class="gdb-dropzone-hint">กดปุ่ม <strong>Browse โฟลเดอร์ .gdb</strong> เพื่อเลือกโฟลเดอร์ต้นทางโดยตรง (หรือวาง path ในช่องด้านล่าง)</div>
+      <div class="gdb-grid">
+        <label class="gdb-path-label">โฟลเดอร์ GDB<input id="gdb-path" placeholder="กดปุ่ม Browse เพื่อเลือกโฟลเดอร์ .gdb เช่น D:\...\data.gdb"></label>
+        <div class="action-group">
+          <button type="button" id="gdb-browse">Browse โฟลเดอร์ .gdb</button>
+          <button type="button" class="secondary" id="gdb-inspect">ตรวจ GDB</button>
+          <button type="button" class="secondary" id="gdb-clear">ล้าง</button>
+        </div>
+        <label id="gdb-found-label" hidden>GDB ที่พบ<select id="gdb-found"></select></label>
+        <label>ชั้นถนน<select id="gdb-road-layer" disabled><option value="">เลือก GDB ก่อน</option></select></label>
+        <label>ชั้นรูปแปลง<select id="gdb-parcel-layer" disabled><option value="">เลือก GDB ก่อน</option></select></label>
+        <label>ชั้นหมู่บ้านจัดสรร<select id="gdb-block-layer" disabled><option value="">เลือก GDB ก่อน</option></select></label>
+        <label>สำนักงานที่ดิน (BRANCH_CODE)<select id="gdb-branch" disabled><option value="">เลือกชั้นรูปแปลงก่อน</option></select></label>
+        <button type="button" id="gdb-convert" disabled>1. เริ่มงานใหม่: แปลง GPKG และนำเข้าหน่วยจากศูนย์</button>
+        <div class="action-group" style="justify-content:space-between;flex-wrap:wrap">
+          <button type="button" class="secondary" id="gdb-open-scope">2. เลือกหน่วยที่ยกเว้น (ก่อนวิเคราะห์)</button>
+          <button type="button" class="secondary gdb-btn-danger" id="gdb-reset-project">ล้างข้อมูลทั้งหมด (เริ่มฐานว่าง)</button>
+        </div>
+      </div>
+    </div>
+    <p id="gdb-status" class="muted" role="status" aria-live="polite"></p>
+    <div style="margin-top:12px;padding-top:12px;border-top:1px solid #dbe5e0">
+      <strong style="font-size:13.5px;color:#0f4c3a;">🗺️ เพิ่มชั้นกริดระวาง 1:4000 จาก Basemap GDB (รองรับ Indian 1975 โซน 47/48 · รวมลง GPKG และส่งเข้ามือถืออัตโนมัติ)</strong>
+      <div class="inline" style="margin-top:6px;flex-wrap:wrap;gap:6px">
+        <input id="basemap-gdb-path" placeholder="เช่น D:\...\basemap6669.gdb (กด Browse เพื่อเลือกโฟลเดอร์ .gdb)" style="flex:1;min-width:240px">
+        <button type="button" class="secondary small" id="basemap-gdb-browse">📂 Browse เลือก Basemap .gdb</button>
+        <button type="button" class="secondary small" id="basemap-gdb-inspect">ตรวจชั้นข้อมูล</button>
+      </div>
+      <div class="inline" style="margin-top:6px;flex-wrap:wrap;gap:6px">
+        <select id="basemap-grid-layer" disabled style="min-width:220px"><option value="">เลือก Basemap .gdb ก่อน</option></select>
+        <button type="button" class="small" id="basemap-grid-import" disabled>นำเข้าระวาง 1:4000 (รวมลง GPKG)</button>
+      </div>
+      <p id="basemap-grid-status" class="muted" role="status" style="margin:6px 0 0"></p>
+    </div>
+  </details>
+
+  <details class="card" id="village-workspace">
+    <summary>หมู่บ้านจัดสรร · บันทึกปัจจัย 1–14</summary>
+    <div class="village-picker">
+      <label>สำนักงานที่ดิน<select id="village-branch"></select></label>
+      <label>ปีประเมิน พ.ศ.<input id="village-year" type="number" min="2500" max="2599" step="1"></label>
+      <label>ค้นหาชื่อหรือรหัส<input id="village-query" type="search"></label>
+      <label>หน่วยหมู่บ้าน<select id="village-unit"></select></label>
+    </div>
+    <p id="village-selection-status" class="muted" role="status"></p>
+    <details id="village-unmatched-report" hidden>
+      <summary id="village-unmatched-summary">รายงานหมู่บ้านที่ยังไม่พบถนน</summary>
+      <p class="muted">รายการนี้ตรวจจากชั้นถนนที่นำเข้า เจ้าหน้าที่ตรวจสอบแนวเขตและข้อมูลถนนเพิ่มเติมได้</p>
+      <ul id="village-unmatched-list"></ul>
+    </details>
+    <div id="village-detail" hidden>
+      <div class="village-overview">
+        <div>
+          <h2 id="village-name"></h2>
+          <p id="village-source" class="muted"></p>
+          <p id="village-counts"></p>
+          <details id="village-roads">
+            <summary>ถนนที่จับคู่และเหตุผลการจัดกลุ่ม</summary>
+            <ul id="village-road-list"></ul>
+          </details>
+        </div>
+        <figure class="village-map">
+          <canvas id="village-map" width="640" height="300" role="img" aria-label="แนวเขต BLOCK_FIX และแนวถนนที่ซ้อน"></canvas>
+          <figcaption class="muted">ฟ้า = แนวหมู่บ้าน · เขียว = ถนนที่จับคู่แล้ว · ส้ม = ถนนรอตรวจแนวเขต</figcaption>
+        </figure>
+      </div>
+      <form id="village-form">
+        <div class="village-picker">
+          <label>วันที่สำรวจ<input id="village-date" type="date" required></label>
+          <label>ผู้สำรวจหรือผู้บันทึก<input id="village-reviewer" maxlength="160" required></label>
+          <label>ประวัติการบันทึก<select id="village-history"></select></label>
+        </div>
+        <div class="village-form-columns">
+          <fieldset>
+            <legend>ข้อ 1–7 · ปัจจัยร่วม</legend>
+            <div id="village-common-fields" class="village-factor-grid"></div>
+          </fieldset>
+          <fieldset>
+            <legend>ข้อ 8–14 · ปัจจัยหมู่บ้านจัดสรร</legend>
+            <div id="village-specific-fields" class="village-factor-grid"></div>
+          </fieldset>
+        </div>
+        <label class="village-note">หมายเหตุและหลักฐานประกอบ<textarea id="village-note" rows="3" maxlength="4000"></textarea></label>
+        <div class="village-actions">
+          <button id="village-save" type="submit">บันทึกผลหมู่บ้าน</button>
+          <p id="village-save-status" class="muted" role="status"></p>
+        </div>
+      </form>
+    </div>
+  </details>
+
+  <div class="setup-grid">
+    <section class="card controls theme-setup-1" aria-labelledby="unit-selection-heading">
+      <div class="wide">
+        <span class="step-pill">ขั้นที่ 1 · เลือกหน่วยที่ดิน</span>
+        <h2 id="unit-selection-heading">ค้นหาและเลือกหน่วยที่ดิน</h2>
+      </div>
+      <div class="wide filter-inline">
+        <label>จังหวัด<select id="filter-province"><option value="">ทุกจังหวัด</option></select></label>
+        <label>สำนักงานที่ดิน<select id="filter-branch"><option value="">ทุกสำนักงาน</option></select></label>
+        <label>สถานะงาน<select id="filter-status">
+          <option value="">ทั้งหมด</option>
+          <option value="needs_review">ยังไม่ครบ (รอตรวจ/รอยืนยัน)</option>
+          <option value="alignment_pending">รอตรวจแนวเขต</option>
+          <option value="f1_pending">รอยืนยันข้อ 1</option>
+          <option value="f2_pending">รอยืนยันข้อ 2</option>
+          <option value="reviewed_all">ยืนยันข้อ 1–2 แล้ว</option>
+          <option value="has_field_data">📱 ลงพื้นที่แล้ว (มีผลสำรวจ/ภาพถ่าย)</option>
+          <option value="has_field_photos">📷 มีภาพถ่ายภาคสนามแล้ว</option>
+        </select></label>
+      </div>
+      <form id="search"><label for="query">ชื่อถนน หรือรหัสหน่วย</label><div class="inline">
+        <input id="query" placeholder="เช่น ST001.4, ทล.23, ชื่อถนน"><button>ค้นหา</button>
+      </div></form>
+      <div>
+        <label for="units">รายการหน่วยที่ดิน</label>
+        <select id="units"></select>
+        <p id="catalog-status" class="muted"></p>
+      </div>
+      <div class="wide progress-actions" id="unit-progress-bar">
+        <span id="unit-progress-summary" class="muted">กำลังสรุปความคืบหน้า…</span>
+        <div class="action-group">
+          <button type="button" class="small" id="open-all-units-map">🗺️ แผนที่แสดงทุกท่อน</button>
+          <button type="button" class="secondary small" id="next-pending-unit">หน่วยถัดไปที่รอยืนยัน ▶</button>
+          <button type="button" class="secondary small" id="open-scope-manager">จัดการหน่วยที่ยกเว้น (0)</button>
+          <a class="button small" id="export-summary-html" target="_blank" rel="noopener noreferrer">รายงานเทียบ 7 ปัจจัย (HTML)</a>
+          <a class="button secondary small" id="export-disjoint-html" target="_blank" rel="noopener noreferrer">ตรวจแนวเขตผิดปกติ (HTML)</a>
+          <a class="button secondary small" id="export-summary-csv" download="road-units-summary.csv">ส่งออกสรุป (CSV)</a>
+          <a class="button secondary small" id="export-summary-json" download="road-units-summary.json">สรุป (JSON)</a>
+        </div>
+      </div>
+      <details class="wide" id="mobile-survey-panel"><summary>📱 ชุดสำรวจภาคสนามบนมือถือ / แท็บเล็ต / iPad (iOS &amp; Android · ออฟไลน์ + GPS)</summary>
+        <p class="muted">เลือกสาขาและตรวจจำนวนหน่วยก่อนส่ง ชุดมือถือมีรหัส ชื่อ และแนวหน่วยเพื่อสำรวจอิสระโดยไม่เติมคำตอบจาก PC ล่วงหน้า แนวหน่วยและ GPS ใช้งานออฟไลน์ได้ ส่วนภาพแผนที่ต้องมีอินเทอร์เน็ต แล้วนำ ZIP ผลสำรวจทุกชุดกลับมานำเข้าในระบบหลักนี้ (JSON รุ่นเดิมยังนำเข้าได้)</p>
+        <div class="action-group" style="margin:8px 0;flex-wrap:wrap">
+          <label class="inline-check"><input type="checkbox" id="mobile-only-unconfirmed"> ส่งออกเฉพาะหน่วยที่ PC ยังไม่ยืนยันครบ 7 ข้อ (อาจตัดหน่วยที่ต้องสำรวจซ้ำ)</label>
+        </div>
+        <div class="action-group" style="margin:8px 0;flex-wrap:wrap">
+          <button type="button" class="secondary small" id="mobile-export-preview">ตรวจจำนวนหน่วยก่อนส่ง</button>
+          <button type="button" class="small" id="mobile-export-zip">📤 ส่งออกชุดสำรวจมือถือ (.zip พร้อมส่ง LINE)</button>
+          <button type="button" class="secondary small" id="mobile-export-html">ไฟล์เดี่ยว (.html)</button>
+          <button type="button" class="secondary small" id="mobile-export-pack">📦 ไฟล์ข้อมูลสาขา (.json · สำหรับ iOS/PWA)</button>
+          <a class="button secondary small" href="/mobile-survey" target="_blank" rel="noopener">📱 ทดลองเปิดหน้าสำรวจมือถือ ↗</a>
+        </div>
+        <p id="mobile-export-status" class="muted" role="status"></p>
+        <div style="margin-top:10px;padding-top:10px;border-top:1px solid #dbe5e0">
+          <label for="mobile-import-file">📥 นำเข้าผลสำรวจกลับจากมือถือ (<code>ZIP หรือ JSON รุ่นเดิม</code>)</label>
+          <input type="file" id="mobile-import-file" accept=".zip,.json,application/zip,application/json" multiple>
+          <label for="gdrive-import-url">☁️ หรือดึง ZIP จาก Google Drive (ลิงก์ไฟล์ที่แชร์)</label>
+          <div class="action-group" style="flex-wrap:wrap">
+            <input id="gdrive-import-url" placeholder="https://drive.google.com/file/d/…/view" style="flex:1;min-width:220px">
+            <button type="button" class="secondary small" id="gdrive-import-btn">⬇️ ดึง ZIP จาก Drive</button>
+          </div>
+          <p class="muted">ไฟล์ต้องแชร์ให้ดาวน์โหลดได้; ถ้าเป็นไฟล์ส่วนตัว ให้ดาวน์โหลดแล้วเลือกไฟล์ด้านบน</p>
+          <details style="margin-top:8px;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc">
+            <summary style="cursor:pointer;font-weight:700">🔐 Google Drive (OAuth) — ไฟล์ส่วนตัวจาก exports/</summary>
+            <p class="muted">ใช้ Client ID เดียวกับมือถือ; ต้องเพิ่ม origin ของ PC ใน Google Cloud ก่อน</p>
+            <div class="action-group" style="flex-wrap:wrap">
+              <button type="button" class="secondary small" id="pc-gdrive-connect">เชื่อมต่อ Google Drive</button>
+              <input id="pc-gdrive-branch" inputmode="numeric" maxlength="8" placeholder="รหัสสาขา 8 หลัก" style="max-width:160px">
+              <button type="button" class="secondary small" id="pc-gdrive-list">ดู ZIP ใน exports/</button>
+            </div>
+            <select id="pc-gdrive-files" style="margin-top:6px" disabled><option value="">— ยังไม่ได้เชื่อมต่อ —</option></select>
+            <div class="action-group" style="margin-top:6px">
+              <button type="button" class="small" id="pc-gdrive-import" disabled>⬇️ ดาวน์โหลด ZIP ที่เลือกเข้า import</button>
+            </div>
+            <p id="pc-gdrive-status" class="muted" role="status"></p>
+            <p class="muted">PC จะไม่ลบไฟล์บน Drive; เก็บ ZIP ต้นฉบับไว้จนตรวจ import ครบ</p>
+          </details>
+          <button type="button" class="secondary small" id="mobile-import-list">ดูชุดผลสำรวจที่พักไว้บน PC</button>
+          <button type="button" class="secondary small" id="mobile-import-cleanup" title="ลบเฉพาะไฟล์พักที่เก่ากว่า 30 วัน ไม่แตะภาพที่นำเข้าฐานแล้ว">🧹 ล้างไฟล์พักเก่า</button>
+          <div id="mobile-import-staged-list"></div>
+          <label for="mobile-import-year">ปี พ.ศ. สำหรับรายการที่ไม่มีวันสำรวจ</label>
+          <input type="number" id="mobile-import-year" min="2500" max="2599" value="2569">
+          <div id="mobile-import-preview" hidden style="margin-top:8px;padding:10px;border:1px solid #cbd5e1;border-radius:9px;background:#f8fafc">
+            <p id="mobile-import-summary" style="margin:0 0 6px;font-weight:700"></p>
+            <p class="muted">ไฟล์ถูกพักไว้บน PC แล้ว ตรวจค่ารายปัจจัยและเลือก “รับค่ามือถือ” เฉพาะรายการที่ต้องการบันทึก ผลที่ต่างจาก PC จะไม่ถูกเลือกอัตโนมัติ</p>
+            <div id="mobile-import-comparison" style="max-height:360px;overflow:auto"></div>
+            <label for="mobile-import-reviewer">ชื่อเจ้าหน้าที่</label>
+            <input type="text" id="mobile-import-reviewer" autocomplete="name" placeholder="ชื่อเจ้าหน้าที่ผู้รับข้อมูล">
+            <div class="action-group" style="margin-top:8px">
+              <button type="button" class="small" id="mobile-import-commit">✓ ยืนยันนำเข้าผลสำรวจลงฐานหลัก</button>
+              <button type="button" class="secondary small" id="mobile-import-cancel">ยกเลิก</button>
+            </div>
+          </div>
+          <p id="mobile-import-status" class="muted" role="status"></p>
+        </div>
+        
+        </div>
+      </details>
+      <details class="wide" id="sales-survey-panel"><summary>🏷️ งานสำรวจข้อมูลซื้อขาย (แปลงที่ดิน · Excel โฟลเดอร์ Sell → Parcel · ถ่ายภาพตั้งชื่อตาม UTM)</summary>
+        <p class="muted">กรองอัตโนมัติเฉพาะ <code>Reg_code = ข</code> และ <code>Num_reg = 1</code> · ยุบแปลงซ้ำเอาวันที่ <code>Reg_date</code> ล่าสุด · เชื่อมกับ <code>parcels</code> (<code>PARCEL_TYPE = 1</code>, <code>LAND_NO 1–9999</code>) ด้วย 6 คีย์ UTM (แปลง Roman ↔ ตัวเลขตาม Parcel) · ส่งออกชุดสำรวจให้มือถือถ่ายภาพและตั้งชื่อไฟล์เป็น <code>UTMMAP1_UTMMAP2_UTMMAP3_UTMMAP4_UTMSCALE_LAND_NO_001.jpg</code></p>
+        <div class="action-group" style="margin:8px 0;flex-wrap:wrap;align-items:center">
+          <select id="sales-file-select" aria-label="เลือกไฟล์ Excel ในโฟลเดอร์ Sell" style="min-width:240px"><option value="">กำลังตรวจโฟลเดอร์ Sell…</option></select>
+          <button type="button" class="small" id="sales-import-folder-btn">⚡ โหลดและเชื่อมกับ Parcel</button>
+          <label class="button secondary small" for="sales-excel-file" style="cursor:pointer;margin:0">📂 เลือกไฟล์ Excel (.xlsx) อื่น</label>
+          <input type="file" id="sales-excel-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+        </div>
+        <p id="sales-import-status" class="muted" role="status"></p>
+        <div id="sales-summary-bar" class="readiness-strip" hidden style="margin:8px 0"></div>
+        <div class="action-group" style="margin:8px 0;flex-wrap:wrap;align-items:center">
+          <select id="sales-filter-amphur" aria-label="กรองอำเภอ"><option value="">ทุกอำเภอ</option></select>
+          <select id="sales-filter-tumbon" aria-label="กรองตำบล"><option value="">ทุกตำบล</option></select>
+          <select id="sales-filter-year" aria-label="กรองปีจดทะเบียน"><option value="">ทุกปี</option></select>
+          <input type="search" id="sales-filter-q" placeholder="ค้นหารหัส UTM, โฉนด, ตำบล…" style="min-width:180px">
+        </div>
+        <div class="action-group" style="margin:8px 0;flex-wrap:wrap;align-items:center">
+          <button type="button" class="small" id="sales-export-pack">📦 ส่งออกชุดสำรวจแปลงซื้อขาย (.json สำหรับมือถือ)</button>
+          <label class="button secondary small" for="sales-import-field-file" style="cursor:pointer;margin:0">📥 นำเข้าผล+ภาพแปลงจากมือถือ (.zip/.json)</label>
+          <input type="file" id="sales-import-field-file" accept=".zip,.json,application/zip,application/json" multiple hidden>
+          <a class="button secondary small" id="sales-export-gpkg" href="/api/sales/export-gpkg">🗺️ ดาวน์โหลด .gpkg</a>
+          <a class="button secondary small" id="sales-export-csv" href="/api/sales/export-csv">📄 ส่งออก CSV</a>
+        </div>
+        <p id="sales-field-status" class="muted" role="status"></p>
+        <div id="sales-edit-box" hidden style="margin:8px 0;padding:10px;border:1px solid #94a3b8;border-radius:10px;background:#f8fafc">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <strong id="sales-edit-title" style="color:#0f4c3a">แก้ไขข้อมูลแปลงซื้อขาย</strong>
+            <button type="button" class="secondary small" id="sales-edit-close">✕ ปิด</button>
+          </div>
+          <div class="inline" style="flex-wrap:wrap;gap:8px;margin-bottom:8px">
+            <label style="flex:1;min-width:180px">สภาพที่ดินปัจจุบัน
+              <select id="sales-edit-land-cond">
+                <option value="">— เลือกสภาพที่ดิน —</option>
+                <option value="ที่ดินเปล่า/ว่างเปล่า">ที่ดินเปล่า/ว่างเปล่า</option>
+                <option value="มีสิ่งปลูกสร้างตรงตามทะเบียน">มีสิ่งปลูกสร้างตรงตามทะเบียน</option>
+                <option value="มีสิ่งปลูกสร้างเพิ่ม/เปลี่ยนแปลง">มีสิ่งปลูกสร้างเพิ่ม/เปลี่ยนแปลง</option>
+                <option value="พาณิชยกรรม/ติดถนนหลัก">พาณิชยกรรม/ติดถนนหลัก</option>
+                <option value="ที่อยู่อาศัย">ที่อยู่อาศัย</option>
+                <option value="เกษตรกรรม">เกษตรกรรม</option>
+                <option value="ถมแล้วพร้อมใช้">ถมแล้วพร้อมใช้</option>
+                <option value="เป็นที่ลุ่ม/ยังไม่ถม">เป็นที่ลุ่ม/ยังไม่ถม</option>
+                <option value="อื่นๆ">อื่นๆ</option>
+              </select>
+            </label>
+            <label style="flex:1;min-width:180px">สถานะสิ่งปลูกสร้าง
+              <select id="sales-edit-constr-status">
+                <option value="">— เลือกสถานะสิ่งปลูกสร้าง —</option>
+                <option value="ไม่มีสิ่งปลูกสร้าง">ไม่มีสิ่งปลูกสร้าง</option>
+                <option value="ตรงตามข้อมูลซื้อขาย">ตรงตามข้อมูลซื้อขาย</option>
+                <option value="สร้างใหม่/ต่อเติม">สร้างใหม่/ต่อเติม</option>
+                <option value="รื้อถอนแล้ว">รื้อถอนแล้ว</option>
+                <option value="ชำรุด/ร้าง">ชำรุด/ร้าง</option>
+              </select>
+            </label>
+            <label style="flex:0 1 160px">ราคาตลาด (บาท/ตร.ว.)
+              <input id="sales-edit-market-price" type="number" min="0" step="100" placeholder="เช่น 25000">
+            </label>
+            <label style="flex:0 1 160px">ผู้บันทึก
+              <input id="sales-edit-reviewer" placeholder="ชื่อเจ้าหน้าที่">
+            </label>
+          </div>
+          <label style="display:block;margin-bottom:8px">หมายเหตุ / ข้อมูลเพิ่มเติม (กรณีเข้าพื้นที่ไม่ได้ให้ระบุแหล่งข้อมูล/เหตุผล)
+            <textarea id="sales-edit-note" rows="2" style="width:100%" placeholder="เช่น สอบถามผู้ใหญ่บ้าน/ดูจาก Street View/ทางเข้าถูกปิด..."></textarea>
+          </label>
+          <div class="inline" style="flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">
+            <label class="button secondary small" for="sales-edit-photo-input" style="cursor:pointer;margin:0">📷 เลือกภาพแปลงเพิ่ม (JPG/PNG/WebP)</label>
+            <input type="file" id="sales-edit-photo-input" accept="image/jpeg,image/png,image/webp" multiple hidden>
+            <label class="inline-check"><input type="checkbox" id="sales-edit-photo-aerial"> ตั้งชื่อเป็นภาพถ่ายทางอากาศ (_ภาพถ่ายทางอากาศ)</label>
+            <span id="sales-edit-photo-picked" class="muted" style="font-size:.82rem"></span>
+          </div>
+          <div id="sales-edit-photos-list" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"></div>
+          <div class="inline" style="gap:8px;align-items:center">
+            <button type="button" class="small" id="sales-edit-save">✓ บันทึกข้อมูลและภาพแปลง</button>
+            <span id="sales-edit-status" class="muted" role="status"></span>
+          </div>
+        </div>
+        <div class="table-wrap scroll-table" style="max-height:360px;margin-top:8px">
+          <table>
+            <thead>
+              <tr>
+                <th>รหัส UTM (ชื่อภาพ)</th>
+                <th>อำเภอ / ตำบล</th>
+                <th>โฉนด / หน้าสำรวจ</th>
+                <th>ไร่-งาน-วา</th>
+                <th>วันจดทะเบียน</th>
+                <th>ราคาจดทะเบียน / ต่อตร.ว.</th>
+                <th>สิ่งปลูกสร้าง</th>
+                <th>ผลสำรวจ &amp; ภาพถ่าย</th>
+              </tr>
+            </thead>
+            <tbody id="sales-parcels-tbody"><tr><td colspan="8" class="muted">ยังไม่มีข้อมูลแปลงซื้อขายในฐาน — กด “โหลดและเชื่อมกับ Parcel” ด้านบน</td></tr></tbody>
+          </table>
+        </div>
+      </details>
+      <details class="wide"><summary>นำเข้าแนวเขต GeoJSON เพิ่มเติม (รองรับทุกจังหวัด)</summary>
+        <label for="boundary-file">ไฟล์แนวเขต GeoJSON (พิกัด WGS84 · เก็บ LAND_USE / STREET_WID / CHANGWAT_C / BRANCH_COD อัตโนมัติ)</label>
+        <input type="file" id="boundary-file" accept=".geojson,.json">
+      </details>
+    </section>
+
+    <section class="card theme-setup-2" aria-labelledby="reference-dataset-heading">
+      <span class="step-pill">ขั้นที่ 2 · ข้อมูลอ้างอิงจังหวัด</span>
+      <h2 id="reference-dataset-heading">คลังชั้นข้อมูลอ้างอิงในเครื่อง</h2>
+      <p class="muted">เลือกจังหวัดแล้วกด “โหลดข้อมูลทั้งจังหวัด” เพื่อดาวน์โหลดผังเมือง ถนน ทล./ทช. จราจร และ LDD ของจังหวัดนั้นมาเก็บในเครื่อง ตรวจสถานะแต่ละชั้นก่อนกดวิเคราะห์; OSM และ POI ที่ต้องค้นตามแนวแต่ละหน่วยจะดึงระหว่างวิเคราะห์ หากแหล่งข้อมูลไม่ตอบ ระบบจะแจ้งชั้นที่ยังขาด</p>
+      <div class="inline" style="margin-top:8px">
+        <select id="reference-province" aria-label="จังหวัดที่ต้องการโหลด"><option value="">กำลังอ่านจังหวัด…</option></select>
+        <button type="button" id="update-all-reference">โหลดข้อมูลทั้งจังหวัด</button>
+      </div>
+      <div id="province-readiness" class="readiness-strip" hidden></div>
+      <p id="download-dpt-status" class="muted" role="status"></p>
+      <button type="button" id="batch-analyze-all-7" title="วิเคราะห์ทุกหน่วยของสำนักงานที่เลือก ยกเว้นหน่วยที่ตั้งเป็นยกเว้น">⚡ วิเคราะห์ทั้ง 7 ปัจจัยทั้งสาขา</button>
+      <div class="wide batch-all-box" id="batch-all-box" hidden>
+        <div class="batch-all-head">
+          <strong id="batch-all-stage">กำลังเตรียมงานวิเคราะห์ทั้ง 7 ปัจจัย…</strong>
+          <button type="button" class="secondary small" id="batch-all-cancel" hidden>หยุดหลังขั้นตอนปัจจุบัน</button>
+        </div>
+        <div class="batch-all-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="batch-all-progress">
+          <div class="batch-all-fill" id="batch-all-fill" style="width:0%"></div>
+        </div>
+        <p id="batch-all-status" class="muted" role="status" aria-live="polite" style="margin:6px 0 0"></p>
+      </div>
+      <details><summary>อัปเดตเฉพาะชั้นข้อมูล</summary><div class="inline" style="flex-wrap:wrap;margin-top:6px"><button type="button" class="secondary small" id="download-dpt-zoning">ผังเมือง DPT</button><button type="button" class="secondary small" id="download-official-roads">ถนน ทล. + ทช.</button><button type="button" class="secondary small" id="download-doh-traffic">จราจร ทล. (AADT)</button><button type="button" class="secondary small" id="download-drr-traffic">จราจร ทช. (AADT)</button><button type="button" class="secondary small" id="download-drr-surface">ผิวทาง ทช. (ราย กม.)</button><button type="button" class="secondary small" id="download-ldd-landuse">LDD จังหวัดที่เลือก</button></div></details>
+      <details><summary>ดูรายการชุดข้อมูลอ้างอิงที่เก็บในเครื่อง</summary>
+        <div class="table-wrap scroll-table"><table><thead><tr><th>ชื่อชุดข้อมูล</th><th>หมวด</th><th>หน่วยงาน / ปีข้อมูล / ที่มา</th><th>เก็บเมื่อ</th><th>จำนวนรายการ</th></tr></thead><tbody id="reference-dataset-rows"></tbody></table></div>
+      </details>
+      <details id="reference-upload-panel"><summary>นำเข้าชั้นข้อมูลจังหวัดอื่น (LDD / ผังเมือง / ถนน / ป่าสงวน / โรงงาน GeoJSON, NDJSON หรือ CSV พิกัด)</summary><p class="muted">ดาวน์โหลดข้อมูลการใช้ที่ดินของจังหวัดจาก <a href="https://tswc.ldd.go.th/DownloadGIS/Index_Lu.html" target="_blank" rel="noopener noreferrer">กรมพัฒนาที่ดิน</a> (มีจังหวัดลำพูน) ตรวจปีข้อมูลของไฟล์ แล้วแปลง Shapefile เป็น GeoJSON พิกัด WGS84 ก่อนนำเข้า ระบุรหัสจังหวัดให้ตรงกับหน่วยที่ดิน</p><form id="reference-dataset-form" class="register">
+        <label>ชื่อชุดข้อมูล *<input name="title" placeholder="เช่น LDD จังหวัดอ่างทอง ปี 2566" required></label>
+        <label>หน่วยงานเจ้าของข้อมูล *<input name="provider" placeholder="เช่น กรมพัฒนาที่ดิน / กรมโยธาธิการฯ" required></label>
+        <label>หมวดข้อมูล<select name="category"><option value="land_use">การใช้ประโยชน์ที่ดิน (LDD)</option><option value="zoning">ผังเมือง</option><option value="road">โครงข่ายถนน</option><option value="protected_forest">แนวเขตป่าสงวน / อุทยานแห่งชาติ (กรมป่าไม้/อุทยานฯ)</option><option value="factory_diw">พิกัดโรงงานอุตสาหกรรม (DIW)</option><option value="official_school">พิกัดโรงเรียน / สถานศึกษา (สพฐ.)</option><option value="other">อื่น ๆ</option></select></label>
+        <label>รหัสจังหวัด (2 หลัก)<input name="provinceCode" pattern="[0-9]{2}" maxlength="2" placeholder="เช่น 34, 14, 24"></label>
+        <label>รุ่น/ปีข้อมูล<input name="versionLabel" placeholder="เช่น ชุดข้อมูล พ.ศ. 2566"></label>
+        <label>วันที่เผยแพร่<input name="publishedDate" type="date"></label>
+        <label class="wide">URL แหล่งเผยแพร่ *<input name="sourceUrl" type="url" placeholder="https://..." required></label>
+        <label class="wide">ไฟล์ GeoJSON (WGS84), NDJSON หรือ CSV พิกัด (lat/lng) *<input name="file" type="file" accept=".geojson,.json,.ndjson,.csv" required></label>
+        <label class="wide">หมายเหตุ<input name="note" placeholder="เช่น แปลงจาก Shapefile จังหวัด"></label>
+        <div class="wide"><button type="submit">เก็บชุดข้อมูลอ้างอิงในฐานข้อมูล</button></div>
+      </form></details>
+    </section>
+  </div>
+
+  <p id="status" role="status" aria-live="polite"></p>
+
+  <section id="workspace" hidden>
+    <div class="overview-grid" aria-label="สรุปสถานะรายปัจจัย">
+      <a class="overview-tile theme-map" href="#alignment-panel"><span class="overview-label">แนวเขตหน่วย</span><span class="overview-value" id="ov-align">—</span><span class="overview-sub" id="ov-align-sub">ตรวจเทียบภาพ Google</span></a>
+      <a class="overview-tile theme-f1" href="#access-panel"><span class="overview-label">ข้อ 1 · ประเภทหน่วย</span><span class="overview-value" id="ov-f1">—</span><span class="overview-sub" id="ov-f1-sub">รอตรวจ</span></a>
+      <a class="overview-tile theme-f2" href="#land-use-panel"><span class="overview-label">ข้อ 2 · การใช้ประโยชน์</span><span class="overview-value" id="ov-f2">—</span><span class="overview-sub" id="ov-f2-sub">รอตรวจ</span></a>
+      <a class="overview-tile theme-f6" href="#zoning-panel"><span class="overview-label">ข้อ 6 · ผังเมือง</span><span class="overview-value" id="ov-f6">—</span><span class="overview-sub" id="ov-f6-sub">ยังไม่ได้ตรวจ</span></a>
+      <a class="overview-tile theme-f7" href="#poi-panel"><span class="overview-label">ข้อ 7 · POI 2 กม.</span><span class="overview-value" id="ov-f7">—</span><span class="overview-sub" id="ov-f7-sub">ยังไม่ได้ค้น</span></a>
+    </div>
+
+    <nav class="section-links" aria-label="ทางลัดไปแต่ละหัวข้อ">
+      <a href="#unit-selection-heading" id="sticky-unit-pill" class="sticky-unit-pill" title="คลิกเพื่อกลับไปเลือกหน่วยที่ดิน">—</a>
+      <a href="#map-stage" id="nav-goto-map" class="nav-theme-map"><i class="nav-dot"></i>🗺️ ไปที่แผนที่</a>
+      <a id="unit-compare-html" href="#" target="_blank" rel="noopener noreferrer" class="nav-theme-brief"><i class="nav-dot"></i>ตารางเทียบ 7 ปัจจัย (หน่วยนี้) ↗</a>
+      <a href="#committee-brief-panel" class="nav-theme-brief"><i class="nav-dot"></i>สรุปตอบกรรมการ</a>
+      <a href="#access-panel" class="nav-theme-f1"><i class="nav-dot"></i>ข้อ 1 · ประเภทหน่วย</a>
+      <a href="#land-use-panel" class="nav-theme-f2"><i class="nav-dot"></i>ข้อ 2 · การใช้ประโยชน์</a>
+      <a href="#road-widths" class="nav-theme-f35"><i class="nav-dot"></i>ข้อ 3–5 · เขตทางและผิวจราจร</a>
+      <a id="open-doh-route" href="#doh-route" class="nav-theme-f35" hidden><i class="nav-dot"></i>ดูช่วงทางหลวง</a>
+      <a href="#zoning-panel" class="nav-theme-f6"><i class="nav-dot"></i>ข้อ 6 · ผังเมือง</a>
+      <a href="#poi-panel" class="nav-theme-f7"><i class="nav-dot"></i>ข้อ 7 · สถานที่สำคัญ 2 กม.</a>
+      <a href="#osm-road-panel" class="nav-theme-osm"><i class="nav-dot"></i>ถนน OSM</a>
+      <button type="button" class="secondary small split-toggle-btn" id="toggle-split-map" aria-pressed="true">📌 แผนที่คู่ข้างซ้าย: เปิดอยู่</button>
+    </nav>
+
+    <div class="workspace-columns">
+    <article class="card unit theme-map" id="unit-map">
+      <div class="top map-heading">
+        <div>
+          <p class="muted" style="margin-top:0"><span id="unit-code"></span> · <span id="unit-version"></span> · <span id="unit-alignment-badge" class="badge"></span></p>
+          <h2 id="unit-name"></h2>
+          <p id="unit-office" class="muted" style="margin-bottom:0"></p>
+        </div>
+        <a class="button secondary" id="export">ส่งออกข้อมูลหน่วย (JSON)</a>
+      </div>
+
+      <div class="map-options">
+        <label class="map-layer-label" for="map-bg-mode">พื้นหลังแผนที่</label>
+        <select id="map-bg-mode">
+          <option value="google_sat">ภาพดาวเทียม Google (ซ้อนแนว)</option>
+          <option value="google_road">แผนที่ถนน Google (ซ้อนแนว)</option>
+          <option value="plain">พื้นเรียบ (เน้นแนวเส้น)</option>
+        </select>
+        <label class="inline-check layer-pill"><input type="checkbox" id="map-zoom-road" checked> เน้นแนวหน่วยที่เลือก</label>
+        <a id="open-google-map" class="muted" target="_blank" rel="noopener" hidden>เปิดตำแหน่งใน Google Maps ↗</a>
+        <a id="open-google-streetview" class="muted" href="#" hidden>🚶 เปิด Street View จุดกลาง ↗</a>
+      </div>
+
+      <div class="map-stage" id="map-stage">
+        <iframe id="google-bg" class="google-bg" title="ภาพแผนที่ Google ด้านล่าง" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        <canvas id="map" width="1000" height="440" aria-label="แนวเขตหน่วย เส้นถนน และจุดสถานที่สำคัญที่พบ"></canvas>
+        <div id="map-poi-tooltip" class="map-poi-tooltip" hidden></div>
+        <div id="map-measure-bar" class="map-measure-bar" hidden></div>
+        <div id="bulk-marquee-box" class="bulk-marquee-box" hidden></div>
+        <aside id="bulk-floating-box" class="bulk-floating-box" hidden aria-label="รายการหน่วยที่เลือกไว้">
+          <div class="bulk-floating-head" id="bulk-floating-head" title="ลากเพื่อย้ายตำแหน่งหน้าต่างได้">
+            <span class="bulk-floating-title"><i class="bulk-floating-dot"></i>เลือกแล้ว <strong id="bulk-floating-count">0</strong> หน่วย</span>
+            <div class="bulk-floating-head-actions">
+              <button type="button" class="bulk-float-btn" id="bulk-box-select-toggle" aria-pressed="false" title="เปิดเพื่อลากเมาส์ครอบเลือกหลายถนนพร้อมกัน (หรือกด Shift ค้างแล้วลาก)">⬚ ลากครอบ</button>
+              <button type="button" class="bulk-float-btn" id="bulk-floating-collapse" aria-expanded="true" title="พับเก็บ / ขยาย">−</button>
+            </div>
+          </div>
+          <div class="bulk-floating-body" id="bulk-floating-body">
+            <div class="bulk-floating-legend" aria-label="ความหมายสีเส้นถนนบนแผนที่">
+              <span><i class="bfl-dot bfl-none"></i>ยังไม่ยืนยัน</span>
+              <span><i class="bfl-dot bfl-part"></i>บางข้อ</span>
+              <span><i class="bfl-dot bfl-done"></i>ครบ 7/7</span>
+              <span><i class="bfl-dot bfl-sel"></i>กำลังเลือก</span>
+            </div>
+            <p class="bulk-floating-hint" id="bulk-floating-hint"><strong>Shift+คลิก/ลาก</strong> เลือกเพิ่ม · <strong>Ctrl+คลิก/ลาก</strong> ยกเลิกเลือก · หรือกดปุ่ม <strong>⬚ ลากครอบ</strong></p>
+            <div id="bulk-floating-list" class="bulk-floating-list"></div>
+            <div class="bulk-floating-foot" id="bulk-floating-foot" hidden>
+              <button type="button" class="bulk-float-btn bulk-float-primary" id="bulk-floating-goto">กำหนดปัจจัย ↓</button>
+              <button type="button" class="bulk-float-btn" id="bulk-floating-clear">ล้างทั้งหมด</button>
+            </div>
+          </div>
+        </aside>
+        <div class="map-toolbar" id="map-toolbar">
+          <button type="button" class="secondary small" id="map-measure-toggle" aria-pressed="false" title="คลิก 2 จุดบนแผนที่เพื่อวัดความกว้างผิวจราจรหรือเขตทางเป็นเมตร พร้อมเทียบคะแนนข้อ 4 และข้อ 5">📏 วัดระยะ</button>
+          <button type="button" class="secondary small" id="map-streetview-toggle" aria-pressed="false" title="คลิกเพื่อเปิดโหมดจิ้มจุดบนแผนที่ดู Google Street View (หรือคลิกขวาบนแผนที่ได้ทันที)">🚶 Street View</button>
+          <button type="button" class="secondary small" id="zoom-in" title="ซูมเข้า" aria-label="ซูมเข้า">+ ซูมเข้า</button>
+          <button type="button" class="secondary small" id="zoom-out" title="ซูมออก" aria-label="ซูมออก">− ซูมออก</button>
+          <button type="button" class="secondary small" id="zoom-reset" title="จัดแนวเขตไว้กึ่งกลาง" aria-label="จัดแนวเขตไว้กึ่งกลาง">⌖ จัดกึ่งกลาง</button>
+          <button type="button" class="secondary small" id="map-expand-toggle" title="ยืดแผนที่เต็มความกว้าง / หดกลับมา" aria-pressed="false">⤢ ขยายแผนที่</button>
+        </div>
+        <button type="button" class="map-style-toggle" id="map-style-toggle" title="สลับภาพดาวเทียมกับแผนที่ถนน" aria-label="สลับภาพดาวเทียมกับแผนที่ถนน">🗺️<span>ถนน</span></button>
+        <div class="map-pan-pad" id="map-pan-pad" aria-label="เลื่อนแผนที่">
+          <button type="button" data-pan="up" aria-label="เลื่อนแผนที่ขึ้น">▲</button>
+          <button type="button" data-pan="left" aria-label="เลื่อนแผนที่ไปซ้าย">◀</button>
+          <button type="button" data-pan="center" aria-label="จัดแผนที่กึ่งกลาง">⌖</button>
+          <button type="button" data-pan="right" aria-label="เลื่อนแผนที่ไปขวา">▶</button>
+          <button type="button" data-pan="down" aria-label="เลื่อนแผนที่ลง">▼</button>
+        </div>
+      </div>
+
+      <div class="map-options map-layer-controls">
+        <button type="button" class="secondary small" id="bulk-mode-toggle" aria-pressed="false">☐ เลือกหลายหน่วยบนแผนที่</button>
+        <label class="inline-check layer-pill"><input type="checkbox" id="map-all-units"> แสดงทุกท่อน (ดูสถานะ)</label>
+        <label class="inline-check layer-pill"><input type="checkbox" id="map-adjacent-units" checked> แนวหน่วยต่อเนื่อง/ข้างเคียง</label>
+        <label class="inline-check layer-pill"><input type="checkbox" id="map-parcels"> รูปแปลงโฉนด (PARCEL)</label>
+        <label class="inline-check layer-pill"><input type="checkbox" id="map-grid-4000" checked> ระวาง 1:4000 (UTMMAP3)</label>
+        <label class="inline-check layer-pill"><input type="checkbox" id="map-ldd"> ชั้น LDD (ข้อ 2)</label>
+        <label class="inline-check layer-pill"><input type="checkbox" id="map-zoning"> ผังเมือง</label>
+        <label class="inline-check layer-pill"><input type="checkbox" id="map-osm-roads" checked> ถนน OSM</label>
+        <label class="inline-check layer-pill"><input type="checkbox" id="map-land-use-pois" checked> ข้อมูลข้อ 2 (200 ม.)</label>
+        <label class="inline-check layer-pill"><input type="checkbox" id="map-pois"> POI ข้อ 7 (2 กม.)</label>
+        <label class="inline-check layer-pill"><input type="checkbox" id="map-poi-labels" checked> แสดงชื่อบนจุด POI</label>
+        <label class="inline-check layer-pill"><input type="checkbox" id="map-history"> แนวเขตเดิมในประวัติ</label>
+        <label class="inline-check layer-pill" id="map-spurs-control" hidden><input type="checkbox" id="map-spurs" checked> แง่งยื่นออก (<span id="map-spurs-count">0</span>)</label>
+        <label class="inline-check layer-pill" id="map-doh-control" hidden><input type="checkbox" id="map-doh-segment"> แสดงช่วง ทล. ที่เลือก</label>
+      </div>
+      <div id="map-field-status-bar" class="map-options" hidden style="gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center;" aria-label="ตัวกรองและสถานะผลสำรวจบนแผนที่">
+        <button type="button" class="secondary small" data-map-status="all" aria-pressed="true">ทั้งหมด (<span data-ms-cnt="all">0</span>)</button>
+        <button type="button" class="secondary small" data-map-status="field" aria-pressed="false" style="border-color:#2563eb;color:#1d4ed8;">🔵 มีผลมือถือ/ภาพรอตรวจ (<span data-ms-cnt="field">0</span>)</button>
+        <button type="button" class="secondary small" data-map-status="photos" aria-pressed="false" style="border-color:#0284c7;color:#0369a1;">📷 มีภาพถ่ายแล้ว (<span data-ms-cnt="photos">0</span>)</button>
+        <button type="button" class="secondary small" data-map-status="partial" aria-pressed="false" style="border-color:#9333ea;color:#7e22ce;">🟣 ยืนยันบางส่วน (<span data-ms-cnt="partial">0</span>)</button>
+        <button type="button" class="secondary small" data-map-status="done" aria-pressed="false" style="border-color:#16a34a;color:#15803d;">🟢 ยืนยันครบ 7/7 (<span data-ms-cnt="done">0</span>)</button>
+        <button type="button" class="secondary small" data-map-status="todo" aria-pressed="false" style="border-color:#d97706;color:#b45309;">🟡 ยังไม่ลงพื้นที่ (<span data-ms-cnt="todo">0</span>)</button>
+      </div>
+      <section class="bulk-review-panel" id="bulk-review-panel" hidden aria-label="ตรวจและกำหนดปัจจัยหลายหน่วย">
+        <h3>เลือกหน่วยบนแผนที่เพื่อกำหนดปัจจัยพร้อมกัน</h3>
+        <p class="muted">คลิกแนวถนนเพื่อเลือกหรือยกเลิก เลื่อนไปเลือกเพิ่มได้เรื่อย ๆ · หน่วยที่ตั้งเป็น “ยกเว้น” จะไม่แสดงและเลือกไม่ได้ · เส้นสีม่วงคือหน่วยที่เลือก · เพิ่มทุกช่วงจะค้นเฉพาะจังหวัดของแผนที่นี้ (สูงสุด 200 หน่วยต่อชุด) · ตัวกรอง ทล./ทช. จำแนกจากชื่อหน่วยในฐาน ต้องตรวจรายการและหลักฐานก่อนยืนยัน</p>
+        <div class="bulk-review-grid">
+          <label>แสดงแนวถนน<select id="bulk-map-owner"><option value="">ทุกหน่วยในภาพ</option><option value="doh">ทล.</option><option value="drr">ทช.</option><option value="other">ถนนอื่น</option></select></label>
+          <label>กรองชื่อหรือรหัสสาย<input id="bulk-map-search" placeholder="เช่น ทล.23 หรือ ซอยราชพัสดุ" /></label>
+          <button type="button" class="secondary" id="bulk-add-visible">เพิ่มแนวที่แสดงในภาพ</button>
+          <button type="button" class="secondary" id="bulk-add-matching">เพิ่มทุกช่วงที่ตรงตัวกรอง</button>
+        </div>
+        <p id="bulk-map-count" class="muted" role="status"></p>
+        <div id="bulk-selected-list" class="bulk-selected-list"></div>
+        <div class="bulk-7-grid" aria-label="กำหนดค่าปัจจัยข้อ 1–7 พร้อมกัน">
+          <div class="bulk-7-cell">
+            <label for="bulk-f1">ยืนยันข้อ 1 · ประเภทหน่วย</label>
+            <select id="bulk-f1">
+              <option value="">— ไม่เปลี่ยน —</option>
+              <option value="ถนนหลัก">ถนนหลัก (7 คะแนน)</option>
+              <option value="ถนนรอง">ถนนรอง (6 คะแนน)</option>
+              <option value="ซอยเชื่อม">ซอยเชื่อม (5 คะแนน)</option>
+              <option value="ซอยหลัก">ซอยหลัก (4 คะแนน)</option>
+              <option value="ซอยแยก">ซอยแยก (3 คะแนน)</option>
+              <option value="ทางเดิน">ทางเดิน (1 คะแนน)</option>
+              <option value="ไม่มีทางเข้าออก">ไม่มีทางเข้าออก (0 คะแนน)</option>
+            </select>
+          </div>
+          <div class="bulk-7-cell">
+            <label for="bulk-f2">ยืนยันข้อ 2 · การใช้ประโยชน์</label>
+            <select id="bulk-f2">
+              <option value="">— ไม่เปลี่ยน —</option>
+              <option value="พาณิชยกรรม">พาณิชยกรรม (7 คะแนน)</option>
+              <option value="อุตสาหกรรม">อุตสาหกรรม (6 คะแนน)</option>
+              <option value="พาณิชยกรรมและที่อยู่อาศัย">พาณิชยกรรมและที่อยู่อาศัย (5 คะแนน)</option>
+              <option value="ที่อยู่อาศัย">ที่อยู่อาศัย (4 คะแนน)</option>
+              <option value="ที่อยู่อาศัยและเกษตรกรรม">ที่อยู่อาศัยและเกษตรกรรม (3 คะแนน)</option>
+              <option value="ส่วนราชการ">ส่วนราชการ (2 คะแนน)</option>
+              <option value="เกษตรกรรม">เกษตรกรรม (1 คะแนน)</option>
+              <option value="พื้นที่ป่าสงวนหรือพื้นที่อุทยาน">พื้นที่ป่าสงวนหรือพื้นที่อุทยาน (0 คะแนน)</option>
+            </select>
+          </div>
+          <div class="bulk-7-cell">
+            <label for="bulk-f3">ยืนยันข้อ 3 · พื้นผิวถนน</label>
+            <select id="bulk-f3">
+              <option value="">— ไม่เปลี่ยน —</option>
+              <option value="คอนกรีต/ลาดยาง">คอนกรีต/ลาดยาง (7 คะแนน)</option>
+              <option value="หินคลุก/ลูกรัง">หินคลุก/ลูกรัง (4 คะแนน)</option>
+              <option value="ดิน/น้ำ/ไม้">ดิน/น้ำ/ไม้ (2 คะแนน)</option>
+              <option value="อื่นๆ">อื่นๆ (0 คะแนน)</option>
+            </select>
+          </div>
+          <div class="bulk-7-cell">
+            <label for="bulk-f4">ยืนยันข้อ 4 · ผิวจราจร (ม.)</label>
+            <input id="bulk-f4" type="number" min="0" max="500" step="0.1" placeholder="ไม่เปลี่ยน" />
+            <span class="bulk-score-hint" id="bulk-f4-score"></span>
+          </div>
+          <div class="bulk-7-cell">
+            <label for="bulk-f5">ยืนยันข้อ 5 · เขตทาง (ม.)</label>
+            <input id="bulk-f5" type="number" min="0.1" max="500" step="0.1" placeholder="ไม่เปลี่ยน" />
+            <span class="bulk-score-hint" id="bulk-f5-score"></span>
+          </div>
+          <div class="bulk-7-cell">
+            <label for="bulk-f6">ยืนยันข้อ 6 · ผังเมือง</label>
+            <select id="bulk-f6">
+              <option value="">— ไม่เปลี่ยน —</option>
+              <option value="พาณิชยกรรม">พาณิชยกรรม (6 คะแนน)</option>
+              <option value="ที่อยู่อาศัยหนาแน่นมาก">ที่อยู่อาศัยหนาแน่นมาก (5 คะแนน)</option>
+              <option value="อุตสาหกรรม">อุตสาหกรรม (4 คะแนน)</option>
+              <option value="ที่อยู่อาศัยหนาแน่นปานกลางหรือหนาแน่นน้อย">ที่อยู่อาศัยหนาแน่นปานกลางหรือหนาแน่นน้อย (3 คะแนน)</option>
+              <option value="ชนบทและเกษตรกรรม">ชนบทและเกษตรกรรม (2 คะแนน)</option>
+              <option value="อื่นๆ">อื่นๆ (1 คะแนน)</option>
+            </select>
+          </div>
+          <div class="bulk-7-cell">
+            <label for="bulk-f7">ยืนยันข้อ 7 · POI 2 กม.</label>
+            <select id="bulk-f7">
+              <option value="">— ไม่เปลี่ยน —</option>
+              <option value="รอข้อมูลระบบกลางกรมธนารักษ์">รอข้อมูลระบบกลางกรมธนารักษ์</option>
+              <option value="ตรวจเทียบ OSM เบื้องต้นแล้ว">ตรวจเทียบ OSM เบื้องต้นแล้ว</option>
+              <option value="ยืนยันยอด POI ทางการแล้ว">ยืนยันยอด POI ทางการแล้ว</option>
+            </select>
+          </div>
+        </div>
+        <div class="bulk-meta-grid">
+          <label>ชื่อผู้ตรวจ *<input id="bulk-reviewer" placeholder="ชื่อเจ้าหน้าที่" /></label>
+          <label>แหล่งหลักฐาน *<input id="bulk-source" placeholder="เช่น เอกสาร ทล. / ตรวจภาคสนาม" /></label>
+          <label class="bulk-meta-reason">เหตุผลประกอบ *<input id="bulk-reason" placeholder="เหตุผลที่ใช้ค่าเดียวกันกับหน่วยที่เลือก" /></label>
+        </div>
+        <div class="bulk-review-actions">
+          <button type="button" id="bulk-preview">ตรวจรายการก่อนบันทึก</button>
+          <button type="button" class="secondary" id="bulk-reset-factors">ล้างค่าปัจจัย</button>
+          <button type="button" class="secondary" id="bulk-clear">ล้างหน่วยที่เลือก</button>
+        </div>
+        <div id="bulk-preview-result" hidden></div>
+      </section>
+      <p class="map-spurs-explanation" id="map-spurs-explanation" hidden><strong>ทำไมท่อนนี้เป็นสีแดง:</strong> ระบบประมาณแนวหลักจากรูปทรงหน่วย แล้วคัดแขนที่ยื่นห่างออกมาเป็นจุดให้ตรวจ (มักเป็นด้านที่สั้นกว่า) สีแดงแสดงเฉพาะส่วนปลาย วิธีนี้ยังไม่ได้ตรวจการเชื่อมกับถนนจริงหรือแนวหน่วยข้างเคียง จึงไม่ใช่ข้อยืนยันว่าแนวเขตผิด</p>
+      <p class="muted map-coordinates" id="map-coord-info"></p>
+
+      <div class="legend">
+        <span><i class="swatch poly"></i> หน่วยปัจจุบัน</span>
+        <span id="map-spurs-legend" hidden><i class="swatch poly-spur"></i> แง่งยื่นออก (เคส 2)</span>
+        <span id="map-adjacent-legend"><i class="swatch poly-adj"></i> หน่วยต่อเนื่อง (≤ 50 ม.)</span>
+        <span id="map-parcels-legend" hidden><i class="swatch poly-parcel"></i> โฉนด (PARCEL_TYPE=1) · <i class="swatch poly-parcel-pub"></i> ที่สาธารณะ <span id="map-parcels-count"></span></span>
+        <span id="map-ldd-legend" hidden><i class="swatch poly-ldd"></i> ชั้น LDD การใช้ที่ดิน <span id="map-ldd-count"></span></span>
+        <span id="map-zoning-legend"><i class="swatch zoning"></i> ผังเมือง DPT</span>
+        <span id="map-doh-legend" hidden><i class="swatch road-doh"></i> <span id="map-doh-label"></span></span>
+        <span><i class="swatch poly-old"></i> แนวเดิม</span>
+        <span><i class="swatch road-match"></i> ถนน OSM ชื่อตรง</span>
+        <span><i class="swatch road-other"></i> ถนน OSM อื่น</span>
+        <span><i class="swatch poi-dot poi-dot-land-use"></i> เหลือง: ข้อ 2 (200 ม.)</span>
+        <span><i class="swatch poi-dot"></i> ฟ้า: ข้อ 7 (2 กม.)</span>
+        <span><i class="swatch poi-dot poi-dot-near"></i> แดง: ใกล้เส้นแบ่ง ±50 ม.</span>
+      </div>
+      <p class="muted poi-color-note">ทุกระยะวัดจากขอบเขตหน่วยที่เลือก · สีแดงอ้างถึงเส้นแบ่ง 500 / 1,000 / 1,500 / 2,000 ม.</p>
+
+      <section class="unit-factor-compare" id="unit-factor-compare" hidden aria-label="ตารางเทียบ 7 ปัจจัยเฉพาะหน่วยนี้">
+        <div class="unit-factor-compare-head">
+          <div>
+            <strong>ตารางเทียบ 7 ปัจจัย (เฉพาะหน่วยที่เลือก)</strong>
+            <div class="muted" id="unit-factor-compare-meta"></div>
+          </div>
+          <a class="button secondary small" id="unit-factor-compare-full" target="_blank" rel="noopener noreferrer">เปิดหน้ารายงานเต็ม ↗</a>
+        </div>
+        <div class="unit-factor-compare-diffs" id="unit-factor-compare-diffs"></div>
+        <div class="table-wrap unit-cmp-wrap">
+          <table class="unit-cmp-table">
+            <thead>
+              <tr>
+                <th>1. ประเภทหน่วย</th>
+                <th>2. การใช้ประโยชน์</th>
+                <th>3. ผิวทาง</th>
+                <th>4. ผิวจราจร</th>
+                <th>5. เขตทาง</th>
+                <th>6. ผังเมือง</th>
+                <th>7. POI 2 กม.</th>
+              </tr>
+            </thead>
+            <tbody id="unit-factor-compare-body"></tbody>
+          </table>
+        </div>
+        <div class="uc-review-bar" id="unit-factor-review-bar" hidden></div>
+        <p class="muted" style="margin:8px 0 0;font-size:.76rem">คำอธิบาย: <strong>เดิม</strong> = ค่าจากชั้น ROAD ของจังหวัด · <strong>ซ้อนแนว ทล./ทช. ยาว ... ม.</strong> = ความยาวเส้นทางหลวงที่ซ้อนอยู่ในช่วงสีเขียวของหน่วยนี้ (ใช้ยืนยันสายทาง ไม่ใช่ความกว้างถนน) · <strong>โฉนด (ค่ากลาง)</strong> = ความกว้างเขตทางประมาณการจากแนวโฉนดสองฝั่ง</p>
+      </section>
+
+      <section class="unit-field-photos" id="unit-field-photos" hidden aria-label="ภาพถ่ายภาคสนามของหน่วยนี้">
+        <div class="unit-field-photos-head" style="flex-wrap:wrap;gap:8px">
+          <div>
+            <strong id="unit-field-photos-title">📷 ภาพถ่ายภาคสนามของหน่วยนี้</strong>
+            <span class="muted" id="unit-field-photos-path" style="font-size:.76rem;margin-left:6px"></span>
+          </div>
+          <div class="inline" style="gap:8px;align-items:center;flex-wrap:wrap">
+            <label class="inline-check" style="font-size:.78rem"><input type="checkbox" id="pc-unit-photo-aerial"> ภาพถ่ายทางอากาศ</label>
+            <label class="button secondary small" for="pc-unit-photo-input" style="cursor:pointer;margin:0">📷 เพิ่มภาพถ่ายหน่วยนี้ (PC)</label>
+            <input type="file" id="pc-unit-photo-input" accept="image/jpeg,image/png,image/webp" multiple hidden>
+          </div>
+        </div>
+        <p id="pc-unit-photo-status" class="muted" role="status" style="margin:4px 0 0;font-size:.8rem"></p>
+        <div class="unit-field-photos-grid" id="unit-field-photos-grid"></div>
+      </section>
+
+      <div id="adjacent-units-bar" class="notice" hidden></div>
+      <div id="alignment-summary" class="notice"></div>
+
+      <details id="alignment-panel">
+        <summary>บันทึกผลตรวจแนวเขต / จัดการเวอร์ชันเรขาคณิต</summary>
+        <form id="alignment-form" class="register" style="margin-top:10px">
+          <label>สถานะการตรวจแนวเขต
+            <select name="status" id="align-status">
+              <option value="pending">รอตรวจแนว</option>
+              <option value="offset_found">พบแนวเยื้อง</option>
+              <option value="verified">ยืนยันแนวแล้ว</option>
+            </select>
+          </label>
+          <label>ผู้ตรวจแนวเขต *<input name="reviewer" id="align-reviewer" placeholder="ชื่อเจ้าหน้าที่ / ผู้ตรวจข้อมูลแผนที่"></label>
+          <label>แหล่งอ้างอิงแนวเขต *<input name="source" id="align-source" placeholder="เช่น ระวางกรมธนารักษ์ / ทะเบียนสายทาง / ภาพถ่ายดาวเทียม"></label>
+          <label>วันที่ตรวจ<input name="date" id="align-date" type="date"></label>
+          <label class="wide">หมายเหตุการตรวจแนว<input name="note" id="align-note" placeholder="ระบุระยะเยื้อง ทิศทาง หรือเหตุผลที่ใช้แนวเขตชุดนี้"></label>
+          <div class="wide"><button type="submit">บันทึกสถานะแนวเขต</button></div>
+        </form>
+        <div class="version-box">
+          <div>
+            <label for="replace-geometry-file">อัปโหลดแนวเขตฉบับแก้ไข (สร้างเวอร์ชันใหม่โดยเก็บแนวเดิมไว้เทียบย้อนหลัง)</label>
+            <input type="file" id="replace-geometry-file" accept=".geojson,.json">
+          </div>
+          <div>
+            <label>ประวัติเวอร์ชันเรขาคณิตของหน่วยนี้</label>
+            <div class="table-wrap"><table><thead><tr><th>เวอร์ชัน</th><th>ที่มา</th><th>ผู้ตรวจ</th><th>หมายเหตุ</th><th>เวลาบันทึก</th><th>จัดการ</th></tr></thead><tbody id="geometry-versions"></tbody></table></div>
+          </div>
+        </div>
+      </details>
+    </article>
+
+    <div class="workspace-panels">
+    <details class="card theme-brief" id="committee-brief-panel">
+      <summary>สรุปหลักฐานตอบคณะกรรมการ (ปัจจัย 1–7 ของหน่วยที่เลือก)</summary>
+      <div class="top" style="margin-top:8px">
+        <div>
+          <span class="step-pill">สรุปรวมเพื่อนำเสนอ · ปัจจัย 1–7</span>
+          <p class="muted" style="margin:2px 0 0">รวบรวมค่าเดิม ข้อเสนอ ผลยืนยัน และแหล่งอ้างอิงทุกข้อไว้ในหน้าเดียวเพื่อใช้ชี้แจงหรือสั่งพิมพ์/บันทึกเป็น PDF</p>
+        </div>
+        <div class="action-group">
+          <button type="button" class="secondary small" id="copy-committee-brief">คัดลอกข้อความสรุป</button>
+          <button type="button" class="small" id="print-committee-brief">พิมพ์ / บันทึก PDF</button>
+        </div>
+      </div>
+      <div id="committee-brief-body" class="committee-brief-body"></div>
+    </details>
+
+    <article class="card theme-f1" id="access-panel">
+      <div class="top">
+        <div>
+          <span class="step-pill">ข้อ 1 · ทางเข้าออก</span>
+          <h2>ประเภทหน่วยที่ดินตามการเข้าออกจริง</h2>
+        </div>
+        <button type="button" id="analyse-access">รวบรวมหลักฐานถนน</button>
+      </div>
+      <div class="compare-strip" id="f1-compare-strip">
+        <div class="compare-box"><div class="compare-title">ข้อมูลเดิม (ไฟล์จังหวัด)</div><div class="compare-main" id="f1-cmp-prev">—</div><div class="compare-note">เก็บค่าดิบไว้เทียบ ไม่ใช่ประเภทตามคู่มือ</div></div>
+        <div class="compare-box"><div class="compare-title">ข้อเสนอระบบ (จากแนวถนน)</div><div class="compare-main" id="f1-cmp-sugg">—</div><div class="compare-note" id="f1-cmp-reason">กด “รวบรวมหลักฐานถนน” เพื่อตรวจเทียบ</div></div>
+        <div class="compare-box pending" id="f1-cmp-rev-box"><div class="compare-title">ผลยืนยันผู้ตรวจ</div><div class="compare-main" id="f1-cmp-rev">ยังไม่ยืนยัน</div><div class="compare-note" id="f1-cmp-rev-note">ยืนยันตามบทบาทการสัญจร ณ วันสำรวจ</div></div>
+      </div>
+      <p id="access-status" role="status"></p>
+      <details class="confirm-box">
+        <summary>บันทึกผลยืนยันผู้ตรวจ (ข้อ 1 · ประเภทหน่วยที่ดิน)</summary>
+        <form id="access-confirm-form" class="register" style="margin-top:10px">
+          <label>ประเภทหน่วยที่ดินที่ยืนยัน *
+            <select name="selectedType" id="access-selected-type" required>
+              <option value="">เลือกประเภทตามคู่มือ</option>
+              <option value="ถนนหลัก">ถนนหลัก</option>
+              <option value="ถนนรอง">ถนนรอง</option>
+              <option value="ซอยเชื่อม">ซอยเชื่อม</option>
+              <option value="ซอยหลัก">ซอยหลัก</option>
+              <option value="ซอยแยก">ซอยแยก</option>
+              <option value="ทางเดิน">ทางเดิน</option>
+              <option value="ไม่มีทางเข้าออก">ไม่มีทางเข้าออก</option>
+            </select>
+          </label>
+          <label>ชื่อผู้ตรวจ *<input name="reviewer" id="access-reviewer" required placeholder="ชื่อเจ้าหน้าที่ / ผู้ตรวจ"></label>
+          <label class="wide">เหตุผลและหลักฐานประกอบการยืนยัน *<input name="reason" id="access-reason" required placeholder="ระบุบทบาทสายทาง การเชื่อมต่อ หรือสภาพทางเข้าออก ณ วันสำรวจ"></label>
+          <div class="wide action-group">
+            <button type="submit">บันทึกผลยืนยันข้อ 1</button>
+            <button type="button" class="secondary" id="access-clear-review" hidden>ยกเลิกผลยืนยัน (กลับเป็นยังไม่ยืนยัน)</button>
+          </div>
+        </form>
+      </details>
+      <details class="method-note">
+        <summary>หลักเกณฑ์และข้อจำกัดจากคู่มือ (ข้อ 1)</summary>
+        <p class="muted">เทียบแนวหน่วยกับชั้น ทล./ทช. และ OSM ในเครื่อง ค่า AADT ของ ทล. มาจากจุดนับรถตาม กม.และตอนควบคุม ไม่ใช่ค่าของทุกท่อน คู่มือให้ดูบทบาทการเข้าออกจริง ณ วันสำรวจ จึงไม่ตัดสินจากเจ้าของทางหรือจำนวนรถเพียงอย่างเดียว</p>
+      </details>
+      <div id="access-results" hidden class="table-wrap"><table><thead><tr><th>หลักฐาน</th><th>ผลที่พบ</th><th>ที่มา / การตีความ</th></tr></thead><tbody id="access-rows"></tbody></table></div>
+    </article>
+
+    <article class="card theme-f2" id="land-use-panel">
+      <div class="top">
+        <div>
+          <span class="step-pill">ข้อ 2 · พื้นที่ส่วนใหญ่</span>
+          <h2>การใช้ประโยชน์ส่วนใหญ่ (ชุดข้อมูลปีใหม่)</h2>
+        </div>
+        <div class="action-group">
+          <button type="button" class="secondary" id="fetch-land-use-pois">1. ค้นข้อมูลข้อ 2 · 200 ม.</button>
+          <button type="button" id="analyse-land-use">2. วิเคราะห์จากหลักฐานในเครื่อง</button>
+        </div>
+      </div>
+      <div class="compare-strip" id="f2-compare-strip">
+        <div class="compare-box"><div class="compare-title">ค่าเดิม (ไฟล์จังหวัด)</div><div class="compare-main" id="f2-cmp-prev">—</div><div class="compare-note">ค่าตั้งต้นใน road.geojson เพื่อเทียบเท่านั้น</div></div>
+        <div class="compare-box"><div class="compare-title">ข้อเสนอระบบ (จากข้อมูลฐาน)</div><div class="compare-main" id="f2-cmp-sugg">—</div><div class="compare-note" id="f2-cmp-reason">กดค้นข้อมูล 200 ม. แล้วกดวิเคราะห์จากหลักฐาน</div></div>
+        <div class="compare-box pending" id="f2-cmp-rev-box"><div class="compare-title">ผลยืนยันผู้ตรวจ</div><div class="compare-main" id="f2-cmp-rev">รอยืนยัน</div><div class="compare-note" id="f2-cmp-rev-note">พิจารณาพื้นที่ส่วนใหญ่ของหน่วย ณ วันสำรวจ</div></div>
+      </div>
+      <p id="land-use-poi-status" class="muted" role="status"></p>
+      <details id="land-use-poi-details" hidden>
+        <summary id="land-use-poi-summary">ดูรายชื่อข้อมูลข้อ 2 ระยะ 200 ม.</summary>
+        <div id="land-use-poi-browser"></div>
+      </details>
+      <p id="land-use-status" role="status"></p>
+      <details class="confirm-box">
+        <summary>บันทึกผลยืนยันผู้ตรวจ (ข้อ 2 · การใช้ประโยชน์ส่วนใหญ่)</summary>
+        <form id="land-use-confirm-form" class="register" style="margin-top:10px">
+          <label>ประเภทการใช้ประโยชน์ที่ยืนยัน *
+            <select name="selectedUse" id="land-use-selected-use" required>
+              <option value="">เลือกประเภทตามคู่มือ (8 ประเภท)</option>
+              <option value="พาณิชยกรรม">พาณิชยกรรม — ค้าขาย/บริการเอกชนส่วนใหญ่ (ห้าง ร้านค้า วัสดุก่อสร้าง ปั๊ม โรงแรม)</option>
+              <option value="อุตสาหกรรม">อุตสาหกรรม — โรงงาน/ผลิต/นิคมอุตสาหกรรมส่วนใหญ่</option>
+              <option value="พาณิชยกรรมและที่อยู่อาศัย">พาณิชยกรรมและที่อยู่อาศัย — สัดส่วนใกล้เคียงกัน</option>
+              <option value="ที่อยู่อาศัย">ที่อยู่อาศัย — บ้านพัก/หมู่บ้าน/ที่พักอาศัยส่วนใหญ่</option>
+              <option value="ที่อยู่อาศัยและเกษตรกรรม">ที่อยู่อาศัยและเกษตรกรรม — สัดส่วนใกล้เคียงกัน</option>
+              <option value="ส่วนราชการ">ส่วนราชการ — ศูนย์บริการหรือที่ทำการของรัฐ และรัฐวิสาหกิจส่วนใหญ่</option>
+              <option value="เกษตรกรรม">เกษตรกรรม — พื้นที่เกษตรกรรมส่วนใหญ่</option>
+              <option value="พื้นที่ป่าสงวนหรือพื้นที่อุทยาน">พื้นที่ป่าสงวนหรือพื้นที่อุทยาน — พื้นที่ที่กฎหมายกำหนด</option>
+            </select>
+          </label>
+          <label>ชื่อผู้ตรวจ *<input name="reviewer" id="land-use-reviewer" required placeholder="ชื่อเจ้าหน้าที่ / ผู้ตรวจ"></label>
+          <label class="wide">เหตุผลและหลักฐานประกอบการยืนยัน *<input name="reason" id="land-use-reason" required placeholder="ระบุหลักฐานพื้นที่ส่วนใหญ่ อาคาร/กิจกรรมหน้าถนน หรือผลสำรวจภาคสนาม"></label>
+          <div class="wide action-group">
+            <button type="submit">บันทึกผลยืนยันข้อ 2</button>
+            <button type="button" class="secondary" id="land-use-clear-review" hidden>ยกเลิกผลยืนยัน (กลับเป็นยังไม่ยืนยัน)</button>
+          </div>
+        </form>
+      </details>
+      <details class="method-note">
+        <summary>หลักเกณฑ์และข้อจำกัดจากคู่มือ PDF (ข้อ 2 · 8 ประเภท)</summary>
+        <p class="muted">คู่มือ PDF ข้อ 2 พิจารณาการใช้ประโยชน์<strong>ส่วนใหญ่ของหน่วยที่ดิน ณ วันสำรวจ</strong> (หรือ <strong>สัดส่วนใกล้เคียงกัน</strong> สำหรับหมวดผสม): <strong>พาณิชยกรรม</strong> = ค้าขาย/บริการเอกชน (ร้านสะดวกซื้อ 7-Eleven, ร้านวัสดุก่อสร้าง SCG Home/HomePro, ห้าง, ร้านอาหาร, โรงแรม, ปั๊ม, สำนักงานเอกชน) · <strong>อุตสาหกรรม</strong> = โรงงานผลิต/นิคมอุตสาหกรรม · <strong>ส่วนราชการ</strong> = ศูนย์บริการหรือที่ทำการของรัฐและรัฐวิสาหกิจ (รวมไปรษณีย์ รร./รพ.ของรัฐ) · <strong>พื้นที่ป่าสงวนหรือพื้นที่อุทยาน</strong> = ตามกฎหมายกำหนด. ระบบใช้ LDD ของจังหวัดและปีที่นำเข้าจริง พร้อม OSM 200 ม. เป็นหลักฐานประกอบ หากยังไม่ได้นำเข้า LDD จะไม่มีหลักฐาน LDD สำหรับข้อ 2 ให้ผู้ตรวจยืนยันสภาพจริงเป็นหลัก</p>
+      </details>
+      <div id="land-use-results" hidden class="table-wrap"><table><thead><tr><th>รายการหลักฐาน</th><th>ผลที่พบ</th><th>แหล่งที่มา / การตีความ</th></tr></thead><tbody id="land-use-rows"></tbody></table></div>
+    </article>
+
+    <article class="card theme-f35" id="road-widths">
+      <div class="top">
+        <div>
+          <span class="step-pill">ข้อ 3–5 · ลักษณะถนน</span>
+          <h2>ชนิดผิวทาง เขตทาง และผิวจราจร</h2>
+        </div>
+        <div class="section-links document-actions">
+          <a class="button secondary" id="search-road-web" target="_blank" rel="noopener noreferrer">ค้นเอกสารบนเว็บ</a>
+        </div>
+      </div>
+      <div class="register" style="margin-top:10px">
+        <form id="doh-online-form" class="map-options" style="margin:0">
+          <label class="map-layer-label" for="doh-online-number">หมายเลข ทล.</label>
+          <input id="doh-online-number" type="text" inputmode="numeric" pattern="[0-9]{1,4}" maxlength="4" placeholder="เช่น 231" required>
+          <button id="doh-online-load" type="submit">โหลดจาก ทล. ออนไลน์</button>
+        </form>
+        <form id="drr-online-form" class="map-options" style="margin:0">
+          <label class="map-layer-label" for="drr-online-number">รหัส ทช.</label>
+          <input id="drr-online-number" type="text" maxlength="12" placeholder="เช่น อบ.4005" required>
+          <button id="drr-online-load" type="submit" class="secondary">โหลดจาก ทช. ออนไลน์</button>
+        </form>
+      </div>
+      <p class="muted" id="doh-online-status" aria-live="polite"></p>
+      <div id="road-gis-widths" class="gis-widths" hidden>
+        <p class="muted">ค่าดิบจากไฟล์จังหวัดที่นำเข้า (ใช้เทียบเท่านั้น)</p>
+        <dl><div><dt>ผิวจราจร (STREET_WID)</dt><dd id="gis-carriageway"></dd></div><div><dt>เขตทาง (right_of_way_width)</dt><dd id="gis-right-of-way"></dd></div></dl>
+        <p class="muted" id="gis-street-are"></p>
+      </div>
+      <details id="parcel-width-panel" open>
+        <summary>ข้อ 5 · ตรวจความกว้างเขตทาง (วัดจากแนวโฉนด + เทียบเจ้าของทาง)</summary>
+        <p class="muted">ระบบวัดช่องว่างระหว่างแนวโฉนดสองฝั่งถนนตลอดสาย แล้วใช้ค่ากลางเป็น “ความกว้างเขตทางประมาณการ” (ตัดเศษเป็นเมตรเต็มเพื่อให้เทียบช่วงคะแนนตามคู่มือได้ง่าย) พร้อมแสดงข้อมูลเขตทางจากหน่วยงานเจ้าของทางและค่าเดิมในชั้น <code>road</code> ไว้เทียบประกอบการตัดสินใจของเจ้าหน้าที่</p>
+        <p class="muted"><a href="/ONLINE-ROW-EVIDENCE.md" target="_blank" rel="noopener noreferrer">ดูรายละเอียดแหล่งข้อมูลเขตทางออนไลน์และข้อจำกัด</a></p>
+        <button type="button" id="parcel-width-run" class="secondary" disabled>วัดความกว้างเขตทางจากแนวโฉนดใหม่</button>
+        <p id="parcel-width-status" role="status" aria-live="polite"></p>
+        <div id="parcel-width-result" hidden></div>
+      </details>
+      <button type="button" class="secondary small" id="download-drr-support">อัปเดตโครงข่ายและสะพานจาก ทช. (จังหวัดที่เลือก)</button>
+      <p id="drr-support-status" class="muted" role="status"></p>
+      <div id="official-road-specs" class="notice" hidden></div>
+      <section id="drr-support-evidence" hidden aria-label="หลักฐานโครงข่ายและสะพานเพิ่มเติมจาก ทช."></section>
+      <section id="doh-route" hidden>
+        <div class="top route-heading"><div>
+          <h3 id="doh-route-title">ข้อมูลแยกตามช่วงกิโลเมตร</h3>
+          <p class="muted" id="doh-route-status" aria-live="polite"></p>
+        </div><label>ช่วงที่ต้องการดู
+          <select id="doh-route-scope">
+            <option value="local">ทุกหน่วยของสายนี้ในพื้นที่</option>
+            <option value="unit">เฉพาะหน่วยที่เลือก</option>
+            <option value="all">ทุกระเบียนของสายนี้จากไฟล์ต้นทาง</option>
+          </select>
+        </label></div>
+        <p class="muted" id="doh-route-coverage" hidden>บัญชีปี 2568 ซ้อนกับ ST001.1 เฉพาะด้านแยกดงอู่ผึ้ง</p>
+        <p id="doh-selected-unit" class="selected-unit" aria-live="polite"></p>
+        <div class="table-wrap scroll-table route-table" tabindex="0" role="region" aria-label="ตารางเขตทางและผิวจราจรรายช่วง"><table><thead><tr><th>ตอนควบคุม / ช่วง กม.</th><th>ประเภททาง / ผิวทาง</th><th>เขตทางซ้าย / ขวา / รวม (ม.)</th><th>จำนวนช่อง / ผิวจราจรต่อช่อง / รวม</th><th>หน่วยที่แนวซ้อน / ระยะซ้อน</th><th>ระเบียน / แผนที่</th></tr></thead><tbody id="doh-route-rows"></tbody></table></div>
+        <p class="muted" id="doh-route-width-note"></p>
+        <div class="section-links source-links"><a id="doh-route-source" target="_blank" rel="noopener noreferrer"></a><a id="doh-route-download" download>ดาวน์โหลดข้อมูลรายช่วง (JSON)</a></div>
+      </section>
+      <h3>เทียบค่าจากเอกสารกับชั้น road</h3>
+      <div class="table-wrap"><table><thead><tr><th>สาย / ช่วง</th><th>ชนิดผิวทาง</th><th>ผิวจราจรรวมจากเอกสาร (ม.)</th><th>ผิวจราจรจาก road (ม.)</th><th>เขตทางจากเอกสาร (ม.)</th><th>เขตทางจาก road ที่ระบุชัด (ม.)</th><th>ผิวจราจรต่อช่อง (ม.)</th><th>ไหล่ทาง (ม.)</th><th>แหล่งอ้างอิง</th></tr></thead><tbody id="register-results"></tbody></table></div>
+      <details id="road-23-references" hidden>
+        <summary>เอกสารอ้างอิง ทล.23 ในพื้นที่</summary>
+        <p>ถนนแจ้งสนิท สายบ้านไผ่–อุบลราชธานี เอกสารกรมทางหลวงใช้ชื่อตอนเขื่องใน–อุบลราชธานี</p>
+        <ul class="sources">
+          <li><a href="http://drive.doh.go.th/s/dqEPte4KNT2HGj7" target="_blank" rel="noopener noreferrer">ทล. · ไฟล์บัญชีลักษณะผิวทาง ปี 2568 (XML)</a></li>
+          <li><a href="https://www.cityub.go.th/2022/images/file/development%20plan/2566-2570/plan2566-2570-5-1.pdf" target="_blank" rel="noopener noreferrer">เทศบาลนครอุบลราชธานี · แผนพัฒนาท้องถิ่น หน้า 8 รายการ 1</a></li>
+          <li><a href="https://www.doh.go.th/procurement/381184" target="_blank" rel="noopener noreferrer">ทล. · ประกาศงานบูรณะทางหลวง 23 ตอนเขื่องใน–อุบลราชธานี</a></li>
+          <li><a href="https://www.doh.go.th/storage/pdf/2026/02/U2MEh2MiXoOIMXHE0aVLYiOfihOrdHXOhg8Sc5EL_20260209145029.pdf" target="_blank" rel="noopener noreferrer">ทล. · เอกสารจุดตัดทางหลวง 23 กับ 231 (แยกดงอู่ผึ้ง)</a></li>
+        </ul>
+        <p><strong>ข้อมูลถนนรายช่วงจากกรมทางหลวง</strong> ทล.23 ตอนควบคุม 0502 กม.276+277–276+677 (GID 135990) เขตทางรวม 55 ม. (ซ้าย 15 ม. + ขวา 40 ม.) ผิวจราจร 3.5 ม. × 6 ช่อง = 21 ม.</p>
+        <button type="button" class="secondary small" id="show-doh-segment">ดูจุดเริ่มและจุดสิ้นสุดบนแผนที่</button>
+      </details>
+      <details><summary>แหล่งข้อมูลหน่วยงานเจ้าของทาง</summary><ul class="sources">
+        <li><a href="https://roadnet3.doh.go.th/" target="_blank" rel="noopener noreferrer">ทล. · Roadnet สำหรับค้นความกว้างผิวทางและเขตทาง</a></li>
+        <li><a href="https://gdcatalog.go.th/th/dataset/gdpublish-road-surface-line" target="_blank" rel="noopener">ทล. · บัญชีลักษณะผิวทาง</a></li>
+        <li><a href="https://data.go.th/dataset/dataset_41_011" target="_blank" rel="noopener">ทช. · บริการข้อมูลโครงข่ายทางหลวงชนบท</a></li>
+        <li><a href="https://www.dla.go.th/" target="_blank" rel="noopener">ทถ. · กรมส่งเสริมการปกครองท้องถิ่น / เว็บ อปท. เจ้าของทาง</a></li>
+      </ul></details>
+      <details id="local-road-sources"><summary>ถนนท้องถิ่น · ค้นทะเบียนและแบบ ทถ.3</summary>
+        <p class="muted">แบบ ทถ.3 ของ อปท. มีช่องความกว้างเขตทางและผิวจราจร ใช้ชื่อถนนคู่กับชื่อเทศบาล อบต. หรือจังหวัดเพื่อค้นเอกสาร</p>
+        <form id="local-road-search" class="map-options" action="https://www.google.com/search" method="get" target="_blank" rel="noopener noreferrer">
+          <label class="map-layer-label" for="local-road-area">จังหวัดหรือชื่อ อปท.</label>
+          <input id="local-road-area" type="text" placeholder="เช่น เทศบาล / อบต. / จังหวัด">
+          <input type="hidden" name="q" id="local-road-query">
+          <button type="submit" class="secondary">ค้นทะเบียนถนนท้องถิ่นบนเว็บ</button>
+        </form>
+        <a href="https://nongkrathing.go.th/fileupload/65919305.pdf" target="_blank" rel="noopener noreferrer">คู่มือกรมทางหลวงชนบทและตัวอย่างแบบ ทถ.3</a>
+      </details>
+      <details><summary>บันทึกค่าจากเอกสารเจ้าของทาง</summary>
+        <form id="register" class="register">
+          <label>เจ้าของทาง<select name="provider"><option value="doh">ทล.</option><option value="drr">ทช.</option><option value="local">ทถ.</option><option value="other">อื่น ๆ</option></select></label>
+          <label>รหัสสายทาง<input name="roadCode" placeholder="เช่น ทล.212 หรือ อบ.3015"></label>
+          <label>ช่วงถนน *<input name="segment" required placeholder="กม.เริ่ม–สิ้นสุด หรือจากแยกถึงแยก"></label>
+          <label>ชนิดผิวทาง<input name="surface" placeholder="เช่น คอนกรีต / แอสฟัลต์"></label>
+          <label>กม. เริ่มต้น<input name="kmStart" type="number" step="any" placeholder="เช่น 0.000"></label>
+          <label>กม. สิ้นสุด<input name="kmEnd" type="number" step="any" placeholder="เช่น 2.500"></label>
+          <label>ผิวจราจรต่อช่อง (ม.)<input name="laneWidth" type="number" min="0.01" step="any"></label>
+          <label>ผิวจราจรรวม (ม.)<input name="carriageway" type="number" min="0.01" step="any" placeholder="รอค่าจากเอกสาร"></label>
+          <label>ไหล่ทาง (ม.)<input name="shoulder" type="number" min="0" step="any"></label>
+          <label>ความกว้างเขตทาง (ม.)<input name="rightOfWay" type="number" min="0.01" step="any" placeholder="รอค่าเขตทาง"></label>
+          <label>แหล่งอ้างอิง *<input name="source" required placeholder="ชื่อทะเบียน เลขที่เอกสาร หรือหน่วยงาน"></label>
+          <label>วันที่อ้างอิง<input name="date" type="date"></label>
+          <label class="wide">ลิงก์เอกสาร<input name="url" type="url" placeholder="https://"></label>
+          <div class="wide"><button>บันทึกข้อมูลถนน</button></div>
+        </form>
+      </details>
+      <details><summary>นำเข้าทะเบียนรายช่วง / แนวถนน อปท. (JSON / CSV ทถ.3 / LTAX GeoJSON)</summary>
+        <label for="register-file">รองรับ JSON (ทล./ทช.), CSV (ทะเบียน ทถ.3 จาก Excel) และ GeoJSON (แนวถนน LTAX GIS)</label>
+        <input type="file" id="register-file" accept=".json,.csv,.geojson">
+      </details>
+    </article>
+
+    <article class="card theme-f6" id="zoning-panel">
+      <div class="top">
+        <div>
+          <span class="step-pill">ข้อ 6 · ผังเมือง</span>
+          <h2>ผังเมืองกำหนดประเภทการใช้ประโยชน์ (DPT)</h2>
+        </div>
+        <button type="button" id="load-zoning">โหลดผังเมืองจากกรมโยธาฯ</button>
+      </div>
+      <p id="zoning-status" role="status"></p>
+      <div class="table-wrap" id="zoning-results" hidden><table>
+        <thead><tr><th>ประเภทการใช้ประโยชน์ / สี</th><th>กลุ่มคะแนน PDF ข้อ 6</th><th>ชื่อและรหัสผัง</th><th>รหัสบริเวณ</th><th>สัดส่วนของหน่วย</th><th>ที่มา</th></tr></thead>
+        <tbody id="zoning-rows"></tbody>
+      </table></div>
+      <details class="method-note">
+        <summary>หมายเหตุและลิงก์ตรวจฉบับกฎหมายผังเมือง</summary>
+        <p class="muted">ใช้รหัสจังหวัด <code>CHANGWAT_C</code> เรียกบริการของกรมโยธาฯ ค่า <code>Year</code> ที่แสดงเป็นปีในข้อมูลแผนที่ (ไม่ใช่ปีประกาศใช้บังคับ) <a href="https://landuseplan.dpt.go.th/map/" target="_blank" rel="noopener noreferrer">ตรวจสอบฉบับที่ใช้บังคับในระบบ Landuse Plan ของกรมโยธาฯ ↗</a></p>
+      </details>
+      <details class="source-history">
+        <summary>ประวัติข้อมูลอ้างอิงที่บันทึกไว้ของหน่วยนี้</summary>
+        <div class="table-wrap"><table><thead><tr><th>ชนิดข้อมูล</th><th>วันเวลาที่เก็บ</th><th>แหล่งที่มา</th><th>ผลที่เก็บ</th></tr></thead><tbody id="snapshot-rows"></tbody></table></div>
+      </details>
+    </article>
+
+    <article class="card theme-f7" id="poi-panel">
+      <div class="top">
+        <div>
+          <span class="step-pill">ข้อ 7 · สิ่งอำนวยความสะดวก</span>
+          <h2>สถานที่สำคัญรอบขอบเขตหน่วย (2 กม.)</h2>
+          <p class="muted">สถานะยอดปัจจุบัน: <strong id="counts-status-label"></strong></p>
+        </div>
+        <button id="fetch-osm" type="button">ค้นจาก OpenStreetMap (OSM)</button>
+      </div>
+      <div class="rings" id="rings"></div>
+      <div id="poi-category-summary" class="poi-category-summary" hidden></div>
+      <p class="muted" id="fetched"></p>
+      <p class="muted" id="poi-fetch-status" role="status"></p>
+      <div id="run-comparison" class="notice" hidden></div>
+
+      <div class="filter-bar">
+        <label>กรองช่วงระยะ
+          <select id="poi-ring-filter">
+            <option value="0">ทุกช่วงระยะ (≤ 2,000 ม.)</option>
+            <option value="1">ช่วงที่ 1: ≤ 500 ม.</option>
+            <option value="2">ช่วงที่ 2: > 500–1,000 ม.</option>
+            <option value="3">ช่วงที่ 3: > 1,000–1,500 ม.</option>
+            <option value="4">ช่วงที่ 4: > 1,500–2,000 ม.</option>
+          </select>
+        </label>
+        <label>ค้นหาชื่อหรือประเภทสถานที่สำคัญ (POI)
+          <input id="poi-search" placeholder="เช่น 7-Eleven, โรงพยาบาล, 9535">
+        </label>
+        <label class="inline-check wide">
+          <input type="checkbox" id="poi-boundary-only"> แสดงเฉพาะจุดใกล้เส้นแบ่งช่วง / ขอบ 2 กม. (±50 ม.)
+        </label>
+      </div>
+
+      <details class="method-note">
+        <summary>บัญชีแท็ก 92 รหัส และข้อจำกัดของ OSM ในข้อ 7</summary>
+        <p class="muted">ระบบค้นผู้สมัคร OSM ได้ครบ 92 รหัส (แยกอัตโนมัติ 90 รหัส อีก 2 รหัสทับซ้อนรอผู้ตรวจแยก) ผลค้น OSM ใช้ตรวจเทียบเท่านั้น ไม่ใช่ยอด POI ทางการของกรมธนารักษ์ · <a href="/POI-OSM-COVERAGE.md" target="_blank" rel="noopener">ดูตารางจับคู่ 92 รหัส</a></p>
+      </details>
+
+      <details>
+        <summary>นำเข้าชุดสถานที่สำคัญ (POI) ทางการของหน่วยงาน ตามบัญชีคู่มือ 92 รหัส</summary>
+        <form id="official-poi-form" class="register" style="margin-top:10px">
+          <label>ชื่อแหล่งข้อมูลสถานที่สำคัญ *<input name="source" required placeholder="เช่น ชั้นข้อมูลสถานที่สำคัญกรมธนารักษ์"></label>
+          <label>เวอร์ชันชุดข้อมูล *<input name="datasetVersion" required placeholder="เช่น 2569-v1"></label>
+          <label>วันที่ของข้อมูล<input name="datasetDate" type="date"></label>
+          <label>ขอบเขตความครอบคลุม<input name="coverage" placeholder="เช่น ครอบคลุมทั้งจังหวัด..."></label>
+          <label class="wide">ไฟล์สถานที่สำคัญ (GeoJSON/JSON ที่มีรหัสในบัญชี 92 รหัส) *
+            <input type="file" id="official-poi-file" accept=".geojson,.json" required>
+          </label>
+          <label class="wide inline-check"><input type="checkbox" name="verified" checked> ชุดข้อมูลนี้ตรวจสอบความครบถ้วนแล้ว</label>
+          <div class="wide"><button type="submit">นำเข้าและคำนวณระยะตามแนวเขตปัจจุบัน</button></div>
+        </form>
+      </details>
+
+      <details id="poi-results">
+        <summary>รายการสถานที่สำคัญ (2 กม.)</summary>
+        <div class="table-wrap scroll-table"><table><thead><tr><th>ชื่อสถานที่</th><th>ประเภทตามคู่มือ (รหัส)</th><th>ช่วง</th><th>ระยะจากหน่วย</th><th>ความไวเส้นแบ่ง</th><th>พิกัด / ตรวจสอบ</th></tr></thead><tbody id="places"></tbody></table></div>
+        <button type="button" class="secondary" id="more" hidden>แสดงเพิ่ม</button>
+      </details>
+    </article>
+
+    <details class="card theme-osm" id="osm-road-panel">
+      <summary>ข้อมูลถนนจาก OpenStreetMap (ประกอบการตรวจแนว)</summary>
+      <p class="muted">คำนวณระยะจริงจากเส้นถนนทั้งเส้นถึงขอบเขตพื้นที่หน่วย รวมถึงเส้นที่ตัดผ่านระหว่างจุดยอด</p>
+      <p class="muted" id="osm-road-coverage"></p>
+      <div class="table-wrap scroll-table"><table><thead><tr><th>ชื่อ / รหัส OSM</th><th>จับคู่ชื่อหน่วย / ประเภททาง</th><th>ระยะจากเส้นถึงขอบหน่วย</th><th>ระยะจุดยอดใกล้สุด</th><th>ชนิดผิวทาง</th><th>ผิวจราจร / ช่อง / ความเร็ว / รถโดยสาร (OSM)</th><th>ความกว้างทั่วไป (OSM)</th></tr></thead><tbody id="roads"></tbody></table></div>
+    </details>
+    </div>
+    </div>
+  </section>
+
+  <dialog id="scope-manager-modal" class="scope-modal" aria-labelledby="scope-modal-title">
+    <div class="scope-modal-head">
+      <div>
+        <h2 id="scope-modal-title" style="margin:0;font-size:1.15rem">จัดการหน่วยที่ยกเว้น (เจ้าหน้าที่เลือกเอง)</h2>
+        <p class="muted" style="margin:4px 0 0">ระบบไม่ตัดหน่วยที่ดินเอง · พิมพ์คำค้นหาแล้ว<strong>กดเมาส์ค้างลากคลุมหลายแถว</strong> (หรือ <code>Shift+คลิก</code>) เพื่อยกเว้น/รวมกลับได้ทีละเยอะๆ</p>
+        <p id="scope-active-scope" class="muted" style="margin:4px 0 0;font-weight:700"></p>
+      </div>
+      <button type="button" class="secondary small" id="scope-modal-close">✕ ปิด</button>
+    </div>
+
+    <div class="scope-search-bar">
+      <input id="scope-search" type="search" placeholder="พิมพ์คำค้นหา เช่น ซอยทาง, ห้วย, ลำ, คลอง, หมู่บ้าน, หรือคำเฉพาะจังหวัด..." autocomplete="off">
+      <select id="scope-match-mode" aria-label="รูปแบบการค้นหา">
+        <option value="contains">มีคำนี้ในชื่อ/รหัส</option>
+        <option value="starts">ขึ้นต้นด้วยคำนี้</option>
+      </select>
+      <button type="button" class="secondary small" id="scope-search-clear">ล้างคำค้น</button>
+    </div>
+
+    <div id="scope-prefix-chips" class="scope-chips" aria-label="กลุ่มคำนำหน้าชื่อที่พบในไฟล์"></div>
+
+    <div class="scope-tabs-row">
+      <div class="scope-tabs" role="tablist">
+        <button type="button" class="scope-tab active" data-tab="all">ทั้งหมด (<span id="scope-cnt-all">0</span>)</button>
+        <button type="button" class="scope-tab" data-tab="included">ใช้คำนวณ (<span id="scope-cnt-inc">0</span>)</button>
+        <button type="button" class="scope-tab" data-tab="excluded">ที่ยกเว้นไว้ (<span id="scope-cnt-exc">0</span>)</button>
+      </div>
+      <span id="scope-match-count" class="muted">แสดง 0 รายการ</span>
+    </div>
+
+    <div class="scope-bulk-bar">
+      <div class="scope-bulk-left">
+        <button type="button" class="secondary small" id="scope-select-visible">ติ๊กทั้งหมดที่แสดง</button>
+        <button type="button" class="secondary small" id="scope-clear-checked">ล้างที่ติ๊ก</button>
+        <span id="scope-checked-label" class="muted">ติ๊กอยู่ 0 แถว</span>
+      </div>
+      <div class="scope-bulk-right">
+        <button type="button" class="small scope-btn-exclude" id="scope-apply-exclude" disabled>🚫 ยกเว้นที่ติ๊ก (0)</button>
+        <button type="button" class="small scope-btn-include" id="scope-apply-include" disabled>✅ รวมกลับเข้าคำนวณ (0)</button>
+        <button type="button" class="secondary small" id="scope-reset-all">ล้างการยกเว้นทั้งหมด</button>
+      </div>
+    </div>
+
+    <div class="scope-drag-hint">เคล็ดลับ: กดเมาส์ค้างที่แถวใดก็ได้แล้วลากขึ้น–ลงเพื่อติ๊ก/เอาติ๊กออกหลายแถวรวดเดียว · กด <strong>Shift + คลิก</strong> เพื่อเลือกเป็นช่วงยาว</div>
+
+    <div class="scope-table-wrap" id="scope-table-wrap">
+      <table class="scope-table">
+        <thead>
+          <tr>
+            <th style="width:42px;text-align:center">เลือก</th>
+            <th style="width:110px" class="scope-sortable" data-sort="code">รหัสหน่วย <span class="sort-ind">▲</span></th>
+            <th class="scope-sortable" data-sort="name">ชื่อหน่วยที่ดิน <span class="sort-ind">⇅</span></th>
+            <th style="width:105px">สาขา</th>
+            <th style="width:115px" class="scope-sortable" data-sort="status">สถานะ <span class="sort-ind">⇅</span></th>
+          </tr>
+        </thead>
+        <tbody id="scope-table-body"></tbody>
+      </table>
+    </div>
+    <p id="scope-modal-status" class="muted" role="status" style="margin:8px 0 0"></p>
+  </dialog>
+  <details id="field-discoveries-panel" class="card" style="margin:12px 0;border:1.5px solid #f472b6;">
+    <summary style="font-weight:700;cursor:pointer;color:#9d174d;">📍 พบใหม่หน้างาน (แปลงประกาศขายใหม่ / ถนนตัดใหม่)</summary>
+    <div style="margin-top:10px;">
+      <p id="disc-pc-status" class="muted">เปิดเพื่อดูรายการพบใหม่หน้างานที่นำเข้าจากมือถือ (แยกจากหน่วยที่ดินและแปลงซื้อขายทางการ)</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;">
+        <input type="file" id="disc-import-file" accept=".json,application/json" />
+        <button type="button" id="disc-import-btn">📥 นำเข้าพบใหม่ (.json)</button>
+        <select id="disc-kind-filter" style="width:auto;">
+          <option value="">ทุกประเภท</option>
+          <option value="new_sale_parcel">🏷️ แปลงประกาศขายใหม่</option>
+          <option value="new_road_unit">🛣️ ถนนตัดใหม่</option>
+        </select>
+        <button type="button" class="secondary small" id="disc-refresh-btn">รีเฟรช</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;">
+        <a id="disc-export-gpkg" class="button small" href="/api/field-discoveries/export-gpkg">🗺️ ส่งออก GPKG (QGIS/GIS)</a>
+        <a id="disc-export-geojson" class="button secondary small" href="/api/field-discoveries/export-geojson">ส่งออก GeoJSON</a>
+        <a id="disc-export-csv" class="button secondary small" href="/api/field-discoveries/export-csv">ส่งออก CSV</a>
+        <label style="font-size:12px;"><input type="checkbox" id="disc-export-phone" /> รวมเบอร์โทรผู้ขาย (PDPA)</label>
+      </div>
+      <div id="disc-pc-list"></div>
+    </div>
+  </details>
+
+  <details id="team-progress-panel" class="card" style="margin:12px 0;border:1.5px solid #0f766e;">
+    <summary style="font-weight:700;cursor:pointer;color:#0f4c3a;">👥 สรุปความคืบหน้าหลายคน &amp; รายการค่าขัดกัน</summary>
+    <div style="margin-top:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+        <div id="team-progress-summary" class="muted">เปิดเพื่อดูสรุปรายเจ้าหน้าที่และรายการที่หลายคนสำรวจร่วมกัน</div>
+        <button type="button" class="secondary small" id="team-refresh-btn">รีเฟรช</button>
+      </div>
+      <table style="width:100%;font-size:12.5px;border-collapse:collapse;margin-bottom:10px;">
+        <thead>
+          <tr>
+            <th style="text-align:left">เจ้าหน้าที่</th>
+            <th style="text-align:left">รหัสเครื่อง</th>
+            <th style="text-align:right">หน่วยที่ดิน</th>
+            <th style="text-align:right">แปลงซื้อขาย</th>
+            <th style="text-align:right">พบใหม่</th>
+          </tr>
+        </thead>
+        <tbody id="team-officers-body"></tbody>
+      </table>
+      <strong style="font-size:13px;">รายการที่มีค่าขัดกันระหว่างเจ้าหน้าที่ (รอผู้ตรวจเลือกบน PC):</strong>
+      <div id="team-conflicts-body" style="margin-top:6px;"></div>
+    </div>
+  </details>
+</main>
+<footer>ข้อมูลแผนที่ <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a></footer>
+<script type="module" src="/ui.mjs"></script>
+<script type="module" src="/gdb-converter-ui.mjs"></script>
+<script type="module" src="/parcel-width-ui.mjs"></script>
+<script type="module" src="/field-discoveries-ui.mjs"></script>
+<script type="module" src="/village-ui.mjs"></script>
+</html>

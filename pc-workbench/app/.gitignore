@@ -1,0 +1,10 @@
+.runtime/
+data/
+sell/
+*.sqlite
+*.sqlite-*
+*.gpkg
+*.gdb/
+*.zip
+*.7z
+__pycache__/
