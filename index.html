@@ -246,7 +246,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v134</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v135</div>
       </nav>
     </details>
     </div>
@@ -1171,6 +1171,18 @@
   }
   var ovHitChoices = [];
   function isVillageUnit(u) { return Boolean(u && u.village); }
+  function formatStreetValSuffix(u) {
+    if (!u || u.sales || isVillageUnit(u)) return '';
+    var raw = u.sv != null ? u.sv : (u.street_value != null ? u.street_value : u.streetValue);
+    if (raw == null || raw === '') return '';
+    var num = Number(String(raw).replace(/,/g, '').trim());
+    if (isFinite(num)) return ' - ' + num.toLocaleString('th-TH') + ' บ.';
+    return ' - ' + String(raw).trim() + ' บ.';
+  }
+  function unitDisplayName(u, fallback) {
+    var base = (u && u.name) ? String(u.name) : (fallback || '');
+    return base + formatStreetValSuffix(u);
+  }
   function packVillages(p) { return (p && Array.isArray(p.villages)) ? p.villages : []; }
   function allUnitsInPack(p) {
     if (!p) return [];
@@ -2796,7 +2808,7 @@
       html.push(
         '<button type="button" class="unit-item ' + cls + '" style="border-left-color:' + item.progress.stroke + '" data-uid="' + esc(u2.id) + '">' +
         '<div class="unit-item-top"><span class="unit-code">' + esc(u2.code || (isVillageUnit(u2) ? ('BLOCK_FIX #' + (u2.village.sourceFid || '')) : u2.id)) + '</span><span>' + distHtml + phHtml + mobHtml + '<span class="pill ' + pillCls + '" style="background:' + item.progress.fill + ';color:#0f172a">' + pillTxt + '</span></span></div>' +
-        '<div class="unit-name">' + esc(u2.name || (salesMode ? 'แปลงข้อมูลซื้อขาย' : (isVillageUnit(u2) ? 'หมู่บ้านจัดสรร' : 'ไม่ระบุชื่อถนน'))) + '</div>' +
+        '<div class="unit-name">' + esc(unitDisplayName(u2, salesMode ? 'แปลงข้อมูลซื้อขาย' : (isVillageUnit(u2) ? 'หมู่บ้านจัดสรร' : 'ไม่ระบุชื่อถนน'))) + '</div>' +
         '<div class="unit-meta">' + esc(metaLine) + '</div>' +
         '</button>'
       );
@@ -3228,7 +3240,7 @@
   }
   function drawOverviewMap() {
     $('btn-map-center').disabled = !selectedOverviewUnit();
-    if(ovPickedUnit){var p=progressForUnit(ovPickedUnit);$('map-pick-text').textContent=(ovPickedUnit.sales?'แปลง · '+(ovPickedUnit.code||ovPickedUnit.id):'หน่วย · '+(ovPickedUnit.name||ovPickedUnit.id))+' · '+p.label+' '+p.count+'/'+p.total+' · ภาพ '+p.photos;}
+    if(ovPickedUnit){var p=progressForUnit(ovPickedUnit);$('map-pick-text').textContent=(ovPickedUnit.sales?'แปลง · '+(ovPickedUnit.code||ovPickedUnit.id):'หน่วย · '+unitDisplayName(ovPickedUnit, ovPickedUnit.id))+' · '+p.label+' '+p.count+'/'+p.total+' · ภาพ '+p.photos;}
     var canvas = $('overview-map');
     if (!canvas || $('view-list').hidden || $('overview-map-card').hidden) return;
     renderMercatorMap(canvas, ovView, ovPickedUnit, scheduleOverviewMap);
@@ -3377,7 +3389,7 @@
     }
     var villageMode = isVillageUnit(u);
     $('f-code').textContent = (u.code || (villageMode ? ('BLOCK_FIX #' + (u.village.sourceFid || '')) : u.id));
-    $('f-name').textContent = u.name || (isSalesPack() ? 'แปลงข้อมูลซื้อขาย' : (villageMode ? 'หมู่บ้านจัดสรร' : 'ไม่ระบุชื่อถนน'));
+    $('f-name').textContent = unitDisplayName(u, isSalesPack() ? 'แปลงข้อมูลซื้อขาย' : (villageMode ? 'หมู่บ้านจัดสรร' : 'ไม่ระบุชื่อถนน'));
     var salesMode = isSalesPack();
     if ($('road-factors-block')) $('road-factors-block').hidden = salesMode;
     if ($('village-factors-block')) $('village-factors-block').hidden = !villageMode;
@@ -4017,7 +4029,7 @@
       var hit = findUnitAtOverviewTap(x, y);
       if (hit) {
         ovPickedUnit = hit;
-        $('map-pick-text').textContent = hit.sales ? ((hit.code || hit.id) + ' · ' + (hit.name || 'แปลงซื้อขาย')) : (hit.name || hit.id || 'ไม่ระบุชื่อ');
+        $('map-pick-text').textContent = hit.sales ? ((hit.code || hit.id) + ' · ' + (hit.name || 'แปลงซื้อขาย')) : unitDisplayName(hit, hit.id || 'ไม่ระบุชื่อ');
         $('map-pick-banner').hidden = false;
         drawOverviewMap();
       } else {
