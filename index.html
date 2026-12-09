@@ -33,7 +33,6 @@
   .map-layer-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; gap: 5px; min-width: 0; margin: 0; padding: 6px 8px; border: 1px solid #d7e4de; border-radius: 10px; background: #f8faf9; }
   .map-layer-controls legend { font-size: 11px; font-weight: 700; color: #475569; padding: 0 5px; }
   .map-layer-controls label { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; min-width: 0; margin: 0; padding: 3px 7px; border-radius: 7px; border: 1px solid #d2e0da; background: #fff; font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
-  .map-layer-controls label:has(input#layer-discoveries) { grid-column: span 2; }
   .map-layer-controls label input[type="checkbox"] { width: 14px; height: 14px; min-height: 14px; flex: 0 0 14px; }
   .map-layer-controls label:has(input:checked) { background: #e6f6f3; border-color: #0f766e; color: #0f4c3a; font-weight: 700; }
   .map-layer-controls .btn { align-self: center; min-height: 34px; padding: 4px 10px; font-size: 12px; border-radius: 8px; }
@@ -247,7 +246,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v132</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v133</div>
       </nav>
     </details>
     </div>
@@ -312,7 +311,8 @@
         <label><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
         <label id="layer-villages-wrap" hidden><input type="checkbox" id="layer-villages" checked> <span style="display:inline-block;width:10px;border-top:3px solid #14b8a6;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
         <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #67e8f9;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
-        <label><input type="checkbox" id="layer-discoveries" checked> <span class="legend-sale-tag" aria-hidden="true"></span> แปลงขาย <span style="display:inline-block;width:10px;border-top:3px solid #d946ef" aria-hidden="true"></span> ถนนใหม่</label>
+        <label><input type="checkbox" id="layer-disc-sales" checked> <span class="legend-sale-tag" aria-hidden="true"></span> แปลงขาย</label>
+        <label><input type="checkbox" id="layer-disc-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #d946ef;vertical-align:middle" aria-hidden="true"></span> ถนนใหม่</label>
         <label id="layer-grid-wrap" hidden><input type="checkbox" id="layer-grid" checked> <span style="display:inline-block;width:10px;border-top:1.5px solid #94a3b8;vertical-align:middle" aria-hidden="true"></span> ระวาง</label>
         <label id="layer-ex-a-wrap" hidden><input type="checkbox" id="layer-ex-a"> <span style="display:inline-block;width:11px;border-top:2px dashed #fb923c;vertical-align:middle" aria-hidden="true"></span> ซอยทาง</label>
         <label id="layer-ex-w-wrap" hidden><input type="checkbox" id="layer-ex-w"> <span style="display:inline-block;width:11px;border-top:2px dashed #38bdf8;vertical-align:middle" aria-hidden="true"></span> แหล่งน้ำ</label>
@@ -892,7 +892,7 @@
       return 'dev-local';
     }
   }
-  var showDiscoveryLayer = true;
+  var showDiscSalesLayer = true, showDiscRoadsLayer = true;
 
   var pack = null;
   var companionPack = null;
@@ -3135,7 +3135,7 @@
     }
 
     // 4b. Field Discoveries layer (new sale parcels & new cut roads)
-    if (showDiscoveryLayer) {
+    if (showDiscSalesLayer || showDiscRoadsLayer) {
       drawDiscoveriesOnCtx(ctx, zoom, topLeftX, topLeftY, w, h, null);
     }
 
@@ -5968,6 +5968,11 @@
       for (var i = 0; i < items.length; i++) {
         var d = items[i];
         if (!d) continue;
+        if (!singleDisc) {
+          var isRoadDisc = d.kind === 'new_road_unit' || (!d.kind && d.geometry && d.geometry.type === 'LineString');
+          if (isRoadDisc && !showDiscRoadsLayer) continue;
+          if (!isRoadDisc && !showDiscSalesLayer) continue;
+        }
         if (d.geometry && d.geometry.type === 'Point') {
           salePoints.push(d.geometry.coordinates);
         } else if (d.geometry && d.geometry.type === 'LineString' && d.geometry.coordinates.length >= 2) {
@@ -6568,8 +6573,12 @@
       renderDiscoveryList();
       drawOverviewMap();
     };
-    if ($('layer-discoveries')) $('layer-discoveries').onchange = function () {
-      showDiscoveryLayer = this.checked;
+    if ($('layer-disc-sales')) $('layer-disc-sales').onchange = function () {
+      showDiscSalesLayer = this.checked;
+      drawOverviewMap();
+    };
+    if ($('layer-disc-roads')) $('layer-disc-roads').onchange = function () {
+      showDiscRoadsLayer = this.checked;
       drawOverviewMap();
     };
 
