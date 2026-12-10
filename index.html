@@ -262,7 +262,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v158</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v159</div>
       </nav>
     </details>
     </div>
@@ -1909,7 +1909,10 @@
     var modePrefix = p.exportMode === 'incremental'
       ? ('⚡ ส่งเฉพาะงานใหม่/แก้ไข ' + p.parts.length + ' ชุด' + (p.ledgerDelta && p.ledgerDelta.unchangedCount ? (' (ข้ามงานเดิมที่ส่งแล้ว ' + p.ledgerDelta.unchangedCount + ' รายการ)') : ''))
       : ('📦 ชุดส่งออกทั้งหมด ' + p.parts.length + ' ชุด');
-    planSummaryEl.textContent = modePrefix + (progressParts.length ? (' · ' + progressParts.join(' · ')) : '') + ' · บันทึก แชร์ หรืออัปขึ้น Google Drive ให้ครบทุกชุด';
+    var compNote = p.ledgerDelta && p.ledgerDelta.companionPendingCount > 0
+      ? (' · 💡 ยังมีงาน' + (p.ledgerDelta.companionKindLabel || 'อีกแท็บ') + 'ค้างส่งอีก ' + p.ledgerDelta.companionPendingCount + ' รายการ (สลับแท็บไปกดส่งออกด้วย)')
+      : '';
+    planSummaryEl.textContent = modePrefix + (progressParts.length ? (' · ' + progressParts.join(' · ')) : '') + ' · บันทึก แชร์ หรืออัปขึ้น Google Drive ให้ครบทุกชุด' + compNote;
   }
   function refreshPartButton(p, index){
     if (plan === p && partButtons[index]) partButtons[index].textContent = partButtonLabel(p, index);
@@ -1999,7 +2002,7 @@
       var prov=p.province||p0.province||'p', br=p.branch||p0.branch||'b';
       var expAt=p.exportedAt||p.createdAt||new Date().toISOString();
       localStorage.setItem('road_mobile_last_export_v1_'+prov+'_'+br, expAt);
-      if(p.ledgerDelta && typeof commitExportLedger==='function') commitExportLedger(p.ledgerDelta, expAt);
+      if(p.ledgerDelta && typeof commitExportLedger==='function') commitExportLedger(p.ledgerDelta, expAt, p.exportId || '');
     }catch(e){}
   }
   function accountReceipts(value, account) {
@@ -2049,7 +2052,7 @@
         receipts=accountReceipts(activePlan,account);
         button.textContent='อัปขึ้น Drive แล้ว '+Object.keys(receipts).length+'/'+total+' ชุด';
       }
-      markPlanComplete();
+      markPlanComplete(activePlan);
       button.textContent='✓ อัปขึ้น Google Drive ครบ '+total+' ชุด';
       button.disabled=false;
     }catch(e){
@@ -2405,6 +2408,7 @@
       });
       // The transaction has committed. UI setup is synchronous and must not treat this restore as another pending job.
       localBackupBusy=false;currentUnit=null;
+      if(typeof clearBranchExportLedgers==='function') clearBranchExportLedgers(data.primaryPack.branch);
       if(keepPack){
         loadSurveys();
       } else {
@@ -4213,6 +4217,7 @@
       return {
         packId: String(raw.packId || ''),
         lastExportedAt: String(raw.lastExportedAt || ''),
+        lastExportId: String(raw.lastExportId || ''),
         units: (raw.units && typeof raw.units === 'object' && !Array.isArray(raw.units)) ? raw.units : {},
         discoveries: (raw.discoveries && typeof raw.discoveries === 'object' && !Array.isArray(raw.discoveries)) ? raw.discoveries : {}
       };
@@ -4247,7 +4252,19 @@
     }).sort().join(';');
     return canonicalJsonForFp(clean) + '##' + pSig;
   }
-  function commitExportLedger(delta, exportedAt) {
+  function clearBranchExportLedgers(branchCode) {
+    try {
+      var br = String(branchCode || (pack && pack.branch) || '');
+      if (!br) return;
+      var toRemove = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('road_mobile_export_ledger_v1_') === 0 && k.indexOf('_' + br + '_') !== -1) toRemove.push(k);
+      }
+      for (var j = 0; j < toRemove.length; j++) localStorage.removeItem(toRemove[j]);
+    } catch (e) {}
+  }
+  function commitExportLedger(delta, exportedAt, exportId) {
     if (!delta || typeof delta !== 'object') return;
     try {
       var key = exportLedgerKey(delta);
@@ -4265,6 +4282,7 @@
       localStorage.setItem(key, JSON.stringify({
         packId: String(delta.packId || ''),
         lastExportedAt: exportedAt || new Date().toISOString(),
+        lastExportId: String(exportId || delta.exportId || (samePack && prev.lastExportId) || ''),
         units: nextUnits,
         discoveries: nextDiscs
       }));
@@ -4505,17 +4523,57 @@
         photoCount: exportedPhotoCount,
         results: items
       };
+      if (incrementalMode && ledger && ledger.lastExportId) {
+        payload.previousExportId = ledger.lastExportId;
+        if (ledger.lastExportedAt) payload.previousExportedAt = ledger.lastExportedAt;
+      }
       if (discoveryItems.length) payload.discoveries = discoveryItems;
+      var companionPendingCount = 0;
+      var companionKindLabel = '';
+      if (companionPack && companionPack.units) {
+        companionKindLabel = salesPack(companionPack) ? 'แปลงซื้อขาย' : 'หน่วยที่ดิน/หมู่บ้าน';
+        var compSurveys = readPackSurveys(companionPack);
+        var compLedger = readExportLedger(companionPack);
+        var compUnitsMap = {};
+        var compAll = allUnitsInPack(companionPack);
+        for (var ci = 0; ci < compAll.length; ci++) compUnitsMap[compAll[ci].id] = compAll[ci];
+        var compPhotosByUnit = {};
+        for (var cp = 0; cp < allPhotos.length; cp++) {
+          var cph = allPhotos[cp];
+          var cUnit = compUnitsMap[cph.unitId];
+          if (!cUnit) continue;
+          if ((companionPack.branch && cph.branch !== companionPack.branch) ||
+              Number(cph.geometryVersion) !== Number(cUnit.gv) ||
+              (cUnit.gh && cph.geometryHash !== cUnit.gh)) continue;
+          if (!compPhotosByUnit[cph.unitId]) compPhotosByUnit[cph.unitId] = [];
+          compPhotosByUnit[cph.unitId].push({
+            _photoId: cph.id, bytes: cph.bytes, originalSha256: cph.originalSha256,
+            filename: cph.filename, captureKind: cph.captureKind || '',
+            pinLat: cph.pinLat != null ? cph.pinLat : null, pinLng: cph.pinLng != null ? cph.pinLng : null
+          });
+        }
+        var compKeyMap = {};
+        Object.keys(compSurveys).forEach(function (cid) { if (surveyMatchesUnit(compSurveys[cid], compUnitsMap[cid])) compKeyMap[cid] = true; });
+        Object.keys(compPhotosByUnit).forEach(function (cid) { compKeyMap[cid] = true; });
+        Object.keys(compKeyMap).forEach(function (cid) {
+          var cRec = surveyMatchesUnit(compSurveys[cid], compUnitsMap[cid]) ? compSurveys[cid] : null;
+          var fp = recordExportFingerprint(cRec, compPhotosByUnit[cid] || []);
+          if (!compLedger || compLedger.units[cid] !== fp) companionPendingCount++;
+        });
+      }
       var ledgerDelta = {
         packId: pack ? pack.packId || '' : '',
         packType: (pack && pack.packType) || 'road_units',
         province: pack ? pack.province || 'p' : 'p',
         branch: pack ? pack.branch || 'b' : 'b',
+        exportId: exportIdentity.exportId,
         mode: incrementalMode ? 'incremental' : 'full',
         units: exportedUnitFps,
         discoveries: exportedDiscFps,
         unchangedCount: incrementalMode ? unchangedCount : 0,
-        totalCount: allUnitIds.length + discIds.length
+        totalCount: allUnitIds.length + discIds.length,
+        companionPendingCount: companionPendingCount,
+        companionKindLabel: companionKindLabel
       };
       mobilePhotos.makePlan(payload, ledgerDelta).catch(function(e){alert('เตรียมชุดส่งออกไม่สำเร็จ: '+e.message);});
     });
@@ -5627,6 +5685,7 @@
       return false;
     }
     if (restored > 0 || restoredDiscs > 0) {
+      clearBranchExportLedgers(pack && pack.branch);
       loadSurveys();
       reloadDiscoveries();
       vectorCacheRev++;
@@ -6586,6 +6645,7 @@
       try { markPhotoSynced(receipt.photoId, receipt.fileId); } catch (e) { /* quota/keyring; photo still exists locally */ }
     }
     finishGdriveRestore();
+    if (typeof clearBranchExportLedgers === 'function') clearBranchExportLedgers(activePack && activePack.branch);
     try {
       loadSurveys();
       if (typeof reloadDiscoveries === 'function') reloadDiscoveries();
