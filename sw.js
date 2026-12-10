@@ -1,4 +1,4 @@
-const CACHE_NAME = 'road-mobile-survey-v148';
+const CACHE_NAME = 'road-mobile-survey-v155';
 const ASSETS = ["./","./index.html","./manifest.json"];
 const SHELL_URLS = new Set(ASSETS.map(function (asset) { return new URL(asset, self.location.href).href; }));
 self.addEventListener('install', function (e) {
@@ -18,18 +18,7 @@ self.addEventListener('fetch', function (e) {
   url.search = '';
   if (!SHELL_URLS.has(url.href)) return;
   e.respondWith((function () {
-    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 2500) : null;
-    var reqPromise = ctrl ? fetch(e.request, { signal: ctrl.signal }) : fetch(e.request);
-    return reqPromise.then(function (resp) {
-      if (timer) clearTimeout(timer);
-      if (resp && resp.status === 200 && resp.type === 'basic') {
-        var copy = resp.clone();
-        e.waitUntil(caches.open(CACHE_NAME).then(function (c) { return c.put(url.href, copy); }).catch(function () {}));
-      }
-      return resp;
-    }).catch(function () {
-      if (timer) clearTimeout(timer);
+    function fromCache(fallbackResp) {
       return caches.open(CACHE_NAME).then(function (c) { return c.match(url.href); }).then(function (hit) {
         if (hit) return hit;
         if (e.request.mode === 'navigate') {
@@ -37,8 +26,25 @@ self.addEventListener('fetch', function (e) {
             return r || caches.match('./').then(function (r2) { return r2 || caches.match(ASSETS[0]); });
           });
         }
-        return new Response('', { status: 503, statusText: 'Offline' });
+        return fallbackResp || new Response('', { status: 503, statusText: 'Offline' });
       });
+    }
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 2500) : null;
+    var reqPromise = ctrl ? fetch(e.request, { signal: ctrl.signal }) : fetch(e.request);
+    return reqPromise.then(function (resp) {
+      if (timer) clearTimeout(timer);
+      if (resp && resp.ok) {
+        if (resp.status === 200 && resp.type === 'basic') {
+          var copy = resp.clone();
+          e.waitUntil(caches.open(CACHE_NAME).then(function (c) { return c.put(url.href, copy); }).catch(function () {}));
+        }
+        return resp;
+      }
+      return fromCache(resp);
+    }).catch(function () {
+      if (timer) clearTimeout(timer);
+      return fromCache(null);
     });
   })());
 });
