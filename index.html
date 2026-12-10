@@ -262,7 +262,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v162</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v163</div>
       </nav>
     </details>
     </div>
@@ -530,14 +530,11 @@
       </select>
       <p class="muted">เลือกค่าข้อ 6 จากรายการได้เลย ไม่ต้องกรอกหลักฐานในมือถือ ระบบรับค่าที่เลือกพร้อมภาพเข้าฐานได้</p>
 
-      <label for="in-f7">ข้อ 7 · สถานะ POI 2 กม.</label>
-      <select id="in-f7">
-        <option value="">— เลือกสถานะ —</option>
-        <option value="รอข้อมูลระบบกลางกรมธนารักษ์">รอข้อมูลระบบกลางกรมธนารักษ์</option>
-        <option value="ตรวจเทียบ OSM เบื้องต้นแล้ว">ตรวจเทียบ OSM เบื้องต้นแล้ว</option>
-        <option value="ยืนยันยอด POI ทางการแล้ว">ยืนยันยอด POI ทางการแล้ว</option>
-      </select>
-      <p class="muted">ยอด POI ทางการต้องมาจากระบบกลางกรมธนารักษ์ หากยังไม่มีข้อมูลให้เว้นว่าง</p>
+      <div class="f5-ref-box" style="margin-top:10px;border-color:#cbd5e1;background:#f8fafc;">
+        <div class="f5-ref-head" style="color:#0f4c3a;margin-bottom:2px;">ข้อ 7 · สิ่งอำนวยความสะดวก (POI 2 กม.)</div>
+        <div style="font-size:12.5px;color:#334155;">ใช้ข้อมูลทางการจาก<strong>ระบบกลางกรมธนารักษ์</strong>เท่านั้น (เจ้าหน้าที่ภาคสนามไม่ต้องเลือกในมือถือ)</div>
+      </div>
+      <input type="hidden" id="in-f7" value="" />
       </div>
 
       <div id="village-factors-block" hidden style="margin-top:12px;padding:10px;border:1.5px solid #14b8a6;border-radius:10px;background:#f0fdfa;">
@@ -1202,17 +1199,35 @@
   function formatStreetValSuffix(u) {
     if (!u || u.sales) return '';
     var raw = u.sv != null ? u.sv : (u.street_value != null ? u.street_value : u.streetValue);
-    if (isVillageUnit(u)) {
+    if (isVillageUnit(u) && (raw == null || String(raw).trim() === '')) {
       var roads = Array.isArray(u.village.roads) ? u.village.roads : [];
-      var values = [];
-      for (var i = 0; i < roads.length; i++) {
-        if (!roads[i].internal) continue;
-        var price = roads[i].sv != null ? roads[i].sv : roads[i].street_value;
-        if (price == null || String(price).trim() === '') continue;
-        var normalized = String(price).replace(/,/g, '').trim();
-        if (values.indexOf(normalized) < 0) values.push(normalized);
+      var collectVals = function (onlyInternal) {
+        var out = [];
+        for (var i = 0; i < roads.length; i++) {
+          if (onlyInternal && !roads[i].internal) continue;
+          var price = roads[i].sv != null ? roads[i].sv : roads[i].street_value;
+          if (price == null || String(price).trim() === '') continue;
+          var normalized = String(price).replace(/,/g, '').trim();
+          if (out.indexOf(normalized) < 0) out.push(normalized);
+        }
+        return out;
+      };
+      var values = collectVals(true);
+      if (!values.length) values = collectVals(false);
+      if (values.length === 1) {
+        raw = values[0];
+      } else if (values.length > 1) {
+        var nums = values.map(function (v) { return Number(v); }).filter(function (n) { return isFinite(n); });
+        if (nums.length >= 2) {
+          var minV = Math.min.apply(null, nums), maxV = Math.max.apply(null, nums);
+          return minV === maxV
+            ? (' - ' + minV.toLocaleString('th-TH') + ' บ.')
+            : (' - ' + minV.toLocaleString('th-TH') + '–' + maxV.toLocaleString('th-TH') + ' บ.');
+        }
+        raw = values[0];
+      } else {
+        raw = null;
       }
-      raw = values.length === 1 ? values[0] : null;
     }
     if (raw == null || raw === '') return '';
     var num = Number(String(raw).replace(/,/g, '').trim());
@@ -7715,9 +7730,9 @@
             else ctx.lineTo(lx, ly);
           }
           ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-          ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(15,23,42,0.75)'; ctx.stroke();
+          ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(15,23,42,0.80)'; ctx.stroke();
           ctx.lineWidth = 5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
-          ctx.lineWidth = 3; ctx.strokeStyle = '#d946ef'; ctx.stroke();
+          ctx.lineWidth = 3.2; ctx.strokeStyle = '#0284c7'; ctx.stroke();
         } else if (d.passbyLat != null && d.passbyLng != null) {
           var bx = lngToWorldX(d.passbyLng, zoom) - topLeftX;
           var by = latToWorldY(d.passbyLat, zoom) - topLeftY;
@@ -7891,7 +7906,7 @@
       var isSale = !isRoad && !isVillage;
       if ($('btn-disc-kind-sale')) { $('btn-disc-kind-sale').className = isSale ? 'btn btn-sm' : 'btn btn-sec btn-sm'; $('btn-disc-kind-sale').style.background = isSale ? '#be185d' : ''; }
       if ($('btn-disc-kind-village')) { $('btn-disc-kind-village').className = isVillage ? 'btn btn-sm' : 'btn btn-sec btn-sm'; $('btn-disc-kind-village').style.background = isVillage ? '#7e22ce' : ''; }
-      if ($('btn-disc-kind-road')) { $('btn-disc-kind-road').className = isRoad ? 'btn btn-sm' : 'btn btn-sec btn-sm'; $('btn-disc-kind-road').style.background = isRoad ? '#be185d' : ''; }
+      if ($('btn-disc-kind-road')) { $('btn-disc-kind-road').className = isRoad ? 'btn btn-sm' : 'btn btn-sec btn-sm'; $('btn-disc-kind-road').style.background = isRoad ? '#0284c7' : ''; }
       if ($('disc-form-title')) $('disc-form-title').textContent = isRoad ? '🛣️ หน่วยที่ดิน / ถนนตัดใหม่' : (isVillage ? '🏘️ หมู่บ้านจัดสรรใหม่' : '🏷️ แปลงประกาศขายใหม่');
       if ($('disc-title-label')) $('disc-title-label').textContent = isRoad ? 'ชื่อถนนใหม่ / ซอยตัดใหม่' : (isVillage ? 'ชื่อหมู่บ้านจัดสรรใหม่ / ชื่อโครงการ' : 'ชื่อจุดสังเกต / แปลงประกาศขาย');
       if ($('disc-title')) $('disc-title').placeholder = isRoad ? 'เช่น ซอยตัดใหม่เชื่อมทางหลวง' : (isVillage ? 'เช่น หมู่บ้านสารินวิลล่า โครงการใหม่' : 'เช่น ป้ายขายติดวัด / ที่ดินเปล่าใกล้แยก');
