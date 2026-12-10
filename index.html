@@ -257,7 +257,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v155</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v156</div>
       </nav>
     </details>
     </div>
@@ -2194,7 +2194,8 @@
       var totalRecs=Object.keys(records).length+Object.keys(discRecords).length;
       if(!totalRecs && !photos.length)throw Error('ยังไม่มีผลสำรวจหรือภาพของชุดงานนี้ให้สำรอง'+excludedNote);
       var estOverhead=new Blob([JSON.stringify(data)]).size+256*1024;
-      var smartPartBytes=Math.min(64*1024*1024,Math.max(24*1024*1024,estOverhead+16*1024*1024));
+      var maxPhotoBytes=photos.reduce(function(m,ph){return Math.max(m,ph.bytes || 0);},0);
+      var smartPartBytes=Math.min(64*1024*1024,Math.max(24*1024*1024,estOverhead+Math.max(16*1024*1024,maxPhotoBytes+65536)));
       plan=await tools.plan(data,photos,{partBytes:smartPartBytes});plan.excludedNote=excludedNote;requested={};partBtns=[];release();
       var box=$('local-backup-files');box.hidden=false;box.innerHTML='';
       status('ข้อมูล '+Object.keys(records).length+' รายการ'+(Object.keys(discRecords).length?(' · พบใหม่ '+Object.keys(discRecords).length+' รายการ'):'')+' · ภาพจริง '+photos.length+' ภาพ · ZIP '+plan.parts.length+' ชุด ต้องบันทึกให้ครบ'+excludedNote);
@@ -2304,8 +2305,11 @@
       var db=await openPhotoDb();if(!db)throw Error('เปิดที่เก็บข้อมูลไม่ได้');
       if(navigator.storage && navigator.storage.estimate){var space=await navigator.storage.estimate();var need=checked.photos.reduce(function(n,p){return n+p.blob.size+1048576;},0);if(Number.isFinite(space.quota)&&Number.isFinite(space.usage)&&space.quota-space.usage<need)throw Error('พื้นที่เบราว์เซอร์ไม่พอกู้คืนภาพทั้งหมด');}
       var prepared=[];
-      for(var item of checked.photos){var meta=Object.assign({},item.metadata);delete meta.path;delete meta.sha256;
-        meta.thumbnailBlob=await mobilePhotos.thumbnail(item.blob);prepared.push({metadata:meta,blob:item.blob});}
+      for(var pi=0;pi<checked.photos.length;pi++){
+        var item=checked.photos[pi], meta=Object.assign({},item.metadata);delete meta.path;delete meta.sha256;
+        status('กำลังเตรียมภาพย่อ '+(pi+1)+'/'+checked.photos.length+'…');
+        meta.thumbnailBlob=await mobilePhotos.thumbnail(item.blob);prepared.push({metadata:meta,blob:item.blob});
+      }
       var key=SURVEY_PREFIX+data.primaryPack.province+'_'+data.primaryPack.branch;
       var values={};values[key]=JSON.stringify(records);
       values[REVIEWER_KEY]=data.reviewer || '';
