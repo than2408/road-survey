@@ -262,7 +262,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v157</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v158</div>
       </nav>
     </details>
     </div>
@@ -1529,6 +1529,7 @@
   var archiveLink = null;
   var archiveShareBtn = null;
   var archiveDriveBtn = null;
+  var archiveNextBtn = null;
   var historyToken=0;
   var restorePromise=null;
   async function capacity(required=0){
@@ -1550,7 +1551,7 @@
   }
   async function selectPlan(id){
     if(busy || localBackupBusy)throw Error('กรุณารอให้งานปัจจุบันเสร็จ');busy=true;
-    try{var selected=await dbRequest('exports','readonly',function(s){return s.get(id);});if(!selected)throw Error('ไม่พบแผนส่งออก');if(archiveLink){URL.revokeObjectURL(archiveLink.href);archiveLink.remove();archiveLink=null;}await savePlan(selected);plan=selected;showPlan(true);}finally{busy=false;}
+    try{var selected=await dbRequest('exports','readonly',function(s){return s.get(id);});if(!selected)throw Error('ไม่พบแผนส่งออก');if(archiveLink){URL.revokeObjectURL(archiveLink.href);archiveLink.remove();archiveLink=null;}if(archiveShareBtn){archiveShareBtn.remove();archiveShareBtn=null;}if(archiveDriveBtn){archiveDriveBtn.remove();archiveDriveBtn=null;}if(archiveNextBtn){archiveNextBtn.remove();archiveNextBtn=null;}await savePlan(selected);plan=selected;showPlan(true);}finally{busy=false;}
   }
   async function showHistory(){
     var box=$('photo-export-history');if(!box)return;var token=++historyToken;
@@ -1821,7 +1822,7 @@
   }
   function jobMsg(text) { if (typeof setActiveJob === 'function') setActiveJob(text); }
   function jobDone() { if (typeof clearActiveJob === 'function') clearActiveJob(); }
-  async function makePlan(payload) {
+  async function makePlan(payload, ledgerDelta) {
     if(restorePromise)await restorePromise;
     if(busy || localBackupBusy) throw Error('กรุณารอให้บันทึกภาพเสร็จก่อน');
     busy=true;
@@ -1875,7 +1876,7 @@
     }
     flush();
     var session=(crypto.randomUUID ? crypto.randomUUID() : Date.now()+'-'+Math.random().toString(36).slice(2));
-    var nextPlan={id:'current',sessionId:session,createdAt:payload.exportedAt,province:payload.province||'',branch:payload.branch||'',exportedAt:payload.exportedAt||new Date().toISOString(),exportId:payload.exportId||'',sourceRevision:payload.sourceRevision||0,deviceId:payload.deviceId||'',parts:parts,requested:{},driveReceipts:{}};
+    var nextPlan={id:'current',sessionId:session,createdAt:payload.exportedAt,province:payload.province||'',branch:payload.branch||'',packType:payload.packType||'road_units',exportMode:payload.exportMode||'full',exportedAt:payload.exportedAt||new Date().toISOString(),exportId:payload.exportId||'',sourceRevision:payload.sourceRevision||0,deviceId:payload.deviceId||'',ledgerDelta:ledgerDelta||null,parts:parts,requested:{},driveReceipts:{}};
     if(plan)await savePlan(plan);
     await savePlan(nextPlan);plan=nextPlan;showPlan(true);
     }finally{busy=false;jobDone();}
@@ -1905,7 +1906,10 @@
     var progressParts = [];
     if (uploadedCount) progressParts.push('อัป Drive แล้ว ' + uploadedCount + '/' + p.parts.length);
     if (localCount) progressParts.push('กดบันทึก/แชร์แล้ว ' + localCount + '/' + p.parts.length);
-    planSummaryEl.textContent = 'ชุดส่งออก ' + p.parts.length + ' ชุด' + (progressParts.length ? (' (' + progressParts.join(' · ') + ')') : '') + ' · บันทึก แชร์ หรืออัปขึ้น Google Drive ให้ครบทุกชุด · ตรวจไฟล์ให้ครบก่อนลบข้อมูลมือถือ';
+    var modePrefix = p.exportMode === 'incremental'
+      ? ('⚡ ส่งเฉพาะงานใหม่/แก้ไข ' + p.parts.length + ' ชุด' + (p.ledgerDelta && p.ledgerDelta.unchangedCount ? (' (ข้ามงานเดิมที่ส่งแล้ว ' + p.ledgerDelta.unchangedCount + ' รายการ)') : ''))
+      : ('📦 ชุดส่งออกทั้งหมด ' + p.parts.length + ' ชุด');
+    planSummaryEl.textContent = modePrefix + (progressParts.length ? (' · ' + progressParts.join(' · ')) : '') + ' · บันทึก แชร์ หรืออัปขึ้น Google Drive ให้ครบทุกชุด';
   }
   function refreshPartButton(p, index){
     if (plan === p && partButtons[index]) partButtons[index].textContent = partButtonLabel(p, index);
@@ -1921,6 +1925,13 @@
       all.onclick=function(){return uploadAllParts(all);};box.appendChild(all);
     }
     plan.parts.forEach(function(p,i){var b=document.createElement('button');b.type='button';b.className='btn btn-sec btn-sm export-part-btn';b.textContent=partButtonLabel(plan,i);b.onclick=function(){downloadPart(i,b);};partButtons[i]=b;box.appendChild(b);});
+    if(plan.exportMode==='incremental' && typeof exportResultsJson==='function'){
+      var fullBtn=document.createElement('button');fullBtn.type='button';fullBtn.className='btn btn-sec btn-sm export-part-btn';
+      var totalCount=plan.ledgerDelta && plan.ledgerDelta.totalCount ? (' ('+plan.ledgerDelta.totalCount+' รายการ)') : '';
+      fullBtn.textContent='📦 หรือเปลี่ยนเป็นส่งทั้งหมดทุกหน่วย'+totalCount;
+      fullBtn.onclick=function(){exportResultsJson(true);};
+      box.appendChild(fullBtn);
+    }
     showHistory().catch(function(e){alert('อ่านประวัติส่งออกไม่ได้: '+e.message);});
     if (scrollToPlan && typeof box.scrollIntoView === 'function') box.scrollIntoView({block:'start',behavior:'smooth'});
   }
@@ -1966,18 +1977,29 @@
     entries.unshift({path:'survey.json',blob:manifestBlob});
     return tools.zip(entries);
   }
+  function compactDateStamp(iso){
+    var d=iso ? new Date(iso) : new Date();
+    if(!Number.isFinite(d.getTime())) d=new Date();
+    var p2=function(n){return String(n).padStart(2,'0');};
+    return ''+d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'-'+p2(d.getHours())+p2(d.getMinutes());
+  }
   function partFileName(i){
     var branch=tools.component(String(plan.branch||'branch'));
+    var stamp=compactDateStamp(plan.exportedAt||plan.createdAt);
+    var modeTag=plan.exportMode==='incremental' ? 'new' : 'all';
     var device=tools.component(String(plan.deviceId||'device')).slice(0,24);
     var exportId=tools.component(String(plan.exportId||plan.sessionId||'export')).slice(0,36);
-    return 'field-results_'+branch+'_'+device+'_r'+String(plan.sourceRevision||0)+'_'+exportId+'_part'+String(i+1).padStart(3,'0')+'.zip';
+    return 'field-results_'+branch+'_'+stamp+'_'+modeTag+'_'+device+'_r'+String(plan.sourceRevision||0)+'_'+exportId+'_part'+String(i+1).padStart(3,'0')+'.zip';
   }
-  function markPlanComplete(){
+  function markPlanComplete(targetPlan){
     try{
-      if(!plan || !plan.parts || !plan.parts.every(function(_,i){return plan.requested[i];}))return;
-      var p0=plan.parts[0]||{};
-      var prov=plan.province||p0.province||'p', br=plan.branch||p0.branch||'b';
-      localStorage.setItem('road_mobile_last_export_v1_'+prov+'_'+br,plan.exportedAt||plan.createdAt||new Date().toISOString());
+      var p=targetPlan || plan;
+      if(!p || !p.parts || !p.parts.every(function(_,i){return p.requested && p.requested[i];}))return;
+      var p0=p.parts[0]||{};
+      var prov=p.province||p0.province||'p', br=p.branch||p0.branch||'b';
+      var expAt=p.exportedAt||p.createdAt||new Date().toISOString();
+      localStorage.setItem('road_mobile_last_export_v1_'+prov+'_'+br, expAt);
+      if(p.ledgerDelta && typeof commitExportLedger==='function') commitExportLedger(p.ledgerDelta, expAt);
     }catch(e){}
   }
   function accountReceipts(value, account) {
@@ -2043,6 +2065,7 @@
       if(archiveLink){URL.revokeObjectURL(archiveLink.href);archiveLink.remove();archiveLink=null;}
       if(archiveShareBtn){archiveShareBtn.remove();archiveShareBtn=null;}
       if(archiveDriveBtn){archiveDriveBtn.remove();archiveDriveBtn=null;}
+      if(archiveNextBtn){archiveNextBtn.remove();archiveNextBtn=null;}
       var blob=await buildPart(i,function(n,tot){
         var pm='กำลังเตรียม ZIP ชุด '+(i+1)+' · ภาพ '+n+'/'+tot+'…';
         button.textContent=pm;jobMsg(pm);
@@ -2054,15 +2077,7 @@
         downloadPlan.requested[i]=true;
         refreshPartButton(downloadPlan,i);
         savePlan(downloadPlan).catch(function(){alert('บันทึกสถานะไม่สำเร็จ ดาวน์โหลดซ้ำได้');});
-        try {
-          if (downloadPlan.parts && downloadPlan.parts.every(function(_,idx){return downloadPlan.requested[idx];})) {
-            var p0 = downloadPlan.parts[0] || {};
-            var prov = downloadPlan.province || p0.province || 'p';
-            var br = downloadPlan.branch || p0.branch || 'b';
-            var expKey = 'road_mobile_last_export_v1_' + prov + '_' + br;
-            localStorage.setItem(expKey, downloadPlan.exportedAt || downloadPlan.createdAt || new Date().toISOString());
-          }
-        } catch (e) {}
+        markPlanComplete(downloadPlan);
       };
       a.onclick=markPartDone;
       button.after(a);
@@ -2114,7 +2129,7 @@
               dbBtn.textContent = m;
               jobMsg(m);
             });
-            markPlanComplete();
+            markPlanComplete(downloadPlan);
             dbBtn.textContent = '✓ ส่ง ZIP ชุด ' + (i + 1) + ' ขึ้น Drive แล้ว';
           } catch (err) {
             dbBtn.textContent = '☁️ ลองส่ง ZIP ชุด ' + (i + 1) + ' ขึ้น Drive ใหม่';
@@ -2128,14 +2143,24 @@
         archiveDriveBtn = dbBtn;
         (shareBtn || a).after(dbBtn);
       }
+      var nextBtn = null;
+      if (downloadPlan && downloadPlan.parts && i + 1 < downloadPlan.parts.length && partButtons[i + 1]) {
+        nextBtn = document.createElement('button');
+        nextBtn.type = 'button';
+        nextBtn.className = 'btn btn-sec btn-sm export-part-btn';
+        nextBtn.textContent = '➡️ เตรียมชุดถัดไป (' + (i + 2) + '/' + downloadPlan.parts.length + ')';
+        nextBtn.onclick = function () { downloadPart(i + 1, partButtons[i + 1]); };
+        archiveNextBtn = nextBtn;
+        (dbBtn || shareBtn || a).after(nextBtn);
+      }
       button.textContent='เตรียมชุด '+(i+1)+' อีกครั้ง';
       // Release this bounded archive when replaced, or after a reasonable download window.
-      setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();if(archiveLink===a)archiveLink=null;if(shareBtn){shareBtn.remove();if(archiveShareBtn===shareBtn)archiveShareBtn=null;}if(dbBtn){dbBtn.remove();if(archiveDriveBtn===dbBtn)archiveDriveBtn=null;}},300000);
+      setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();if(archiveLink===a)archiveLink=null;if(shareBtn){shareBtn.remove();if(archiveShareBtn===shareBtn)archiveShareBtn=null;}if(dbBtn){dbBtn.remove();if(archiveDriveBtn===dbBtn)archiveDriveBtn=null;}if(nextBtn){nextBtn.remove();if(archiveNextBtn===nextBtn)archiveNextBtn=null;}},300000);
     }catch(e){button.textContent='ลองเตรียมชุด '+(i+1)+' ใหม่';alert('ส่งออกไม่สำเร็จ: '+e.message+' · ภาพในมือถือยังอยู่');}
     finally{busy=false;button.disabled=false;jobDone();}
   }
   function restore(){if(restorePromise)return restorePromise;busy=true;restorePromise=dbRequest('exports','readonly',function(s){return s.get('current');}).then(async function(p){if(p){plan=p;await savePlan(p);showPlan();}else await showHistory();await updateStorage();}).catch(function(e){alert('อ่านแผนส่งออกไม่ได้: '+e.message);}).finally(function(){busy=false;});return restorePromise;}
-  return {saveFiles:saveFiles,saveCapturedBlob:saveCapturedBlob,restorePhotoBlob:restorePhotoBlob,render:render,catalog:catalog,makePlan:makePlan,selectPlan:selectPlan,preparePart:buildPart,restore:restore,thumbnail:thumbnail,original:original,isBusy:function(){return busy || localBackupBusy;},reset:function(){plan=null;planSummaryEl=null;partButtons=[];historyToken++;renderToken++;var h=$('photo-export-history');if(h)h.innerHTML='';var status=$('photo-storage-status');if(status)status.textContent='';urls.forEach(function(u){URL.revokeObjectURL(u);});urls=[];if(archiveLink){URL.revokeObjectURL(archiveLink.href);archiveLink.remove();archiveLink=null;}if(archiveShareBtn){archiveShareBtn.remove();archiveShareBtn=null;}if(archiveDriveBtn){archiveDriveBtn.remove();archiveDriveBtn=null;}var box=$('photo-export-parts');if(box){box.innerHTML='';box.hidden=true;}}};
+  return {saveFiles:saveFiles,saveCapturedBlob:saveCapturedBlob,restorePhotoBlob:restorePhotoBlob,render:render,catalog:catalog,makePlan:makePlan,selectPlan:selectPlan,preparePart:buildPart,restore:restore,thumbnail:thumbnail,original:original,isBusy:function(){return busy || localBackupBusy;},reset:function(){plan=null;planSummaryEl=null;partButtons=[];historyToken++;renderToken++;var h=$('photo-export-history');if(h)h.innerHTML='';var status=$('photo-storage-status');if(status)status.textContent='';urls.forEach(function(u){URL.revokeObjectURL(u);});urls=[];if(archiveLink){URL.revokeObjectURL(archiveLink.href);archiveLink.remove();archiveLink=null;}if(archiveShareBtn){archiveShareBtn.remove();archiveShareBtn=null;}if(archiveDriveBtn){archiveDriveBtn.remove();archiveDriveBtn=null;}if(archiveNextBtn){archiveNextBtn.remove();archiveNextBtn=null;}var box=$('photo-export-parts');if(box){box.innerHTML='';box.hidden=true;}}};
 })();
   var mobileBackup = (function mobileBackupRuntime(tools) {
   var plan=null, activeUrl=null, requested={}, links=[], partBtns=[];
@@ -2229,7 +2254,7 @@
       if(!totalRecs && !photos.length)throw Error('ยังไม่มีผลสำรวจหรือภาพของชุดงานนี้ให้สำรอง'+excludedNote);
       var estOverhead=new Blob([JSON.stringify(data)]).size+256*1024;
       var maxPhotoBytes=photos.reduce(function(m,ph){return Math.max(m,ph.bytes || 0);},0);
-      var smartPartBytes=Math.min(64*1024*1024,Math.max(24*1024*1024,estOverhead+Math.max(16*1024*1024,maxPhotoBytes+65536)));
+      var smartPartBytes=Math.min(64*1024*1024,Math.max(40*1024*1024,estOverhead+Math.max(24*1024*1024,maxPhotoBytes+65536)));
       plan=await tools.plan(data,photos,{partBytes:smartPartBytes});plan.excludedNote=excludedNote;requested={};partBtns=[];release();
       var box=$('local-backup-files');box.hidden=false;box.innerHTML='';
       status('ข้อมูล '+Object.keys(records).length+' รายการ'+(Object.keys(discRecords).length?(' · พบใหม่ '+Object.keys(discRecords).length+' รายการ'):'')+' · ภาพจริง '+photos.length+' ภาพ · ZIP '+plan.parts.length+' ชุด ต้องบันทึกให้ครบ'+excludedNote);
@@ -2276,15 +2301,25 @@
         var pMsg='กำลังสร้าง ZIP สำรอง '+(index+1)+'/'+plan.parts.length+' · ภาพ '+n+'/'+total+'…';
         status(pMsg);jobMsg(pMsg);
       });
-      var name='survey-backup-'+plan.data.primaryPack.branch+'-'+plan.id+'-'+String(index+1).padStart(3,'0')+'-of-'+plan.parts.length+'.zip';
+      var dNow=new Date(plan.data.exportedAt || Date.now());
+      if(!Number.isFinite(dNow.getTime())) dNow=new Date();
+      var pad2=function(n){return String(n).padStart(2,'0');};
+      var stamp=''+dNow.getFullYear()+pad2(dNow.getMonth()+1)+pad2(dNow.getDate())+'-'+pad2(dNow.getHours())+pad2(dNow.getMinutes());
+      var name='survey-backup-'+plan.data.primaryPack.branch+'-'+stamp+'-'+String(plan.id||'').slice(0,8)+'-'+String(index+1).padStart(3,'0')+'-of-'+plan.parts.length+'.zip';
       var box=$('local-backup-ready');box.hidden=false;box.innerHTML='';release();
       var a=document.createElement('a');a.className='btn btn-amber';a.href=URL.createObjectURL(blob);links.push(a.href);activeUrl=a.href;
       a.download=name;a.textContent='💾 บันทึก ZIP '+(index+1)+'/'+plan.parts.length+' ('+(blob.size/1048576).toFixed(1)+' MB)';
-      a.onclick=function(){requested[index]=true;updatePartBtn(index);status('กดบันทึก ZIP '+(index+1)+'/'+plan.parts.length+' แล้ว · ตรวจไฟล์ใน Files/Downloads ให้ครบทุกชุดก่อนล้างข้อมูล');};box.appendChild(a);
+      a.onclick=function(){requested[index]=true;updatePartBtn(index);status('กดบันทึก ZIP '+(index+1)+'/'+plan.parts.length+' แล้ว'+(index+1<plan.parts.length?' · กด “เตรียม ZIP ถัดไป” ได้เลย':' · ตรวจไฟล์ใน Files/Downloads ให้ครบทุกชุดก่อนล้างข้อมูล'));};box.appendChild(a);
       if(typeof File==='function' && navigator.canShare && navigator.share) {
         var file=new File([blob],name,{type:'application/zip'});
         if(navigator.canShare({files:[file]})){var share=document.createElement('button');share.type='button';share.className='btn btn-sec';share.textContent='📤 แชร์ ZIP / บันทึกไปยัง Files';
-          share.onclick=async function(){try{await navigator.share({files:[file],title:name});requested[index]=true;updatePartBtn(index);status('✓ แชร์ ZIP '+(index+1)+'/'+plan.parts.length+' แล้ว · ตรวจให้ครบทุกชุดก่อนล้างข้อมูล');}catch(e){if(e.name!=='AbortError')alert('แชร์ไม่ได้ กรุณากดบันทึก ZIP แทน: '+e.message);}};box.appendChild(share);}
+          share.onclick=async function(){try{await navigator.share({files:[file],title:name});requested[index]=true;updatePartBtn(index);status('✓ แชร์ ZIP '+(index+1)+'/'+plan.parts.length+' แล้ว'+(index+1<plan.parts.length?' · กด “เตรียม ZIP ถัดไป” ได้เลย':' · ตรวจให้ครบทุกชุดก่อนล้างข้อมูล'));}catch(e){if(e.name!=='AbortError')alert('แชร์ไม่ได้ กรุณากดบันทึก ZIP แทน: '+e.message);}};box.appendChild(share);}
+      }
+      if(index+1<plan.parts.length) {
+        var nextB=document.createElement('button');nextB.type='button';nextB.className='btn btn-sec';
+        nextB.textContent='➡️ เตรียม ZIP ถัดไป ('+(index+2)+'/'+plan.parts.length+')';
+        nextB.onclick=function(){preparePart(index+1).catch(function(e){alert(e.message);});};
+        box.appendChild(nextB);
       }
       status('ZIP '+(index+1)+' พร้อมแล้ว กด “บันทึก ZIP” เพื่อเก็บข้อมูลและภาพจริงลงเครื่อง'+(plan.excludedNote||''));
       $('mobile-tools-menu').setAttribute('open','');
@@ -2818,6 +2853,7 @@
       if (key === COMPANION_KEY || key === PACK_KEY || (includeReviewer && key === REVIEWER_KEY) ||
           key.indexOf(SURVEY_PREFIX) === 0 || key.indexOf(DISCOVERY_PREFIX) === 0 ||
           key.indexOf('road_mobile_last_export_v1_') === 0 ||
+          key.indexOf('road_mobile_export_ledger_v1_') === 0 ||
           key.indexOf('road_mobile_photo_dirty_v1_') === 0) changes[key] = null;
     }
     changes[PACK_STATE_KEY] = JSON.stringify(state);
@@ -4165,11 +4201,82 @@
     if (!exportId) exportId = 'exp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
     return { exportId: exportId, sourceRevision: revision };
   }
-  function exportResultsJson() {
+  function exportLedgerKey(p) {
+    return 'road_mobile_export_ledger_v1_' + ((p && p.province) || 'p') + '_' + ((p && p.branch) || 'b') + '_' + ((p && p.packType) || 'road_units');
+  }
+  function readExportLedger(p) {
+    if (!p) return null;
+    try {
+      var raw = JSON.parse(localStorage.getItem(exportLedgerKey(p)) || 'null');
+      if (!raw || typeof raw !== 'object') return null;
+      if (String(raw.packId || '') !== String(p.packId || '')) return null;
+      return {
+        packId: String(raw.packId || ''),
+        lastExportedAt: String(raw.lastExportedAt || ''),
+        units: (raw.units && typeof raw.units === 'object' && !Array.isArray(raw.units)) ? raw.units : {},
+        discoveries: (raw.discoveries && typeof raw.discoveries === 'object' && !Array.isArray(raw.discoveries)) ? raw.discoveries : {}
+      };
+    } catch (e) { return null; }
+  }
+  function canonicalJsonForFp(val) {
+    if (val == null) return 'null';
+    if (typeof val !== 'object') return JSON.stringify(val);
+    if (Array.isArray(val)) return '[' + val.map(canonicalJsonForFp).join(',') + ']';
+    var keys = Object.keys(val).sort();
+    var parts = [];
+    for (var i = 0; i < keys.length; i++) {
+      var v = val[keys[i]];
+      if (v === undefined) continue;
+      parts.push(JSON.stringify(keys[i]) + ':' + canonicalJsonForFp(v));
+    }
+    return '{' + parts.join(',') + '}';
+  }
+  function recordExportFingerprint(rec, photos) {
+    var clean = rec ? Object.assign({}, rec) : null;
+    if (clean) delete clean.photos;
+    var pSig = (Array.isArray(photos) ? photos : []).map(function (ph) {
+      return [
+        ph._photoId || ph.id || '',
+        ph.bytes || 0,
+        ph.originalSha256 || ph.sha256 || '',
+        ph.filename || '',
+        ph.captureKind || '',
+        ph.pinLat != null ? ph.pinLat : '',
+        ph.pinLng != null ? ph.pinLng : ''
+      ].join('|');
+    }).sort().join(';');
+    return canonicalJsonForFp(clean) + '##' + pSig;
+  }
+  function commitExportLedger(delta, exportedAt) {
+    if (!delta || typeof delta !== 'object') return;
+    try {
+      var key = exportLedgerKey(delta);
+      var prev = null;
+      try { prev = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) {}
+      var samePack = prev && typeof prev === 'object' && String(prev.packId || '') === String(delta.packId || '');
+      var nextUnits = delta.mode === 'full' || !samePack ? {} : Object.assign({}, prev.units || {});
+      var nextDiscs = delta.mode === 'full' || !samePack ? {} : Object.assign({}, prev.discoveries || {});
+      if (delta.units && typeof delta.units === 'object') {
+        Object.keys(delta.units).forEach(function (uid) { nextUnits[uid] = delta.units[uid]; });
+      }
+      if (delta.discoveries && typeof delta.discoveries === 'object') {
+        Object.keys(delta.discoveries).forEach(function (did) { nextDiscs[did] = delta.discoveries[did]; });
+      }
+      localStorage.setItem(key, JSON.stringify({
+        packId: String(delta.packId || ''),
+        lastExportedAt: exportedAt || new Date().toISOString(),
+        units: nextUnits,
+        discoveries: nextDiscs
+      }));
+      if (typeof refreshBackupReminder === 'function') refreshBackupReminder();
+    } catch (e) {}
+  }
+  function exportResultsJson(forceFull) {
     if(mobilePhotos.isBusy()){alert('กรุณารอให้เก็บภาพหรือเตรียมชุดส่งออกเสร็จก่อน');return;}
     if (!flushAutoSave()) { alert('ยังบันทึกฟอร์มปัจจุบันไม่สำเร็จ กรุณาตรวจข้อมูลก่อนส่งออก'); return; }
     if (!pack || !pack.units) { alert('กรุณาโหลดชุดสำรวจปัจจุบันก่อนส่งออก'); return; }
     var activePack = pack;
+    var forceFullExport = forceFull === true;
     getAllPhotos(async function (allPhotos, photoReadFailed) {
       if (photoReadFailed) {
         alert('อ่านภาพที่บันทึกไว้ไม่ได้ ระบบจะไม่ส่งออกไฟล์ที่อาจขาดภาพ กรุณาตรวจพื้นที่เก็บข้อมูลของเบราว์เซอร์');
@@ -4270,29 +4377,62 @@
         return;
       }
       if (skippedOld) alert('ข้ามผลสำรวจหรือภาพเก่าที่ไม่ตรงชุดปัจจุบัน ' + skippedOld + ' รายการ');
-      var lastExpKey = 'road_mobile_last_export_v1_' + ((pack && pack.province) || 'p') + '_' + ((pack && pack.branch) || 'b');
-      var lastExportIso = '';
-      try { lastExportIso = localStorage.getItem(lastExpKey) || ''; } catch (e) {}
-      var lastExportMs = lastExportIso ? Date.parse(lastExportIso) : NaN;
+      var unitFingerprints = {};
+      for (var uf = 0; uf < allUnitIds.length; uf++) {
+        var fUid = allUnitIds[uf];
+        var fRec = surveyMatchesUnit(exportSurveys[fUid], currentUnits[fUid]) ? exportSurveys[fUid] : null;
+        unitFingerprints[fUid] = recordExportFingerprint(fRec, photosByUnit[fUid] || []);
+      }
+      var discFingerprints = {};
+      for (var df = 0; df < discIds.length; df++) {
+        var fDid = discIds[df];
+        discFingerprints[fDid] = recordExportFingerprint(discMap[fDid], photosByDisc[fDid] || []);
+      }
+      // Unit-level smart delta: unchanged previously-exported units are omitted while
+      // every new or edited unit carries ALL of its own current photos so PC snapshot
+      // replacement never drops earlier photos of a modified unit.
+      var ledger = !forceFullExport ? readExportLedger(activePack) : null;
+      var selectedUnitIds = allUnitIds;
+      var selectedDiscIds = discIds;
       var incrementalMode = false;
-      // JSON imports replace a snapshot: always export complete current records and photos.
+      var unchangedCount = 0;
+      if (ledger) {
+        var changedUnits = [];
+        var changedDiscs = [];
+        for (var cu = 0; cu < allUnitIds.length; cu++) {
+          var cUid = allUnitIds[cu];
+          if (ledger.units[cUid] === unitFingerprints[cUid]) unchangedCount++;
+          else changedUnits.push(cUid);
+        }
+        for (var cd = 0; cd < discIds.length; cd++) {
+          var cDid = discIds[cd];
+          if (ledger.discoveries[cDid] === discFingerprints[cDid]) unchangedCount++;
+          else changedDiscs.push(cDid);
+        }
+        var changedTotal = changedUnits.length + changedDiscs.length;
+        if (changedTotal === 0 && unchangedCount > 0) {
+          var lastLabel = ledger.lastExportedAt
+            ? new Date(ledger.lastExportedAt).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })
+            : '';
+          var resendAll = typeof window !== 'undefined' && typeof window.confirm === 'function'
+            ? window.confirm('งานทั้งหมด ' + unchangedCount + ' รายการ ถูกส่งออกครบแล้ว' + (lastLabel ? ('เมื่อ ' + lastLabel) : '') + '\nยังไม่มีรายการใหม่หรือการแก้ไขเพิ่มเติม\n\nกด “ตกลง” เพื่อส่งออกทั้งหมดอีกครั้ง (ทุกหน่วย) หรือ “ยกเลิก”')
+            : true;
+          if (!resendAll) return;
+          forceFullExport = true;
+          unchangedCount = 0;
+        } else if (changedTotal > 0 && unchangedCount > 0) {
+          incrementalMode = true;
+          selectedUnitIds = changedUnits;
+          selectedDiscIds = changedDiscs;
+        }
+      }
       var items = [];
       var exportedPhotoCount = 0;
-      for (var k = 0; k < allUnitIds.length; k++) {
-        var uid = allUnitIds[k];
+      var exportedUnitFps = {};
+      for (var k = 0; k < selectedUnitIds.length; k++) {
+        var uid = selectedUnitIds[k];
         var sRec = surveyMatchesUnit(exportSurveys[uid], currentUnits[uid]) ? exportSurveys[uid] : null;
         var unitPhotos = photosByUnit[uid] || [];
-        if (incrementalMode && isFinite(lastExportMs)) {
-          var sMs = sRec ? Date.parse(sRec.updatedAt || sRec.surveyedAt || '') : NaN;
-          var filteredPhotos = [];
-          for (var fp = 0; fp < unitPhotos.length; fp++) {
-            var fMs = Date.parse(unitPhotos[fp].takenAt || '');
-            if (!isFinite(fMs) || fMs > lastExportMs) filteredPhotos.push(unitPhotos[fp]);
-          }
-          var surveyChanged = isFinite(sMs) && sMs > lastExportMs;
-          if (!surveyChanged && !filteredPhotos.length) continue;
-          unitPhotos = filteredPhotos;
-        }
         var base = sRec ? Object.assign({}, sRec) : {
           unitId: uid,
           geometryVersion: photoUnits[uid] ? photoUnits[uid].geometryVersion : null,
@@ -4319,12 +4459,14 @@
           exportedPhotoCount += unitPhotos.length;
         }
         items.push(base);
+        exportedUnitFps[uid] = unitFingerprints[uid];
       }
       var defaultRev = (function () { try { return localStorage.getItem(REVIEWER_KEY) || ''; } catch (e) { return ''; } })();
       var deviceId = getDeviceId();
       var discoveryItems = [];
-      for (var dk = 0; dk < discIds.length; dk++) {
-        var dId = discIds[dk];
+      var exportedDiscFps = {};
+      for (var dk = 0; dk < selectedDiscIds.length; dk++) {
+        var dId = selectedDiscIds[dk];
         var dCopy = Object.assign({}, discMap[dId]);
         dCopy.id = dCopy.id || dId;
         dCopy.deviceId = dCopy.deviceId || deviceId;
@@ -4339,6 +4481,7 @@
           delete dCopy.photos;
         }
         discoveryItems.push(dCopy);
+        exportedDiscFps[dId] = discFingerprints[dId];
       }
       var exportNow = new Date().toISOString();
       var exportIdentity;
@@ -4363,7 +4506,18 @@
         results: items
       };
       if (discoveryItems.length) payload.discoveries = discoveryItems;
-      mobilePhotos.makePlan(payload).catch(function(e){alert('เตรียมชุดส่งออกไม่สำเร็จ: '+e.message);});
+      var ledgerDelta = {
+        packId: pack ? pack.packId || '' : '',
+        packType: (pack && pack.packType) || 'road_units',
+        province: pack ? pack.province || 'p' : 'p',
+        branch: pack ? pack.branch || 'b' : 'b',
+        mode: incrementalMode ? 'incremental' : 'full',
+        units: exportedUnitFps,
+        discoveries: exportedDiscFps,
+        unchangedCount: incrementalMode ? unchangedCount : 0,
+        totalCount: allUnitIds.length + discIds.length
+      };
+      mobilePhotos.makePlan(payload, ledgerDelta).catch(function(e){alert('เตรียมชุดส่งออกไม่สำเร็จ: '+e.message);});
     });
   }
 
@@ -5359,10 +5513,13 @@
     var expiredDrive = Boolean(typeof gdriveTokenExpired !== 'undefined' && gdriveTokenExpired);
     if (st) {
       var lastLabel = lastIso ? ('สำรองล่าสุด ' + new Date(lastIso).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })) : 'ยังไม่เคยสำรองออกนอกเครื่อง';
+      var lastExpIso = '';
+      try { lastExpIso = localStorage.getItem('road_mobile_last_export_v1_' + ((pack && pack.province) || 'p') + '_' + ((pack && pack.branch) || 'b')) || ''; } catch (e) {}
+      var expLabel = lastExpIso ? (' · ส่ง PC ล่าสุด ' + new Date(lastExpIso).toLocaleString('th-TH', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })) : '';
       var diffParts = [];
       if (unsaved > 0) diffParts.push('ใหม่ ' + unsaved + ' รายการ');
       if (unsavedPhotos > 0) diffParts.push('ภาพใหม่ ' + unsavedPhotos + ' ภาพ');
-      st.textContent = lastLabel + ' · บันทึกไว้ ' + totalSaved + ' รายการ' + (diffParts.length ? (' (' + diffParts.join(' · ') + ')') : ' (ครบแล้ว)') + (expiredDrive ? ' · สิทธิ์ Drive หมดอายุ' : '');
+      st.textContent = lastLabel + expLabel + ' · บันทึกไว้ ' + totalSaved + ' รายการ' + (diffParts.length ? (' (' + diffParts.join(' · ') + ')') : ' (ครบแล้ว)') + (expiredDrive ? ' · สิทธิ์ Drive หมดอายุ' : '');
     }
     var shouldWarn = totalUnsaved >= 3 || (totalUnsaved >= 1 && minsSince >= 60) || (expiredDrive && totalUnsaved >= 1);
     if (badge) {
