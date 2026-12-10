@@ -262,7 +262,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v163</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v164</div>
       </nav>
     </details>
     </div>
@@ -3346,10 +3346,14 @@
     var ctx = canvas.getContext('2d');
     var w = canvas.clientWidth || 340;
     var h = canvas.clientHeight || 240;
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
+    var dpr = mapInteracting ? 1 : Math.min(2, (typeof window !== 'undefined' && Number(window.devicePixelRatio)) || 1);
+    var bw = Math.round(w * dpr);
+    var bh = Math.round(h * dpr);
+    if (canvas.width !== bw || canvas.height !== bh) {
+      canvas.width = bw;
+      canvas.height = bh;
     }
+    if (typeof ctx.setTransform === 'function') ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     var zoom = clampZoom(view.zoom);
     var scale = Math.pow(2,zoom);
     var cx = lngToWorldX(view.lng, zoom);
@@ -3431,10 +3435,10 @@
       }
       if (vEntry) {
         usingCache = true;
-        if (vEntry.key === vKey && vEntry.canvas.width === w && vEntry.canvas.height === h) {
-          ctx.drawImage(vEntry.canvas, 0, 0);
+        if (vEntry.key === vKey && vEntry.canvas.width === bw && vEntry.canvas.height === bh) {
+          ctx.drawImage(vEntry.canvas, 0, 0, w, h);
           vCtx = null;
-        } else if (mapInteracting && vEntry.layerKey === vLayerKey && vEntry.scale > 0 && vEntry.canvas.width === w && vEntry.canvas.height === h) {
+        } else if (mapInteracting && vEntry.layerKey === vLayerKey && vEntry.scale > 0 && vEntry.w === w && vEntry.h === h) {
           var vRatio = scale / vEntry.scale;
           var vDx = (vEntry.topLeftX / vEntry.scale) * scale - topLeftX;
           var vDy = (vEntry.topLeftY / vEntry.scale) * scale - topLeftY;
@@ -3442,14 +3446,20 @@
             ctx.drawImage(vEntry.canvas, vDx, vDy, w * vRatio, h * vRatio);
             vCtx = null;
           } else {
+            if (vEntry.canvas.width !== bw || vEntry.canvas.height !== bh) {
+              vEntry.canvas.width = bw;
+              vEntry.canvas.height = bh;
+            }
+            if (typeof vEntry.ctx.setTransform === 'function') vEntry.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             vEntry.ctx.clearRect(0, 0, w, h);
             vCtx = vEntry.ctx;
           }
         } else {
-          if (vEntry.canvas.width !== w || vEntry.canvas.height !== h) {
-            vEntry.canvas.width = w;
-            vEntry.canvas.height = h;
+          if (vEntry.canvas.width !== bw || vEntry.canvas.height !== bh) {
+            vEntry.canvas.width = bw;
+            vEntry.canvas.height = bh;
           }
+          if (typeof vEntry.ctx.setTransform === 'function') vEntry.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           vEntry.ctx.clearRect(0, 0, w, h);
           vCtx = vEntry.ctx;
         }
@@ -3590,7 +3600,9 @@
         vEntry.topLeftX = topLeftX;
         vEntry.topLeftY = topLeftY;
         vEntry.scale = scale;
-        ctx.drawImage(vEntry.canvas, 0, 0);
+        vEntry.w = w;
+        vEntry.h = h;
+        ctx.drawImage(vEntry.canvas, 0, 0, w, h);
       }
     }
 
@@ -3779,8 +3791,8 @@
   function findUnitAtOverviewTap(px, py) {
     var canvas = $('overview-map');
     if (!canvas || !pack || !pack.units) return null;
-    var w = canvas.width || canvas.clientWidth || 340;
-    var h = canvas.height || canvas.clientHeight || 320;
+    var w = canvas.clientWidth || canvas.width || 340;
+    var h = canvas.clientHeight || canvas.height || 320;
     var zoom = clampZoom(ovView.zoom);
     var scale = Math.pow(2, zoom);
     var topLeftX = lngToWorldX(ovView.lng, zoom) - w / 2;
@@ -4500,7 +4512,7 @@
         if (pack.branch && dRec.branchCode && String(dRec.branchCode) !== String(pack.branch)) return;
         allBranchDiscMap[did] = dRec;
       });
-      var includeDiscoveries = !isSalesPack() && typeof getDiscoveriesSnapshot === 'function';
+      var includeDiscoveries = (!isSalesPack() || !companionPack) && typeof getDiscoveriesSnapshot === 'function';
       var discMap = includeDiscoveries ? allBranchDiscMap : {};
       var photosByDisc = {};
       var skippedOld = 0;
@@ -5014,8 +5026,8 @@
     bindCanvasNav($('mini-map'), function () { return miniView; }, scheduleMiniMap, function (x, y) {
       if (!miniView || !pinDropMode) return;
       var canvas = $('mini-map');
-      var w = canvas.width || canvas.clientWidth || 340;
-      var h = canvas.height || canvas.clientHeight || 240;
+      var w = canvas.clientWidth || canvas.width || 340;
+      var h = canvas.clientHeight || canvas.height || 240;
       var zoom = clampZoom(miniView.zoom);
       var topLeftX = lngToWorldX(miniView.lng, zoom) - w / 2;
       var topLeftY = latToWorldY(miniView.lat, zoom) - h / 2;
