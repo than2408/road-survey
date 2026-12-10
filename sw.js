@@ -1,4 +1,4 @@
-const CACHE_NAME = 'road-mobile-survey-v159';
+const CACHE_NAME = 'road-mobile-survey-v160';
 const ASSETS = ["./","./index.html","./manifest.json"];
 const SHELL_URLS = new Set(ASSETS.map(function (asset) { return new URL(asset, self.location.href).href; }));
 self.addEventListener('install', function (e) {
@@ -24,6 +24,8 @@ self.addEventListener('fetch', function (e) {
         if (e.request.mode === 'navigate') {
           return caches.match('./index.html').then(function (r) {
             return r || caches.match('./').then(function (r2) { return r2 || caches.match(ASSETS[0]); });
+          }).then(function (shell) {
+            return shell || fallbackResp || new Response('', { status: 503, statusText: 'Offline' });
           });
         }
         return fallbackResp || new Response('', { status: 503, statusText: 'Offline' });

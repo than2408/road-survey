@@ -262,7 +262,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v159</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v160</div>
       </nav>
     </details>
     </div>
@@ -4240,17 +4240,50 @@
     var clean = rec ? Object.assign({}, rec) : null;
     if (clean) delete clean.photos;
     var pSig = (Array.isArray(photos) ? photos : []).map(function (ph) {
-      return [
+      return canonicalJsonForFp([
         ph._photoId || ph.id || '',
         ph.bytes || 0,
         ph.originalSha256 || ph.sha256 || '',
         ph.filename || '',
         ph.captureKind || '',
-        ph.pinLat != null ? ph.pinLat : '',
-        ph.pinLng != null ? ph.pinLng : ''
-      ].join('|');
-    }).sort().join(';');
-    return canonicalJsonForFp(clean) + '##' + pSig;
+        ph.pinLat ?? null,
+        ph.pinLng ?? null,
+        ph.geometryVersion ?? null,
+        ph.geometryHash || '',
+        ph.packId || '',
+        ph.seq ?? null,
+        ph.takenAt || '',
+        ph.gpsLat ?? null,
+        ph.gpsLng ?? null,
+        ph.gpsAccuracyM ?? null,
+        ph.locationSource || (ph.gpsLat != null && ph.gpsLng != null ? 'device_gps' : 'none'),
+        ph.mime || '',
+        ph.reviewer || '',
+        ph.deviceId || ''
+      ]);
+    }).sort();
+    return canonicalJsonForFp([clean, pSig]);
+  }
+  function unitPhotoExportMetadata(ph) {
+    return {
+      filename: ph.filename,
+      geometryVersion: ph.geometryVersion,
+      geometryHash: ph.geometryHash || '',
+      packId: ph.packId || '',
+      seq: ph.seq,
+      captureKind: ph.captureKind || '',
+      takenAt: ph.takenAt,
+      gpsLat: ph.gpsLat,
+      gpsLng: ph.gpsLng,
+      gpsAccuracyM: ph.gpsAccuracyM,
+      locationSource: ph.locationSource || (ph.gpsLat != null && ph.gpsLng != null ? 'device_gps' : 'none'),
+      pinLat: ph.pinLat ?? null,
+      pinLng: ph.pinLng ?? null,
+      _photoId: ph.id,
+      originalSha256: ph.originalSha256,
+      bytes: ph.bytes,
+      mime: ph.mime
+    };
   }
   function clearBranchExportLedgers(branchCode) {
     try {
@@ -4358,25 +4391,7 @@
             (currentPhotoUnit.gh && ph.geometryHash !== currentPhotoUnit.gh)) { skippedOld++; continue; }
         includedPhotoCount++;
         if (!photosByUnit[ph.unitId]) photosByUnit[ph.unitId] = [];
-        photosByUnit[ph.unitId].push({
-          filename: ph.filename,
-          geometryVersion: ph.geometryVersion,
-          geometryHash: ph.geometryHash || '',
-          packId: ph.packId || '',
-          seq: ph.seq,
-          captureKind: ph.captureKind || '',
-          takenAt: ph.takenAt,
-          gpsLat: ph.gpsLat,
-          gpsLng: ph.gpsLng,
-          gpsAccuracyM: ph.gpsAccuracyM,
-          locationSource: ph.locationSource || (ph.gpsLat != null && ph.gpsLng != null ? 'device_gps' : 'none'),
-          pinLat: ph.pinLat != null ? ph.pinLat : null,
-          pinLng: ph.pinLng != null ? ph.pinLng : null,
-          _photoId: ph.id,
-          originalSha256: ph.originalSha256,
-          bytes: ph.bytes,
-          mime: ph.mime
-        });
+        photosByUnit[ph.unitId].push(unitPhotoExportMetadata(ph));
         photoUnits[ph.unitId] = ph;
       }
       var keyMap = {};
@@ -4546,11 +4561,7 @@
               Number(cph.geometryVersion) !== Number(cUnit.gv) ||
               (cUnit.gh && cph.geometryHash !== cUnit.gh)) continue;
           if (!compPhotosByUnit[cph.unitId]) compPhotosByUnit[cph.unitId] = [];
-          compPhotosByUnit[cph.unitId].push({
-            _photoId: cph.id, bytes: cph.bytes, originalSha256: cph.originalSha256,
-            filename: cph.filename, captureKind: cph.captureKind || '',
-            pinLat: cph.pinLat != null ? cph.pinLat : null, pinLng: cph.pinLng != null ? cph.pinLng : null
-          });
+          compPhotosByUnit[cph.unitId].push(unitPhotoExportMetadata(cph));
         }
         var compKeyMap = {};
         Object.keys(compSurveys).forEach(function (cid) { if (surveyMatchesUnit(compSurveys[cid], compUnitsMap[cid])) compKeyMap[cid] = true; });
@@ -6759,8 +6770,11 @@
     var RESUMABLE_THRESHOLD = 2 * 1024 * 1024;
     var CHUNK_BYTES = 2 * 1024 * 1024; // 8 * 256 KiB (exact multiple required by Drive resumable API)
     function parseRangeNextOffset(rangeHeader) {
-      var m = /^bytes=d+-(d+)$/i.exec(String(rangeHeader || '').trim());
-      return m ? (Number(m[1]) + 1) : 0;
+      if (!rangeHeader) return 0; // A 308 without Range acknowledges no bytes.
+      var m = /^bytes=0-(d+)$/i.exec(String(rangeHeader).trim());
+      var next = m ? Number(m[1]) + 1 : NaN;
+      if (!Number.isSafeInteger(next) || next > blob.size) throw new Error('Drive ส่งตำแหน่งอัปโหลด ZIP ไม่ถูกต้อง กรุณาลองใหม่');
+      return next;
     }
     async function rawChunkPut(url, headers, bodyBlob) {
       var opts = { method: 'PUT', headers: headers };
@@ -6779,23 +6793,20 @@
       var sessionUri = reserved.sessionUri || '';
       var offset = 0;
       if (sessionUri) {
-        try {
-          var probe = await rawChunkPut(sessionUri, { 'Content-Range': 'bytes */' + blob.size }, null);
-          if (probe.status === 200 || probe.status === 201) {
-            if (typeof saveZipDriveSession === 'function') await saveZipDriveSession(key, '');
-            if (onProgress) onProgress(blob.size, blob.size);
-            return verify(await probe.json());
-          }
-          if (probe.status === 308) {
-            offset = parseRangeNextOffset(probe.headers && probe.headers.get ? probe.headers.get('Range') : '');
-            if (offset > blob.size) offset = 0;
-          } else {
-            sessionUri = '';
-            if (typeof saveZipDriveSession === 'function') await saveZipDriveSession(key, '');
-          }
-        } catch (probeErr) {
+        var probe = await rawChunkPut(sessionUri, { 'Content-Range': 'bytes */' + blob.size }, null);
+        if (probe.status === 200 || probe.status === 201) {
+          var completedId = verify(await probe.json());
+          if (typeof saveZipDriveSession === 'function') await saveZipDriveSession(key, '');
+          if (onProgress) onProgress(blob.size, blob.size);
+          return completedId;
+        }
+        if (probe.status === 308) {
+          offset = parseRangeNextOffset(probe.headers && probe.headers.get ? probe.headers.get('Range') : '');
+        } else if (probe.status === 404 || probe.status === 410) {
           sessionUri = '';
           if (typeof saveZipDriveSession === 'function') await saveZipDriveSession(key, '');
+        } else {
+          throw new Error('ตรวจสถานะอัปโหลด ZIP บน Drive ไม่สำเร็จ (HTTP ' + probe.status + ') กรุณาลองใหม่เพื่ออัปต่อ');
         }
       }
       if (!sessionUri) {
@@ -6826,6 +6837,7 @@
       }
       if (onProgress) onProgress(offset, blob.size);
       var attempts = 0;
+      var confirmedHighWater = offset;
       while (offset < blob.size) {
         if (typeof gdriveAccountId === 'string' && gdriveAccountId && gdriveAccountId !== account) {
           throw new Error('บัญชี Google Drive เปลี่ยนระหว่างอัปโหลด ZIP กรุณาเริ่มใหม่ด้วยบัญชีเดิม');
@@ -6839,15 +6851,21 @@
             'Content-Range': range
           }, chunk);
           if (putRes.status === 200 || putRes.status === 201) {
+            var uploadedId = verify(await putRes.json());
             if (typeof saveZipDriveSession === 'function') await saveZipDriveSession(key, '');
             if (onProgress) onProgress(blob.size, blob.size);
-            return verify(await putRes.json());
+            return uploadedId;
           }
           if (putRes.status === 308) {
             var nextOff = parseRangeNextOffset(putRes.headers && putRes.headers.get ? putRes.headers.get('Range') : '');
-            offset = nextOff > offset ? nextOff : end;
-            attempts = 0;
-            if (onProgress) onProgress(Math.min(offset, blob.size), blob.size);
+            if (nextOff > confirmedHighWater) {
+              confirmedHighWater = nextOff;
+              attempts = 0;
+            } else if (++attempts > 3) {
+              throw new Error('Drive ยังไม่ยืนยันการรับข้อมูล ZIP กรุณาลองใหม่เพื่ออัปต่อ');
+            }
+            offset = nextOff;
+            if (onProgress) onProgress(offset, blob.size);
             continue;
           }
           if (putRes.status === 404 || putRes.status === 410) {
@@ -6875,13 +6893,13 @@
           try {
             var reProbe = await rawChunkPut(sessionUri, { 'Content-Range': 'bytes */' + blob.size }, null);
             if (reProbe.status === 200 || reProbe.status === 201) {
+              var recoveredId = verify(await reProbe.json());
               if (typeof saveZipDriveSession === 'function') await saveZipDriveSession(key, '');
               if (onProgress) onProgress(blob.size, blob.size);
-              return verify(await reProbe.json());
+              return recoveredId;
             }
             if (reProbe.status === 308) {
-              var resumedOff = parseRangeNextOffset(reProbe.headers && reProbe.headers.get ? reProbe.headers.get('Range') : '');
-              if (resumedOff <= blob.size) offset = resumedOff;
+              offset = parseRangeNextOffset(reProbe.headers && reProbe.headers.get ? reProbe.headers.get('Range') : '');
             }
           } catch (ignoreProbe) {}
         }
@@ -7006,7 +7024,7 @@
     var existingSurveyCount = Object.keys(surveys || {}).length;
     var existingPhotoTotal = 0;
     for (var pk in photoCountsByUnit) existingPhotoTotal += (photoCountsByUnit[pk] || 0);
-    if (!window.confirm('ยืนยันล้างข้อมูลชุดสำรวจ (' + existingSurveyCount + ' หน่วย) และภาพถ่าย (' + existingPhotoTotal + ' ภาพ) ทั้งหมดในแอปมือถือโดยไม่สำรอง?')) {
+    if (!window.confirm('ยืนยันล้างชุดสำรวจ ผลสำรวจ (' + existingSurveyCount + ' หน่วย) และภาพถ่าย (' + existingPhotoTotal + ' ภาพ) ทั้งหมดในแอปมือถือใช่หรือไม่? ข้อมูลเดิมจะถูกลบถาวรโดยไม่มีการสำรอง')) {
       return;
     }
     clearMobileData(function (error) {
