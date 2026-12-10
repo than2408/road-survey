@@ -262,7 +262,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v160</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v161</div>
       </nav>
     </details>
     </div>
@@ -1796,10 +1796,33 @@
           download.onclick=(function(p) { return async function () { try { var b=await original(p.id); var u=URL.createObjectURL(b); var a=document.createElement('a'); a.href=u; a.download=p.filename; a.click(); setTimeout(function(){URL.revokeObjectURL(u);},60000); } catch(e) { alert(e.message); } }; })(ph);
           var del=document.createElement('button'); del.textContent='ลบ'; del.type='button'; del.className='del-btn';
           del.onclick=(function(p,delBtn) { return async function () {
-            if (busy || localBackupBusy || !confirm('ลบภาพ '+p.filename+' ใช่หรือไม่?')) return;
+            if (busy || localBackupBusy || !confirm('ลบภาพ '+p.filename+' ถาวรโดยไม่มีการสำรองใช่หรือไม่? หากเป็นภาพสุดท้ายของหน่วยที่เคยส่งเฉพาะภาพ ชุดส่งออกจะมีรายการให้ผู้ตรวจยืนยันลบภาพบน PC')) return;
             delBtn.disabled=true;
             try {
-              var db=await openPhotoDb(); var tx=db.transaction(['photos','originals'],'readwrite'); tx.objectStore('photos').delete(p.id); tx.objectStore('originals').delete(p.id);
+              var target = pack;
+              var ledger = readExportLedger(target);
+              var deviceId = getDeviceId();
+              var fingerprint = ledger && ledger.units[p.unitId];
+              var db=await openPhotoDb();
+              var tx=db.transaction(['photos','originals','exports'],'readwrite');
+              var photosStore = tx.objectStore('photos');
+              var exists = photosStore.get(p.id);
+              exists.onsuccess = function () {
+                if (!exists.result) return;
+                photosStore.delete(p.id);
+                tx.objectStore('originals').delete(p.id);
+                if (!target || !target.packId || p.branch !== target.branch || !p.geometryHash || !photoOnlyFingerprint(fingerprint)) return;
+                var remaining = photosStore.index('by_unit').getAll(p.unitId);
+                remaining.onsuccess = function () {
+                  var hasMatchingPhoto = remaining.result.some(function (photo) {
+                    return photo.branch === p.branch && photo.geometryHash === p.geometryHash;
+                  });
+                  if (!hasMatchingPhoto) {
+                    tx.objectStore('exports').put({ id: photoClearKey(target, p.unitId), fingerprint: fingerprint,
+                      geometryHash: p.geometryHash, deviceId: deviceId });
+                  }
+                };
+              };
               tx.oncomplete=function(){if(typeof scheduleGdriveJsonSync==='function')scheduleGdriveJsonSync();if(typeof notePhotoChange==='function')notePhotoChange(1);refreshPhotoCounts();render(unitId);}; tx.onerror=tx.onabort=function(){delBtn.disabled=false;alert('ลบภาพไม่สำเร็จ');};
             } catch(e) { delBtn.disabled=false; alert('ลบภาพไม่สำเร็จ'); }
           }; })(ph,del);
@@ -1940,7 +1963,7 @@
   }
   async function buildPart(index, onPhotoProgress){
     var payload=JSON.parse(JSON.stringify(plan.parts[index])), entries=[];
-    payload.schemaVersion=3;payload.photoStorage='files';payload.bundle={id:plan.sessionId,part:index+1,total:plan.parts.length};var count=0;
+    payload.schemaVersion=payload.schemaVersion===4?4:3;payload.photoStorage='files';payload.bundle={id:plan.sessionId,part:index+1,total:plan.parts.length};var count=0;
     var totalExpected=0;
     for(var r0 of payload.results) totalExpected+=(r0.photos ? r0.photos.length : 0);
     for(var d0 of (Array.isArray(payload.discoveries)?payload.discoveries:[])) totalExpected+=(d0.photos ? d0.photos.length : 0);
@@ -4264,6 +4287,37 @@
     }).sort();
     return canonicalJsonForFp([clean, pSig]);
   }
+  function photoClearKey(p, id) {
+    return 'photo-clear:' + p.packId + ':' + id;
+  }
+  function photoOnlyFingerprint(fingerprint) {
+    return typeof fingerprint === 'string' && (fingerprint.indexOf('[null,[') === 0 || fingerprint.indexOf('null##') === 0);
+  }
+  async function readPhotoClears(p, ledger, units, present) {
+    var cleared = Object.create(null);
+    if (!ledger) return cleared;
+    var ids = Object.keys(ledger.units).filter(function (id) {
+      return units[id] && units[id].gh && !present[id] && photoOnlyFingerprint(ledger.units[id]);
+    });
+    if (!ids.length) return cleared;
+    var db = await openPhotoDb();
+    if (!db) throw Error('อ่านประวัติการลบภาพไม่ได้');
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction('exports', 'readonly');
+      for (var id of ids) {
+        (function (unitId) {
+          var req = tx.objectStore('exports').get(photoClearKey(p, unitId));
+          req.onsuccess = function () {
+            var marker = req.result;
+            if (marker && marker.geometryHash === units[unitId].gh && marker.deviceId === getDeviceId() &&
+                (marker.fingerprint === ledger.units[unitId] || ledger.units[unitId] === '[null,[]]')) cleared[unitId] = true;
+          };
+        })(id);
+      }
+      tx.oncomplete = function () { resolve(cleared); };
+      tx.onerror = tx.onabort = function () { reject(Error('อ่านประวัติการลบภาพไม่ได้')); };
+    });
+  }
   function unitPhotoExportMetadata(ph) {
     return {
       filename: ph.filename,
@@ -4403,6 +4457,12 @@
       }
       var pKeys = Object.keys(photosByUnit);
       for (var j = 0; j < pKeys.length; j++) keyMap[pKeys[j]] = true;
+      var previousLedger = readExportLedger(activePack);
+      var clearedPhotoUnits;
+      try { clearedPhotoUnits = await readPhotoClears(activePack, previousLedger, currentUnits, keyMap); }
+      catch (error) { alert(error.message); return; }
+      if (pack !== activePack) return;
+      Object.keys(clearedPhotoUnits).forEach(function (id) { keyMap[id] = true; });
       var allUnitIds = Object.keys(keyMap);
       var discIds = Object.keys(discMap);
       if (!allUnitIds.length && !discIds.length) {
@@ -4424,7 +4484,7 @@
       // Unit-level smart delta: unchanged previously-exported units are omitted while
       // every new or edited unit carries ALL of its own current photos so PC snapshot
       // replacement never drops earlier photos of a modified unit.
-      var ledger = !forceFullExport ? readExportLedger(activePack) : null;
+      var ledger = !forceFullExport ? previousLedger : null;
       var selectedUnitIds = allUnitIds;
       var selectedDiscIds = discIds;
       var incrementalMode = false;
@@ -4486,6 +4546,11 @@
         base.name=currentUnits[uid].name || base.name || '';
         if (isVillageUnit(currentUnits[uid])) base.unitKind = 'village';
         base.deviceId = base.deviceId || getDeviceId();
+        if (clearedPhotoUnits[uid]) {
+          base.clearPhotos = true;
+          base.geometryVersion = currentUnits[uid].gv;
+          base.geometryHash = currentUnits[uid].gh;
+        }
         if (currentUnits[uid].photoBase) base.photoBase = currentUnits[uid].photoBase;
         if (unitPhotos.length) {
           base.photos = unitPhotos;
@@ -4524,7 +4589,7 @@
       var payload = {
         format: 'road-field-results-v1',
         packType: (pack && pack.packType) || 'road_units',
-        schemaVersion: 2,
+        schemaVersion: items.some(function (item) { return item.clearPhotos; }) ? 4 : 2,
         deviceId: deviceId,
         exportId: exportIdentity.exportId,
         sourceRevision: exportIdentity.sourceRevision,
@@ -4970,7 +5035,7 @@
       }
       aerialMapComplete = uncovered === 0;
       // Surrounding context layers (offscreen cached + GPU-blit during pan/pinch for locked 60fps)
-      var avLayerKey = w + '|' + h + '|' + dpr +
+      var avLayerKey = w + '|' + h +
         '|' + (aerialShowRoads ? 1 : 0) + (aerialShowVillages ? 1 : 0) + (aerialShowSales ? 1 : 0) + (aerialShowGrid ? 1 : 0) +
         (aerialShowExcludedCats.a ? 1 : 0) + (aerialShowExcludedCats.w ? 1 : 0) + (aerialShowExcludedCats.o ? 1 : 0) +
         '|' + (currentUnit ? currentUnit.id : '') + '|' + vectorCacheRev;
@@ -4993,7 +5058,7 @@
           if (avEntry.key === avKey && avEntry.canvas.width === avPw && avEntry.canvas.height === avPh) {
             ctx.drawImage(avEntry.canvas, 0, 0, w, h);
             avCtx = null;
-          } else if (mapInteracting && avEntry.layerKey === avLayerKey && avEntry.scale > 0 && avEntry.canvas.width === avPw && avEntry.canvas.height === avPh) {
+          } else if (mapInteracting && !captureCanvas && avEntry.layerKey === avLayerKey && avEntry.scale > 0) {
             var avRatio = scale / avEntry.scale;
             var avDx = (avEntry.topLeftX / avEntry.scale) * scale - topLeftX;
             var avDy = (avEntry.topLeftY / avEntry.scale) * scale - topLeftY;
@@ -5001,6 +5066,10 @@
               ctx.drawImage(avEntry.canvas, avDx, avDy, w * avRatio, h * avRatio);
               avCtx = null;
             } else {
+              if (avEntry.canvas.width !== avPw || avEntry.canvas.height !== avPh) {
+                avEntry.canvas.width = avPw;
+                avEntry.canvas.height = avPh;
+              }
               avEntry.ctx.setTransform(1, 0, 0, 1, 0, 0);
               avEntry.ctx.clearRect(0, 0, avPw, avPh);
               avEntry.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
