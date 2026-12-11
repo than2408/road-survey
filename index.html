@@ -267,7 +267,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v167</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v168</div>
       </nav>
     </details>
     </div>
@@ -7662,7 +7662,7 @@
   $('in-f4').oninput = updateScoresAndSanity;
   $('in-f5').oninput = updateScoresAndSanity;
   function scheduleDraftSave() {
-    if (packImportBusy) return;
+    if (packImportBusy && localBackupBusy) return;
     if (!currentUnit) return;
     draftNeedsSave = true;
     var uid = currentUnit.id;
