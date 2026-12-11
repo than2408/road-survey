@@ -267,7 +267,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v175</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v176</div>
       </nav>
     </details>
     </div>
@@ -281,6 +281,12 @@
 <div id="multi-tab-banner" role="alert" hidden style="background:#fff7ed;color:#9a3412;border-bottom:1px solid #fb923c;padding:6px 12px;font-size:12.5px;font-weight:700;text-align:center;">⚠️ พบว่าเปิดแอปสำรวจซ้อนมากกว่า 1 แท็บ — แนะนำให้ปิดแท็บอื่นและใช้งานทีละแท็บเพื่อป้องกันข้อมูลชนกัน</div>
 
 <div class="wrap">
+  <section class="card" id="restore-recovery" hidden>
+    <strong>กู้คืนข้อมูลต่อ</strong>
+    <p class="muted" id="restore-recovery-status" role="status"></p>
+    <button type="button" class="btn btn-sec" id="btn-retry-restore">ลองกู้คืนอีกครั้ง</button>
+    <button type="button" class="btn btn-sec" id="btn-clear-restore-cache">ล้างแคชชั่วคราวแล้วลองอีกครั้ง</button>
+  </section>
   <!-- Pack Loader (shown if no embedded pack or user wants to load a new branch pack) -->
   <section class="card" id="pack-loader-card" hidden>
     <strong>📦 โหลดไฟล์ข้อมูลสาขา (.json)</strong>
@@ -921,6 +927,11 @@
     } catch (e) {
       return 'dev-local';
     }
+  }
+  function setExportingDevice(row, deviceId) {
+    if (row.deviceId && row.deviceId !== deviceId && !row.originDeviceId) row.originDeviceId = row.deviceId;
+    row.deviceId = deviceId;
+    return row;
   }
   var showDiscSalesLayer = false, showDiscRoadsLayer = false;
 
@@ -1976,6 +1987,8 @@
     var uploadedCount=0;
     for(var ui=0;ui<plan.parts.length;ui++) if(isPartDriveUploaded(plan,ui)) uploadedCount++;
     var title=document.createElement('p');planSummaryEl=title;refreshPlanSummary(plan);box.appendChild(title);
+    var downloadWarning=document.createElement('div');downloadWarning.id='photo-export-download-warning';
+    downloadWarning.className='muted';downloadWarning.setAttribute('role','status');box.appendChild(downloadWarning);
     if(typeof window!=='undefined' && typeof window.uploadExportZipToGdrive==='function'){
       var all=document.createElement('button');all.type='button';all.className='btn btn-sm export-part-btn';all.textContent=uploadedCount===plan.parts.length && plan.parts.length?'✓ อัปขึ้น Google Drive ครบ '+plan.parts.length+' ชุด':'☁️ อัปทุกชุดขึ้น Google Drive'+(uploadedCount?' (ต่อจาก '+uploadedCount+'/'+plan.parts.length+')':'');
       all.onclick=function(){return uploadAllParts(all);};box.appendChild(all);
@@ -2027,7 +2040,9 @@
         var meta=await dbRequest('photos','readonly',function(s){return s.get(photoId);});
         var thumb=meta && meta.thumbnailBlob || await thumbnail(blob);
         if(meta && !meta.thumbnailBlob){meta.thumbnailBlob=thumb;await dbRequest('photos','readwrite',function(s){return s.put(meta);});}
-        ph.thumbnailPath=tools.safePath('previews/'+hash+'.jpg');ph.thumbnailSha256=await tools.sha(thumb);if(!entries.some(function(e){return e.path===ph.thumbnailPath;}))entries.push({path:ph.thumbnailPath,blob:thumb});
+        var thumbSha=await tools.sha(thumb);
+        ph.thumbnailPath=tools.safePath('previews/'+thumbSha+'.jpg');ph.thumbnailSha256=thumbSha;
+        if(!usedPaths[ph.thumbnailPath]){usedPaths[ph.thumbnailPath]=true;entries.push({path:ph.thumbnailPath,blob:thumb});}
       }
     }
     for(var row of payload.results){
@@ -2148,7 +2163,11 @@
         savePlan(downloadPlan).catch(function(){alert('บันทึกสถานะไม่สำเร็จ ดาวน์โหลดซ้ำได้');});
         markPlanComplete(downloadPlan);
       };
-      a.onclick=markPartDone;
+      a.onclick=function(){
+        markPartDone();
+        var warning=$('photo-export-download-warning');
+        if(warning) warning.textContent='หากกดยกเลิกการบันทึกไฟล์ ให้เลือก “ส่งออกทั้งหมด” เพื่อส่งซ้ำได้';
+      };
       button.after(a);
       var shareBtn = null;
       if (typeof File === 'function' && navigator.canShare && navigator.share) {
@@ -2264,6 +2283,15 @@
     if(!db)throw Error('เปิดที่เก็บข้อมูลเพื่อทำการกู้คืนต่อไม่สำเร็จ');
     await finishPendingRestore(db);
   }
+  async function clearRestoreCaches() {
+    var keys = [];
+    for (var i = 0; i < localStorage.length; i++) {
+      var key = localStorage.key(i);
+      if (key && key.indexOf('road_mobile_team_progress_v1_') === 0) keys.push(key);
+    }
+    keys.forEach(function (key) { localStorage.removeItem(key); });
+    if (typeof caches !== 'undefined') await caches.delete('road-map-tiles-v1').catch(function () {});
+  }
   async function commitStorageChange(db, values, write) {
     if(hasPendingRestore()) throw Error('มีงานกู้คืนค้าง กรุณาเปิดแอปใหม่ก่อนเปลี่ยนข้อมูล');
     try {
@@ -2283,7 +2311,10 @@
       });
     } catch(e) {localStorage.removeItem(restoreMarker);throw e;}
     try { await finishPendingRestore(db); }
-    catch(e) { throw Error('การเปลี่ยนชุดงานยังไม่ครบ กรุณาเปิดแอปใหม่เพื่อดำเนินการต่อ: '+e.message); }
+    catch(e) {
+      if (typeof showPendingRestoreRecovery === 'function') showPendingRestoreRecovery(e);
+      throw Error('การเปลี่ยนชุดงานยังไม่ครบ กรุณาใช้ปุ่มลองกู้คืนอีกครั้ง: '+e.message);
+    }
   }
   async function prepare() {
     await mobilePhotos.restore();
@@ -2509,7 +2540,7 @@
     } finally {localBackupBusy=hasPendingRestore();jobDone();}
   }
   function hasPendingRestore(){try{return localStorage.getItem(restoreMarker)!==null;}catch(e){return false;}}
-  return {prepare,preparePart,restore,commitStorageChange,recoverPendingRestore,hasPendingRestore,reset:function(){release();plan=null;requested={};partBtns=[];}};
+  return {prepare,preparePart,restore,commitStorageChange,recoverPendingRestore,clearRestoreCaches,hasPendingRestore,reset:function(){release();plan=null;requested={};partBtns=[];}};
 })((function createLocalBackupTools(tools) {
   const format = 'mobile-survey-backup-v2';
   const hashJson = value => tools.sha(new Blob([JSON.stringify(value)]));
@@ -4157,6 +4188,7 @@
   }
 
   function saveCurrentUnit(goBack, ready, quiet) {
+    if (localBackupBusy && mobileBackup.hasPendingRestore()) return false;
     if (!currentUnit) return;
     var reviewer = ($('in-reviewer').value || '').trim();
     if (reviewer) try { localStorage.setItem(REVIEWER_KEY, reviewer); } catch (e) {}
@@ -4219,11 +4251,13 @@
         prevEdited[tk] = { state: 'cleared', at: now, reviewer: reviewer };
       }
     }
+    var deviceId = getDeviceId();
     var rec = {
       unitId: currentUnit.id,
       unitKind: villageMode ? 'village' : (salesMode ? 'sales' : 'road'),
-      deviceId: (previous && previous.originDeviceId) ? previous.originDeviceId : getDeviceId(),
-      editedByDeviceId: getDeviceId(),
+      deviceId: deviceId,
+      originDeviceId: previous && (previous.originDeviceId || (previous.deviceId !== deviceId && previous.deviceId)) || '',
+      editedByDeviceId: deviceId,
       editedFields: prevEdited,
       photoBase: currentUnit.photoBase || '',
       geometryVersion: currentUnit.gv,
@@ -4691,6 +4725,7 @@
           selectedDiscIds = changedDiscs;
         }
       }
+      var deviceId = getDeviceId();
       var items = [];
       var exportedPhotoCount = 0;
       var exportedUnitFps = {};
@@ -4717,7 +4752,7 @@
         base.code=currentUnits[uid].code || base.code || '';
         base.name=currentUnits[uid].name || base.name || '';
         if (isVillageUnit(currentUnits[uid])) base.unitKind = 'village';
-        base.deviceId = base.deviceId || getDeviceId();
+        setExportingDevice(base, deviceId);
         if (clearedPhotoUnits[uid]) {
           base.clearPhotos = true;
           base.geometryVersion = currentUnits[uid].gv;
@@ -4732,14 +4767,13 @@
         exportedUnitFps[uid] = unitFingerprints[uid];
       }
       var defaultRev = (function () { try { return localStorage.getItem(REVIEWER_KEY) || ''; } catch (e) { return ''; } })();
-      var deviceId = getDeviceId();
       var discoveryItems = [];
       var exportedDiscFps = {};
       for (var dk = 0; dk < selectedDiscIds.length; dk++) {
         var dId = selectedDiscIds[dk];
         var dCopy = Object.assign({}, discMap[dId]);
         dCopy.id = dCopy.id || dId;
-        dCopy.deviceId = dCopy.deviceId || deviceId;
+        setExportingDevice(dCopy, deviceId);
         dCopy.branchCode = dCopy.branchCode || (pack && pack.branch) || '';
         dCopy.provinceCode = dCopy.provinceCode || (pack && pack.province) || '';
         dCopy.reviewer = dCopy.reviewer || defaultRev;
@@ -6362,13 +6396,17 @@
       }
       try { res = await fetch(url, options); }
       catch (error) {
-        if (attemptTimer) clearTimeout(attemptTimer);
+        if (attemptTimer !== null) clearTimeout(attemptTimer);
         if (opts && opts.signal && opts.signal.aborted) throw error;
         if (error && (error.name === 'AbortError' || error.name === 'TimeoutError')) throw new Error('Google Drive ตอบช้าเกิน 2 นาที กรุณาลองใหม่เมื่อสัญญาณดี');
         throw error;
       }
-      if (attemptTimer) clearTimeout(attemptTimer);
-      if (expectedAccount && gdriveAccountId !== expectedAccount) {
+      var accountChanged = expectedAccount && gdriveAccountId !== expectedAccount;
+      if (attemptTimer !== null && (accountChanged || !res.ok || res.body === null || headers['X-Upload-Content-Type'])) {
+        clearTimeout(attemptTimer);
+        attemptTimer = null;
+      }
+      if (accountChanged) {
         throw new Error('บัญชี Google Drive เปลี่ยนระหว่างทำงาน กรุณาตรวจบัญชีแล้วเริ่มใหม่');
       }
       if (res.status === 401) {
@@ -6381,6 +6419,19 @@
         continue;
       }
       if (!res.ok) throw Object.assign(new Error('Google Drive ตอบกลับ ' + res.status), { status: res.status });
+      if (attemptTimer !== null) {
+        ['json', 'blob', 'text', 'arrayBuffer', 'formData', 'bytes'].forEach(function (method) {
+          var read = res[method];
+          if (typeof read !== 'function') return;
+          res[method] = async function () {
+            try { return await read.call(res); }
+            catch (error) {
+              if (options.signal.aborted) throw new Error('อ่านข้อมูลจาก Google Drive นานเกิน 2 นาที กรุณาลองใหม่เมื่อสัญญาณดี');
+              throw error;
+            } finally { clearTimeout(attemptTimer); }
+          };
+        });
+      }
       return res;
     }
     return res;
@@ -6420,7 +6471,10 @@
     var activePack=pack;
     var photoMetadata=await mobilePhotos.catalog();
     if (pack !== activePack || gdriveAccountId !== account) throw new Error('ชุดงานหรือบัญชี Drive เปลี่ยนระหว่างเตรียมสำรอง กรุณาเริ่มใหม่');
-    if(!built && !photoMetadata.length) { gdriveJsonDirty=false; return false; }
+    if (!built && !photoMetadata.length) {
+      if (pack === activePack && gdriveAccountId === account && revision === gdriveJsonRevision) gdriveJsonDirty = false;
+      return false;
+    }
     if(!built) built={json:JSON.stringify({format:'mobile-survey-backup-v1',branch:branch,province:pack.province||'',recordCount:0,surveys:{},exportedAt:new Date().toISOString()})};
     var backupPayload=JSON.parse(built.json);
     // Only list photos that already have an upload receipt. A manifest that points at
@@ -7965,6 +8019,7 @@
       return count;
     };
     function saveDiscoveries(updates) {
+      if (localBackupBusy && mobileBackup.hasPendingRestore()) return false;
       try {
         var latest = readDiscoveryBucket();
         Object.keys(updates).forEach(function(id) {
@@ -8317,7 +8372,7 @@
       var reviewer = '';
       try { reviewer = localStorage.getItem(REVIEWER_KEY) || ''; } catch (e) {}
       currentDisc.reviewer = reviewer || currentDisc.reviewer || '';
-      currentDisc.deviceId = currentDisc.deviceId || getDeviceId();
+      setExportingDevice(currentDisc, getDeviceId());
       currentDisc.branchCode = (pack && pack.branch) || currentDisc.branchCode || '';
       currentDisc.provinceCode = (pack && pack.province) || currentDisc.provinceCode || '';
       var rawPrice = ($('disc-price').value || '').trim();
@@ -8720,7 +8775,8 @@
     if ($('btn-disc-export')) $('btn-disc-export').onclick = function () {
       if (discExportBusy) return;
       if (!flushDiscoveryAutoSave()) { alert('ยังบันทึกรายการพบใหม่ที่เปิดอยู่ไม่สำเร็จ กรุณาตรวจข้อมูลก่อนส่งออก'); return; }
-      var list = Object.keys(discoveries).map(function (k) { return Object.assign({}, discoveries[k]); });
+      var exportDeviceId = getDeviceId();
+      var list = Object.keys(discoveries).map(function (k) { return setExportingDevice(Object.assign({}, discoveries[k]), exportDeviceId); });
       if (!list.length) { alert('ยังไม่มีรายการพบใหม่หน้างานให้ส่งออก'); return; }
       discExportBusy = true;
       window.__discExportBusy = true;
@@ -8761,7 +8817,8 @@
             req.onerror = function () { resolve(d); };
           });
         });
-        return Promise.all(tasks).then(function (outList) {
+        return Promise.all(tasks).then(async function (outList) {
+          var identity = await nextExportIdentity(exportDeviceId);
           var MAX_PART_CHARS = 24 * 1024 * 1024;
           var chunks = [[]], curChars = 0;
           for (var ci = 0; ci < outList.length; ci++) {
@@ -8791,7 +8848,9 @@
               schemaVersion: 1,
               part: idx + 1,
               totalParts: chunks.length,
-              deviceId: getDeviceId(),
+              deviceId: exportDeviceId,
+              exportId: identity.exportId,
+              sourceRevision: identity.sourceRevision,
               branch: (pack && pack.branch) || '',
               province: (pack && pack.province) || '',
               reviewer: rev,
@@ -8998,14 +9057,33 @@
     renderList();
   }
   }
+  function showPendingRestoreRecovery(error) {
+    localBackupBusy = true;
+    var panel = $('restore-recovery'), status = $('restore-recovery-status');
+    var retry = $('btn-retry-restore'), clear = $('btn-clear-restore-cache');
+    panel.hidden = false;
+    status.textContent = 'ข้อมูลที่รอกู้ยังอยู่ในเครื่อง ลองเพิ่มพื้นที่ว่างหรือล้างแคชชั่วคราวแล้วลองอีกครั้ง · ' + error.message;
+    retry.disabled = clear.disabled = false;
+    async function resume(clearCache) {
+      if (clearCache && !window.confirm('ล้างเฉพาะแคชแผนที่และข้อมูลความคืบหน้าทีมที่โหลดมาจากระบบหลัก แล้วลองกู้คืนอีกครั้งหรือไม่?')) return;
+      retry.disabled = clear.disabled = true;
+      status.textContent = 'กำลังกู้คืนข้อมูลต่อ…';
+      try {
+        if (clearCache) await mobileBackup.clearRestoreCaches();
+        await mobileBackup.recoverPendingRestore();
+        window.location.reload();
+      } catch (failure) { showPendingRestoreRecovery(failure); }
+    }
+    retry.onclick = function () { void resume(false); };
+    clear.onclick = function () { void resume(true); };
+    if (typeof panel.scrollIntoView === 'function') panel.scrollIntoView({ block: 'start' });
+  }
   if (mobileBackup.hasPendingRestore()) {
     localBackupBusy = true;
     mobileBackup.recoverPendingRestore().then(function () {
       localBackupBusy = false;
       bootSurvey();
-    }).catch(function (error) {
-      alert('กู้คืนข้อมูลที่ค้างยังไม่สำเร็จ กรุณาเพิ่มพื้นที่ว่างแล้วเปิดแอปใหม่: ' + error.message);
-    });
+    }).catch(showPendingRestoreRecovery);
   } else {
     bootSurvey();
   }
