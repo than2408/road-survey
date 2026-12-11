@@ -282,7 +282,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v182</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v183</div>
       </nav>
     </details>
     </div>
@@ -1320,6 +1320,8 @@
     if (!companionPack) return false;
     if (!flushAutoSave()) { alert('ยังบันทึกฟอร์มปัจจุบันไม่สำเร็จ กรุณาตรวจข้อมูลก่อนสลับงาน'); return false; }
     if (mobilePhotos.isBusy()) { alert('กรุณารอให้เก็บภาพหรือเตรียมชุดส่งออกเสร็จก่อนสลับงาน'); return false; }
+    try { readPackSurveys(pack); readPackSurveys(companionPack); }
+    catch(e) { alert(e.message); return false; }
     var prevPack = pack;
     pack = companionPack;
     companionPack = prevPack;
@@ -2651,6 +2653,8 @@
   return {prepare,preparePart,restore,commitStorageChange,recoverPendingRestore,clearRestoreCaches,hasPendingRestore,reset:function(){release();plan=null;requested={};partBtns=[];}};
 })((function createLocalBackupTools(tools) {
   const format = 'mobile-survey-backup-v2';
+  const multipartFormat = 'mobile-survey-backup-v3';
+  const dataChunkBytes = 4 * 1024 * 1024;
   const hashJson = value => tools.sha(new Blob([JSON.stringify(value)]));
   function allUnitsOf(p) {
     if (!p) return [];
@@ -2687,12 +2691,25 @@
     validateData(data);
     const snapshot = JSON.parse(JSON.stringify(data));
     const dataHash = await hashJson(snapshot);
-    const snapshotBytes = new Blob([JSON.stringify(snapshot)]).size;
+    const snapshotText = JSON.stringify(snapshot);
+    const snapshotBytes = new Blob([snapshotText]).size;
     const part1Overhead = snapshotBytes + 256 * 1024;
     const nextOverhead = 64 * 1024;
-    if (part1Overhead > tools.MAX_PHOTO) throw Error('ข้อมูลชุดงานใหญ่เกินขนาดสำรองที่รองรับ');
+    const multipartData = part1Overhead > tools.MAX_PHOTO;
     const limit = Math.min(options.partBytes || tools.MAX_PART, tools.MAX_PART);
-    const parts = [[]]; let bytes = part1Overhead; let manifestBytes = snapshotBytes + 4096; const ids = new Set();
+    const dataChunks = [];
+    if (multipartData) {
+      const encoded = new TextEncoder().encode(snapshotText);
+      for (let offset = 0; offset < encoded.length; offset += dataChunkBytes) {
+        const blob = new Blob([encoded.slice(offset, offset + dataChunkBytes)]);
+        dataChunks.push({ blob, sha256: await tools.sha(blob) });
+      }
+    }
+    const parts = multipartData ? dataChunks.map(() => []) : [[]];
+    if (multipartData && photos.length) parts.push([]);
+    let bytes = multipartData ? nextOverhead : part1Overhead;
+    let manifestBytes = multipartData ? 4096 : snapshotBytes + 4096;
+    const ids = new Set();
     for (const photo of photos) {
       if (!photo.id || ids.has(photo.id) || !Number.isInteger(photo.bytes) || photo.bytes < 1 || photo.bytes > tools.MAX_PHOTO) throw Error('ข้อมูลภาพไม่ครบหรือซ้ำ: ' + photo.filename);
       ids.add(photo.id);
@@ -2717,7 +2734,7 @@
     bytesId[8] = (bytesId[8] & 63) | 128;
     const hex = [...bytesId].map(byte => byte.toString(16).padStart(2, '0')).join('');
     const id = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
-    return { id, data:snapshot, dataHash, parts, photoCount:photos.length };
+    return { id, data:snapshot, dataHash, dataChunks, snapshotBytes, parts, photoCount:photos.length };
   }
   async function build(plan, index, original, progress = () => {}) {
     if (!plan.parts[index]) throw Error('ไม่พบ ZIP ชุดที่เลือก');
@@ -2734,9 +2751,20 @@
       photos.push(Object.assign({}, photo, {path, sha256, originalSha256:sha256, mime}));
       entries.push({path, blob});
     }
-    const manifest = {format, schemaVersion:2, backupId:plan.id, part:index+1, total:plan.parts.length,
+    const multipartData = Boolean(plan.dataChunks && plan.dataChunks.length);
+    const manifest = {format:multipartData ? multipartFormat : format, schemaVersion:multipartData ? 3 : 2,
+      backupId:plan.id, part:index+1, total:plan.parts.length,
       totalPhotoCount:plan.photoCount, photoCount:photos.length, dataHash:plan.dataHash, photos};
-    if (index === 0) manifest.data = plan.data;
+    if (multipartData) {
+      manifest.dataParts=plan.dataChunks.length;
+      manifest.dataBytes=plan.snapshotBytes;
+      if (index < plan.dataChunks.length) {
+        const chunk=plan.dataChunks[index];
+        manifest.dataPartBytes=chunk.blob.size;
+        manifest.dataPartHash=chunk.sha256;
+        entries.unshift({path:'snapshot.bin',blob:chunk.blob});
+      }
+    } else if (index === 0) manifest.data = plan.data;
     const manifestBlob = new Blob([JSON.stringify(manifest)],{type:'application/json'});
     if (manifestBlob.size > tools.MAX_PHOTO) throw Error('ข้อมูล JSON ในชุดสำรองใหญ่เกิน 25 MiB ที่รองรับ');
     entries.unshift({path:'survey.json', blob:manifestBlob});
@@ -2754,11 +2782,19 @@
       if (!surveyEntry) throw Error('ไม่พบไฟล์ survey.json ใน ZIP สำรอง');
       const manifest = JSON.parse(await (await surveyEntry.verify()).text());
       if (options.phase) options.phase('manifest', fileIndex + 1, files.length);
-      if (manifest.format !== format || manifest.schemaVersion !== 2 || !Array.isArray(manifest.photos) ||
+      if (!((manifest.format === format && manifest.schemaVersion === 2) ||
+            (manifest.format === multipartFormat && manifest.schemaVersion === 3)) || !Array.isArray(manifest.photos) ||
           !/^[a-f0-9-]{36}$/i.test(manifest.backupId || '') || !Number.isInteger(manifest.total) || manifest.total < 1 || manifest.total > 10000 ||
           !Number.isInteger(manifest.part) || manifest.part < 1 || manifest.part > manifest.total ||
           !Number.isInteger(manifest.totalPhotoCount) || manifest.totalPhotoCount < 0 || manifest.photoCount !== manifest.photos.length) throw Error('รูปแบบ ZIP สำรองไม่ถูกต้อง');
-      if (manifest.data !== undefined) {
+      if (manifest.format === multipartFormat) {
+        if (manifest.data !== undefined || !Number.isInteger(manifest.dataParts) || manifest.dataParts < 1 || manifest.dataParts > manifest.total ||
+            !Number.isInteger(manifest.dataBytes) || manifest.dataBytes < 1 ||
+            (manifest.part <= manifest.dataParts && (!Number.isInteger(manifest.dataPartBytes) || manifest.dataPartBytes < 1 ||
+              manifest.dataPartBytes > dataChunkBytes || !/^[a-f0-9]{64}$/.test(manifest.dataPartHash || ''))) ||
+            (manifest.part > manifest.dataParts && (manifest.dataPartBytes !== undefined || manifest.dataPartHash !== undefined)))
+          throw Error('บัญชีข้อมูล JSON แบบหลายชุดไม่ถูกต้อง');
+      } else if (manifest.data !== undefined) {
         validateData(manifest.data);
         if (await hashJson(manifest.data) !== manifest.dataHash) throw Error('ข้อมูล JSON ใน ZIP เสีย');
         if (manifest.part === 1 || !dataManifest) dataManifest = manifest;
@@ -2766,18 +2802,40 @@
         throw Error('ไม่พบข้อมูลหลักใน ZIP ชุดที่ 1');
       }
       if (!first) first = manifest;
-      if (manifest.backupId !== first.backupId || manifest.total !== first.total || manifest.dataHash !== first.dataHash || manifest.totalPhotoCount !== first.totalPhotoCount) throw Error('เลือก ZIP คนละรอบสำรองปนกัน');
+      if (manifest.backupId !== first.backupId || manifest.total !== first.total || manifest.dataHash !== first.dataHash ||
+          manifest.totalPhotoCount !== first.totalPhotoCount || manifest.format !== first.format ||
+          (manifest.format === multipartFormat && (manifest.dataParts !== first.dataParts || manifest.dataBytes !== first.dataBytes)))
+        throw Error('เลือก ZIP คนละรอบสำรองปนกัน');
       if (parts.has(manifest.part)) throw Error('เลือก ZIP ชุดเดียวกันซ้ำ');
       parts.add(manifest.part);
       parsedParts.push({ manifest, entries });
     }
     if (parts.size !== first.total) throw Error('ZIP ยังไม่ครบ: เลือกมา ' + parts.size + '/' + first.total + ' ชุด กรุณาเลือกให้ครบพร้อมกัน');
-    if (!dataManifest || !dataManifest.data) throw Error('ไม่พบข้อมูลหลักใน ZIP ชุดที่ 1');
-    const {branch, units, discoveryIds} = validateData(dataManifest.data);
     parsedParts.sort((a, b) => a.manifest.part - b.manifest.part);
+    let data;
+    if (first.format === multipartFormat) {
+      const chunks=[];
+      for (const {manifest,entries} of parsedParts) {
+        if (manifest.part > first.dataParts) continue;
+        const entry=entries.get('snapshot.bin');
+        if (!entry || entry.blob.size !== manifest.dataPartBytes) throw Error('ข้อมูล JSON ใน ZIP ขาดหรือขนาดผิด');
+        const blob=await entry.verify();
+        if (await tools.sha(blob) !== manifest.dataPartHash) throw Error('ข้อมูล JSON ใน ZIP เสีย');
+        chunks.push(blob);
+      }
+      const complete=new Blob(chunks);
+      if (complete.size !== first.dataBytes || await tools.sha(complete) !== first.dataHash) throw Error('ข้อมูล JSON ใน ZIP ไม่ครบหรือ hash ไม่ตรง');
+      try { data=JSON.parse(await complete.text()); }
+      catch { throw Error('ข้อมูล JSON ใน ZIP อ่านไม่ได้'); }
+    } else {
+      if (!dataManifest || !dataManifest.data) throw Error('ไม่พบข้อมูลหลักใน ZIP ชุดที่ 1');
+      data=dataManifest.data;
+    }
+    const {branch, units, discoveryIds} = validateData(data);
     if (options.phase) options.phase('photos', 0, first.totalPhotoCount);
     for (const { manifest, entries } of parsedParts) {
       const used = new Set(['survey.json']);
+      if (first.format === multipartFormat && manifest.part <= first.dataParts) used.add('snapshot.bin');
       for (const photo of manifest.photos) {
         if (!photo || typeof photo.id !== 'string' || photoIds.has(photo.id) || (!units.has(photo.unitId) && !discoveryIds.has(photo.unitId)) ||
             (photo.branch && photo.branch !== branch) || typeof photo.filename !== 'string' || !photo.filename ||
@@ -2797,7 +2855,7 @@
       if (entries.size !== used.size) throw Error('ZIP มีไฟล์นอกบัญชีสำรอง');
     }
     if (photoCount !== first.totalPhotoCount) throw Error('จำนวนภาพไม่ครบตามบัญชีสำรอง');
-    return {data:dataManifest.data, photos, photoCount, backupId:first.backupId, dataHash:first.dataHash, total:first.total};
+    return {data, photos, photoCount, backupId:first.backupId, dataHash:first.dataHash, total:first.total};
   }
   return {plan, build, inspect};
 })(fieldBundleTools));
@@ -3067,21 +3125,39 @@
   function surveyKey() {
     return SURVEY_PREFIX + (pack ? (pack.province + '_' + pack.branch) : 'default');
   }
+  var surveyReadFailure = null;
   function readPackSurveys(p) {
     var result = {}, scope=scopeOf(p);
     var keys = [SURVEY_PREFIX + p.province + '_' + p.branch];
     if (scope) keys = [SURVEY_PREFIX + '_' + scope.branch, SURVEY_PREFIX + scope.province + '_' + scope.branch].concat(keys);
     keys.forEach(function(key) {
-      try { var values=JSON.parse(localStorage.getItem(key) || '{}');
+      try { var raw=localStorage.getItem(key);
+        if (raw === null) return;
+        var values=JSON.parse(raw);
+        if (!values || typeof values !== 'object' || Array.isArray(values)) throw Error('รูปแบบข้อมูลไม่ถูกต้อง');
         Object.keys(values).forEach(function(id) {
           var old=result[id], next=values[id];
           if (next && (!old || String(next.updatedAt || next.surveyedAt || '') >= String(old.updatedAt || old.surveyedAt || ''))) result[id]=next;
         });
-      } catch(e) {}
+      } catch(e) {
+        surveyReadFailure=Error('อ่านข้อมูลสำรวจเดิมไม่ได้ ('+key+'): '+e.message+' กรุณาเก็บข้อมูลในเครื่องไว้เพื่อตรวจสอบ ห้ามสำรองหรือส่งออกชุดที่ไม่ครบ');
+        throw surveyReadFailure;
+      }
     });
     return result;
   }
-  function loadSurveys() { surveys = pack ? readPackSurveys(pack) : {}; companionSurveyCache=companionPack?readPackSurveys(companionPack):{};companionUnitSet=new Set(companionPack?allUnitsInPack(companionPack):[]); }
+  function loadSurveys() {
+    try {
+      var primary=pack ? readPackSurveys(pack) : {};
+      var secondary=companionPack ? readPackSurveys(companionPack) : {};
+      surveys=primary;companionSurveyCache=secondary;
+      surveyReadFailure=null;
+    } catch(e) {
+      surveys={};companionSurveyCache={};
+      alert(e.message);
+    }
+    companionUnitSet=new Set(companionPack?allUnitsInPack(companionPack):[]);
+  }
   function readSurveyBucket() {
     var stored = JSON.parse(localStorage.getItem(surveyKey()) || '{}');
     if (!stored || typeof stored !== 'object' || Array.isArray(stored)) throw Error('อ่านข้อมูลสำรวจเดิมไม่ได้');
@@ -4839,6 +4915,11 @@
     if (!flushAutoSave()) { alert('ยังบันทึกฟอร์มปัจจุบันไม่สำเร็จ กรุณาตรวจข้อมูลก่อนส่งออก'); return; }
     if (!pack || !pack.units) { alert('กรุณาโหลดชุดสำรวจปัจจุบันก่อนส่งออก'); return; }
     var activePack = pack;
+    var exportSurveys, allBranchDiscSnapshot;
+    try {
+      exportSurveys=readPackSurveys(activePack);
+      allBranchDiscSnapshot=typeof getDiscoveriesSnapshot === 'function' ? getDiscoveriesSnapshot() : {};
+    } catch(e) { alert('ส่งออกไม่ได้: '+e.message); return; }
     var forceFullExport = forceFull === true;
     getAllPhotos(async function (allPhotos, photoReadFailed) {
       if (photoReadFailed) {
@@ -4849,7 +4930,6 @@
         alert('ชุดสำรวจเปลี่ยนระหว่างอ่านภาพ กรุณาเริ่มส่งออกอีกครั้ง');
         return;
       }
-      var exportSurveys = readPackSurveys(activePack);
       var photosByUnit = {};
       var photoUnits = {};
       var includedPhotoCount = 0;
@@ -4860,7 +4940,6 @@
       if (companionPack) {
         allUnitsInPack(companionPack).forEach(function (cu) { if (cu && cu.id) companionUnitIds[cu.id] = cu; });
       }
-      var allBranchDiscSnapshot = typeof getDiscoveriesSnapshot === 'function' ? getDiscoveriesSnapshot() : {};
       var allBranchDiscMap = {};
       Object.keys(allBranchDiscSnapshot).forEach(function (did) {
         var dRec = allBranchDiscSnapshot[did];
@@ -6181,11 +6260,23 @@
       if (badge) badge.hidden = true;
       return;
     }
+    var snapshot;
+    try {
+      if (surveyReadFailure) throw surveyReadFailure;
+      snapshot=getDiscoveriesSnapshot();
+    } catch(e) {
+      if (bar) bar.hidden=false;
+      if (badge) badge.hidden=false;
+      if (badgeCount) badgeCount.textContent='!';
+      if (txt) txt.textContent='ข้อมูลในเครื่องอ่านไม่ได้ กรุณาเก็บข้อมูลเดิมไว้และตรวจสอบก่อนสำรองหรือส่งออก';
+      if (st) st.textContent='⚠️ ข้อมูลอ่านไม่ได้ · สถานะสำรองยังยืนยันไม่ได้: '+e.message;
+      return;
+    }
     refreshFieldCapacityWarning();
     var lastIso = '';
     try { lastIso = localStorage.getItem(backupKey()) || ''; } catch (e) {}
     var lastMs = lastIso ? Date.parse(lastIso) : 0;
-    var allRecs = Object.assign({}, companionSurveyCache || {}, surveys || {}, getDiscoveriesSnapshot());
+    var allRecs = Object.assign({}, companionSurveyCache || {}, surveys || {}, snapshot);
     var totalSaved = 0, unsaved = 0;
     for (var id in allRecs) {
       var r = allRecs[id];
@@ -8239,15 +8330,22 @@
       discoveries = {};
       try {
         discoveries = readDiscoveryBucket();
-      } catch (e) {}
+        discoveryReadFailure = null;
+      } catch (e) {
+        discoveryReadFailure = e;
+        alert('อ่านรายการพบใหม่เดิมไม่ได้ กรุณาเก็บข้อมูลในเครื่องไว้เพื่อตรวจสอบ ห้ามสำรองหรือส่งออกชุดที่ไม่ครบ: '+e.message);
+      }
       renderDiscoveryList();
+      refreshBackupReminder();
     }
+    var discoveryReadFailure = null;
     function readDiscoveryBucket() {
       var parsed = JSON.parse(localStorage.getItem(discStorageKey()) || '{}');
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw Error('อ่านรายการพบใหม่เดิมไม่ได้');
       return parsed;
     }
     getDiscoveriesSnapshot = function () {
+      if (discoveryReadFailure) throw Error('อ่านรายการพบใหม่เดิมไม่ได้ กรุณาตรวจข้อมูลในเครื่องก่อนสำรองหรือส่งออก: '+discoveryReadFailure.message);
       var out = {};
       Object.keys(discoveries).forEach(function (k) { out[k] = Object.assign({}, discoveries[k]); });
       return out;
@@ -8323,6 +8421,7 @@
         });
         localStorage.setItem(discStorageKey(), JSON.stringify(latest));
         discoveries = latest;
+        discoveryReadFailure = null;
         scheduleGdriveJsonSync();
         return true;
       } catch (e) {
