@@ -244,6 +244,7 @@
         <textarea id="team-invite" rows="3" autocomplete="off" spellcheck="false"></textarea>
         <button type="button" class="btn btn-sec" id="btn-team-join">เข้าทีมจากรหัส</button>
         <button type="button" class="btn btn-sec" id="btn-team-share">ส่งรหัสเข้าทีมให้เพื่อน</button>
+        <button type="button" class="btn btn-sec" id="btn-team-leave" hidden>ออกจากทีม / หยุดเชื่อมต่อ</button>
       </details>
       <div id="team-live-status" class="muted" role="status" aria-live="polite"></div>
       <div id="gps-status" class="muted" style="margin-top:8px;">กดปุ่ม GPS เพื่อแสดงตำแหน่งคุณบนแผนที่และเรียงถนนใกล้ตัว</div>
@@ -280,7 +281,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v177</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v178</div>
       </nav>
     </details>
     </div>
@@ -2761,9 +2762,12 @@
     var row = teamRow(currentUnit);
     $('team-unit-status').textContent = teamLabel(currentUnit) || (teamClient.connected() ? 'ยังไม่มีผู้รับงานหน่วยนี้' : 'ยังยืนยันสถานะล่าสุดกับทีมไม่ได้');
     $('btn-team-release').hidden = !row || row.status === 'available' || row.device !== getDeviceId();
-    $('btn-team-claim').disabled = teamClient.pending(teamUnitKey(currentUnit)) ||
-      Boolean(row && row.status !== 'available' && row.device !== getDeviceId());
-    $('btn-team-claim').textContent = row && row.status === 'done' && row.device === getDeviceId() ? 'เปิดงานของฉันทำต่อ' : 'รับงานหน่วยนี้';
+    var otherWorking = Boolean(row && row.status === 'working' && row.device !== getDeviceId());
+    var otherDone = Boolean(row && row.status === 'done' && row.device !== getDeviceId());
+    $('btn-team-claim').disabled = teamClient.pending(teamUnitKey(currentUnit)) || otherDone;
+    $('btn-team-claim').textContent = otherWorking
+      ? ('รับงานต่อแทน ' + row.reviewer)
+      : (row && row.status === 'done' && row.device === getDeviceId() ? 'เปิดงานของฉันทำต่อ' : 'รับงานหน่วยนี้');
   }
   function refreshTeamUi(message) {
     if ($('team-live-status')) $('team-live-status').textContent = message;
@@ -2788,6 +2792,7 @@
       $('team-round').value = next.round;
       $('team-invite').value = 'roadteam1.' + btoa(JSON.stringify(next));
     }
+    if ($('btn-team-leave')) $('btn-team-leave').hidden = !next;
     renderTeamUnit();
   }
   async function validateTeamConfig(data) {
@@ -3129,7 +3134,9 @@
           key.indexOf('road_mobile_last_backup_v1_') === 0 ||
           key.indexOf('road_mobile_export_ledger_v1_') === 0 ||
           key.indexOf('road_mobile_photo_dirty_v1_') === 0 ||
+          key === TEAM_CONFIG_KEY ||
           key.indexOf('road_mobile_team_progress_v1_') === 0 ||
+          key.indexOf('road_mobile_team_live_v1_') === 0 ||
           key.indexOf(GDRIVE_SYNCED_PHOTOS_KEY) === 0) changes[key] = null;
     }
     changes[PACK_STATE_KEY] = JSON.stringify(state);
@@ -7961,7 +7968,10 @@
       if (v && $('reviewer-prompt-card')) $('reviewer-prompt-card').hidden = true;
     };
     $('in-reviewer').addEventListener('input', persistReviewer);
-    $('in-reviewer').addEventListener('change', persistReviewer);
+    $('in-reviewer').addEventListener('change', function () {
+      persistReviewer();
+      if (teamConfig && teamClient) teamClient.resume();
+    });
   }
   if ($('btn-reviewer-confirm')) $('btn-reviewer-confirm').onclick = function () {
     var v = ($('in-reviewer-prompt') ? $('in-reviewer-prompt').value : '').trim();
@@ -9215,7 +9225,7 @@
   }
   teamClient = (function createMobileTeamClient(options) {
   var config = null, rows = Object.create(null), queue = [], socket = null;
-  var timer = null, watchdog = null, heartbeat = null, generation = 0, retry = 1000, ready = false, sending = false;
+  var timer = null, watchdog = null, heartbeat = null, generation = 0, retry = 1000, ready = false, sending = false, maxSeq = 0;
   var message = 'ยังไม่ได้เชื่อมต่อทีม', storageKey = '';
   function notify() { options.changed(message); }
   function persist(nextQueue) {
@@ -9223,14 +9233,16 @@
     queue = nextQueue;
   }
   function cache(changedRows) {
-    if (!options.cacheRows) return;
+    if (!options.cacheRows || !changedRows || !changedRows.length) return;
     options.cacheRows(storageKey, changedRows).catch(function () {
       message = 'รับสถานะทีมแล้ว แต่เก็บสถานะออฟไลน์ไม่ได้ กรุณาตรวจพื้นที่ว่าง';
       notify();
     });
   }
   function accept(row) {
-    if (row && (!rows[row.unit_key] || row.version >= rows[row.unit_key].version)) rows[row.unit_key] = row;
+    if (!row) return;
+    if (!rows[row.unit_key] || row.version >= rows[row.unit_key].version) rows[row.unit_key] = row;
+    if (Number.isSafeInteger(row.seq) && row.seq > maxSeq) maxSeq = row.seq;
   }
   function drain() {
     if (!ready || sending || !queue.length) return;
@@ -9251,15 +9263,22 @@
       message = config ? 'ออฟไลน์ · แสดงสถานะทีมล่าสุด งานใหม่รอยืนยัน' : 'ยังไม่ได้เชื่อมต่อทีม';
       notify(); return;
     }
+    var rev = options.reviewer ? String(options.reviewer() || '').trim() : '';
+    if (!rev) {
+      message = 'กรุณาระบุชื่อผู้สำรวจเพื่อเชื่อมต่อทีม';
+      notify(); return;
+    }
     var epoch = generation;
     message = 'กำลังเชื่อมต่อทีม…'; notify();
     var url = new URL(config.endpoint);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     url.pathname = '/team';
-    url.search = new URLSearchParams({
+    var params = {
       room: config.room, branch: config.branch, round: config.round,
-      device: options.device(), reviewer: options.reviewer()
-    }).toString();
+      device: options.device(), reviewer: rev
+    };
+    if (maxSeq > 0) params.since = String(maxSeq);
+    url.search = new URLSearchParams(params).toString();
     var current = options.openSocket(url.href, ['road-team-v1', 'key.' + config.secret]);
     socket = current;
     current.onmessage = function (event) {
@@ -9269,7 +9288,8 @@
         if (data.type === 'snapshot') {
           options.cancel(watchdog);
           options.cancel(heartbeat);
-          rows = Object.create(null);
+          if (!data.delta) { rows = Object.create(null); maxSeq = 0; }
+          if (Number.isSafeInteger(data.maxSeq) && data.maxSeq > maxSeq) maxSeq = data.maxSeq;
           data.rows.forEach(accept);
           cache(data.rows);
           ready = true; sending = false; retry = 1000;
@@ -9293,7 +9313,10 @@
           if (data.row) cache([data.row]);
           if (queue[0] && queue[0].eventId === data.eventId) {
             options.cancel(watchdog);
-            persist(queue.slice(1)); sending = false;
+            var failedKey = queue[0].key;
+            var remaining = queue.slice(1);
+            if (!data.ok) remaining = remaining.filter(function (item) { return item.key !== failedKey; });
+            persist(remaining); sending = false;
             if (!data.ok) options.conflict(data.error, data.row);
           }
         } else if (data.type === 'error') {
@@ -9327,7 +9350,7 @@
     if (previous) previous.close();
   }
   function configure(next) {
-    stop(); config = next; rows = Object.create(null); queue = [];
+    stop(); config = next; rows = Object.create(null); queue = []; maxSeq = 0;
     if (!config) { message = 'ยังไม่ได้เชื่อมต่อทีม'; notify(); return; }
     storageKey = 'road_mobile_team_live_v1_' + config.room + '_' + config.branch + '_' + config.round;
     var stored = JSON.parse(options.storage.getItem(storageKey) || 'null');
@@ -9402,8 +9425,19 @@
   $('btn-team-claim').onclick = function () {
     if (!currentUnit || !teamConfig) return;
     var row = teamRow(currentUnit);
+    if (row && row.status === 'working' && row.device !== getDeviceId()) {
+      if (!window.confirm('หน่วยนี้ ' + row.reviewer + ' รับงานค้างอยู่ ต้องการรับงานต่อแทน (เช่น เครื่องเพื่อนแบตหมดหรือเปลี่ยนคนสำรวจ) ใช่หรือไม่?')) return;
+      try { teamClient.enqueue(teamUnitKey(currentUnit), 'takeover'); } catch (e) { alert(e.message); }
+      return;
+    }
     if (row && row.status === 'done' && !window.confirm('เปิดงานที่สำรวจเสร็จแล้วเพื่อทำต่อหรือไม่?')) return;
     try { teamClient.enqueue(teamUnitKey(currentUnit), 'claim'); } catch (e) { alert(e.message); }
+  };
+  if ($('btn-team-leave')) $('btn-team-leave').onclick = function () {
+    if (!teamConfig || !window.confirm('ออกจากทีมสำรวจออนไลน์ในเครื่องนี้หรือไม่? ข้อมูลสำรวจและภาพในเครื่องจะยังอยู่ครบ')) return;
+    try { localStorage.removeItem(TEAM_CONFIG_KEY); } catch (e) {}
+    if ($('team-invite')) $('team-invite').value = '';
+    applyTeamConfig();
   };
   $('btn-team-share').onclick = async function () {
     if (!teamConfig) { alert('กรุณาสร้างทีมหรือเข้าทีมก่อน'); return; }
