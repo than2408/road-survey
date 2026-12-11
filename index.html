@@ -233,6 +233,19 @@
         <input type="file" id="team-progress-input" accept=".json,application/json" hidden />
       </div>
       <div id="team-progress-mobile-status" class="muted" style="margin-top:4px;"></div>
+      <details style="margin-top:10px">
+        <summary>👥 ทีมสำรวจออนไลน์</summary>
+        <label for="team-service-url">ที่อยู่บริการทีม</label>
+        <input id="team-service-url" type="url" value="https://road-survey-team.than2408.workers.dev" />
+        <label for="team-round">รอบงานร่วมกัน</label>
+        <input id="team-round" maxlength="40" placeholder="เช่น 2570" />
+        <button type="button" class="btn btn-sec" id="btn-team-create">สร้างทีมสำหรับสาขานี้</button>
+        <label for="team-invite">รหัสเข้าทีม (ส่งให้เพื่อนผ่าน LINE ได้)</label>
+        <textarea id="team-invite" rows="3" autocomplete="off" spellcheck="false"></textarea>
+        <button type="button" class="btn btn-sec" id="btn-team-join">เข้าทีมจากรหัส</button>
+        <button type="button" class="btn btn-sec" id="btn-team-share">ส่งรหัสเข้าทีมให้เพื่อน</button>
+      </details>
+      <div id="team-live-status" class="muted" role="status" aria-live="polite"></div>
       <div id="gps-status" class="muted" style="margin-top:8px;">กดปุ่ม GPS เพื่อแสดงตำแหน่งคุณบนแผนที่และเรียงถนนใกล้ตัว</div>
     </div>
 
@@ -267,7 +280,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v176</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v177</div>
       </nav>
     </details>
     </div>
@@ -668,6 +681,11 @@
 
       <div id="f-gps-info" class="muted" style="margin-top:8px;"></div>
       <div id="f-save-msg" class="ok-box" hidden></div>
+      <div id="team-unit-panel" class="card" hidden>
+        <div id="team-unit-status" role="status" aria-live="polite"></div>
+        <button type="button" class="btn btn-sec" id="btn-team-claim">รับงานหน่วยนี้</button>
+        <button type="button" class="btn btn-sec" id="btn-team-release" hidden>คืนงานให้ทีม</button>
+      </div>
 
       <div class="sticky-save">
         <div class="sticky-save-row">
@@ -2690,6 +2708,110 @@
 })(fieldBundleTools));
   var photoDbPromise = null;
   var photoCountsByUnit = {};
+  var teamClient = null, teamConfig = null, teamRenderTimer = null;
+  var TEAM_CONFIG_KEY = 'road_mobile_team_connection_v1';
+  function teamCacheRows(scope, changedRows) {
+    return openPhotoDb().then(function (db) {
+      if (!db) throw Error('เปิดที่เก็บสถานะทีมไม่ได้');
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction('exports', 'readwrite'), store = tx.objectStore('exports');
+        changedRows.forEach(function (row) { store.put({ id: 'team-cache:' + scope + ':' + row.unit_key, row: row }); });
+        tx.oncomplete = resolve;
+        tx.onerror = tx.onabort = function () { reject(tx.error); };
+      });
+    });
+  }
+  function loadTeamCacheRows(scope) {
+    return openPhotoDb().then(function (db) {
+      if (!db) return [];
+      return new Promise(function (resolve, reject) {
+        var prefix = 'team-cache:' + scope + ':', rows = [];
+        var tx = db.transaction('exports', 'readonly');
+        var request = tx.objectStore('exports').openCursor(IDBKeyRange.bound(prefix, prefix + '\uffff'));
+        request.onsuccess = function () {
+          var cursor = request.result;
+          if (!cursor) return;
+          if (cursor.value.row) rows.push(cursor.value.row);
+          cursor.continue();
+        };
+        tx.oncomplete = function () { resolve(rows); };
+        tx.onerror = tx.onabort = function () { reject(tx.error); };
+      });
+    });
+  }
+  function teamUnitKey(u) {
+    return (u.sales ? 'sales' : (isVillageUnit(u) ? 'village' : 'road')) + '|' + encodeURIComponent(u.id) + '|' + (u.gh || String(u.gv || 1));
+  }
+  function teamRow(u) { return teamClient && u ? teamClient.row(teamUnitKey(u)) : null; }
+  function teamLabel(u) {
+    var row = teamRow(u), text = '';
+    if (row && row.status !== 'available') {
+      text = row.reviewer + (row.status === 'done' ? ' สำรวจแล้ว' : ' กำลังสำรวจ');
+      text += ' · ' + new Date(row.updated_at).toLocaleTimeString('th-TH', {hour:'2-digit',minute:'2-digit'});
+    }
+    if (teamClient && teamClient.pending(teamUnitKey(u))) text += (text ? ' · ' : '') + 'รอยืนยันจากทีม';
+    else if (text && !teamClient.connected()) text += ' · สถานะล่าสุดขณะออฟไลน์';
+    return text;
+  }
+  function renderTeamUnit() {
+    var panel = $('team-unit-panel');
+    if (!panel) return;
+    panel.hidden = !teamConfig || !currentUnit;
+    if (panel.hidden) return;
+    var row = teamRow(currentUnit);
+    $('team-unit-status').textContent = teamLabel(currentUnit) || (teamClient.connected() ? 'ยังไม่มีผู้รับงานหน่วยนี้' : 'ยังยืนยันสถานะล่าสุดกับทีมไม่ได้');
+    $('btn-team-release').hidden = !row || row.status === 'available' || row.device !== getDeviceId();
+    $('btn-team-claim').disabled = teamClient.pending(teamUnitKey(currentUnit)) ||
+      Boolean(row && row.status !== 'available' && row.device !== getDeviceId());
+    $('btn-team-claim').textContent = row && row.status === 'done' && row.device === getDeviceId() ? 'เปิดงานของฉันทำต่อ' : 'รับงานหน่วยนี้';
+  }
+  function refreshTeamUi(message) {
+    if ($('team-live-status')) $('team-live-status').textContent = message;
+    renderTeamUnit();
+    if (teamRenderTimer) return;
+    teamRenderTimer = setTimeout(function update() {
+      if (mapInteracting) { teamRenderTimer = setTimeout(update, 250); return; }
+      teamRenderTimer = null;
+      renderList(); scheduleOverviewMap();
+    }, 150);
+  }
+  function applyTeamConfig() {
+    if (!teamClient) return;
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(TEAM_CONFIG_KEY) || 'null'); } catch (e) {}
+    var next = saved && pack && saved.branch === pack.branch ? saved : null;
+    if (JSON.stringify(next) === JSON.stringify(teamConfig)) return;
+    teamConfig = next;
+    teamClient.configure(next);
+    if (next) {
+      $('team-service-url').value = next.endpoint;
+      $('team-round').value = next.round;
+      $('team-invite').value = 'roadteam1.' + btoa(JSON.stringify(next));
+    }
+    renderTeamUnit();
+  }
+  async function validateTeamConfig(data) {
+    if (!pack || data.branch !== pack.branch) throw Error('กรุณาโหลดชุดงานสาขาเดียวกับทีมก่อน');
+    var endpoint = new URL(data.endpoint);
+    if (endpoint.protocol !== 'https:' || !endpoint.hostname.endsWith('.workers.dev') || endpoint.username || endpoint.password) throw Error('ที่อยู่บริการทีมต้องเป็น HTTPS ของ Cloudflare Workers');
+    if (!/^[a-f0-9]{64}$/.test(data.secret || '') || !/^[a-zA-Z0-9._-]{1,40}$/.test(data.round || '')) throw Error('รหัสทีมหรือรอบงานไม่ถูกต้อง');
+    if (!($('in-reviewer').value || '').trim()) throw Error('กรุณาระบุชื่อผู้สำรวจก่อนเข้าทีม');
+    var digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data.secret));
+    var room = Array.from(new Uint8Array(digest)).map(function (b) { return b.toString(16).padStart(2,'0'); }).join('');
+    return { endpoint: endpoint.origin, branch: data.branch, round: data.round, secret: data.secret, room: room };
+  }
+  function publishTeamSave(u, rec) {
+    if (!teamConfig) return;
+    var key = teamUnitKey(u), row = teamRow(u);
+    if (row && row.status !== 'available' && row.device !== getDeviceId()) {
+      refreshTeamUi('งานบันทึกในเครื่องแล้ว · หน่วยนี้เป็นงานของ ' + row.reviewer + ' กรุณาตรวจงานซ้ำกับทีม');
+      return;
+    }
+    if (rec.surveyStatus !== 'ready' && row && row.device === getDeviceId() && row.status === 'working') return;
+    if (rec.surveyStatus === 'ready' && row && row.device === getDeviceId() && row.status === 'done' && !teamClient.pending(key)) return;
+    try { teamClient.enqueue(key, rec.surveyStatus === 'ready' ? 'done' : 'claim'); }
+    catch (e) { alert('บันทึกผลสำรวจในเครื่องแล้ว แต่เก็บคิวสถานะทีมไม่สำเร็จ กรุณากดรับงานหรือบันทึกอีกครั้งเมื่อมีพื้นที่ว่าง'); }
+  }
   var autoSaveTimer = null;
   var draftNeedsSave = false;
   var formSurveyBase = null;
@@ -3143,6 +3265,7 @@
     $('view-list').hidden = false;
     loadSurveys();
     if (typeof loadTeamProgress === 'function') loadTeamProgress();
+    applyTeamConfig();
     reloadDiscoveries();
     photoCountsByUnit = {};
     if (isSalesPack() || !packVillages(pack).length) listSubKind = 'road';
@@ -3211,7 +3334,10 @@
     var list = [];
     for (var i = 0; i < total; i++) {
       var u = activeList[i];
-      var team = teamProgressByUnit && teamProgressByUnit[u.id];
+      var live = teamRow(u);
+      var team = teamConfig
+        ? (live && live.status === 'done' ? { reviewers: [live.reviewer] } : null)
+        : (teamProgressByUnit && teamProgressByUnit[u.id]);
       if (team) {
         teamDoneCount++;
         if (!firstTeammate) firstTeammate = team.reviewers && team.reviewers[0] || '';
@@ -3276,7 +3402,8 @@
       var phHtml = phCount > 0 ? '<span class="pill p-part">📷 ' + phCount + '</span> ' : '';
       var mobHtml = item.status !== 'todo' ? '<span class="pill p-part">📱 บันทึกบนมือถือ</span> ' : '';
       var tp = (typeof teamProgressByUnit === 'object' && teamProgressByUnit) ? teamProgressByUnit[u2.id] : null;
-      var teamHtml = tp ? '<span class="pill" style="background:#ccfbf1;color:#115e59;border:1px solid #5eead4;">👥 ' + esc((tp.reviewers && tp.reviewers.length ? tp.reviewers[0] : 'ทีมสำรวจแล้ว') + (tp.reviewers && tp.reviewers.length > 1 ? (' +' + (tp.reviewers.length - 1)) : '')) + '</span> ' : '';
+      var liveTeamText = teamLabel(u2);
+      var teamHtml = liveTeamText ? '<span class="pill" style="background:#ccfbf1;color:#115e59;">👥 ' + esc(liveTeamText) + '</span> ' : (tp ? '<span class="pill" style="background:#ccfbf1;color:#115e59;">👥 ' + esc((tp.reviewers && tp.reviewers[0]) || 'ทีมสำรวจแล้ว') + '</span> ' : '');
       var metaLine = salesMode && u2.sales
         ? ('วันจด ' + (u2.sales.regDate || '—') + (u2.sales.regAmtPWah != null ? (' · ' + Number(u2.sales.regAmtPWah).toLocaleString('th-TH') + ' บ./ตร.ว.') : ''))
         : (isVillageUnit(u2)
@@ -3815,7 +3942,8 @@
       if (ovPickedUnit) {
         var p = progressForUnit(ovPickedUnit);
         var ovTp = (typeof teamProgressByUnit === 'object' && teamProgressByUnit) ? teamProgressByUnit[ovPickedUnit.id] : null;
-        var ovTpTxt = ovTp ? (' · 👥 ' + (ovTp.reviewers && ovTp.reviewers.length ? ovTp.reviewers.join(', ') : 'ทีมสำรวจแล้ว')) : '';
+        var liveTeamText = teamLabel(ovPickedUnit);
+        var ovTpTxt = liveTeamText ? (' · 👥 ' + liveTeamText) : (ovTp ? (' · 👥 ' + (ovTp.reviewers && ovTp.reviewers.length ? ovTp.reviewers.join(', ') : 'ทีมสำรวจแล้ว')) : '');
         var nextTxt = (ovPickedUnit.sales ? 'แปลง · ' + (ovPickedUnit.code || ovPickedUnit.id) : 'หน่วย · ' + unitDisplayName(ovPickedUnit, ovPickedUnit.id)) + ' · ' + p.label + ' ' + p.count + '/' + p.total + ' · ภาพ ' + p.photos + ovTpTxt;
         if (nextTxt !== lastOvPickSig) { lastOvPickSig = nextTxt; $('map-pick-text').textContent = nextTxt; }
       } else {
@@ -4054,6 +4182,10 @@
       if (searchList[i].id === uid) { u = searchList[i]; break; }
     }
     if (!u) return;
+    var shared = teamRow(u);
+    if (shared && shared.status !== 'available' && shared.device !== getDeviceId()) {
+      if (!window.confirm(teamLabel(u) + '\nเปิดดูหรือสำรวจซ้ำหน่วยนี้หรือไม่?')) return;
+    }
     setMobileViewUrl(u.id);
     currentUnit = u;
     var saved = surveys[u.id] || null;
@@ -4179,6 +4311,7 @@
     updateMultiTabBanner();
     renderUnitPhotos(u.id);
     updateFormProgress(u);
+    renderTeamUnit();
     window.scrollTo(0, 0);
     setTimeout(function () {
       if (currentUnit !== u || $('view-form').hidden) return;
@@ -4310,6 +4443,7 @@
       return;
     }
     draftNeedsSave = false;
+    publishTeamSave(currentUnit, rec);
     updateFormProgress(currentUnit);
     drawMiniMap(currentUnit,false);
     $('f-save-msg').className = 'ok-box';
@@ -7674,6 +7808,7 @@
     clearMobileData(function (error) {
       if (error) { clearActiveJob(); alert(error.message); return; }
       pack = null;
+      applyTeamConfig();
       companionPack = null;
       companionSurveyCache = {};
       companionUnitSet = new Set();
@@ -9078,6 +9213,225 @@
     clear.onclick = function () { void resume(true); };
     if (typeof panel.scrollIntoView === 'function') panel.scrollIntoView({ block: 'start' });
   }
+  teamClient = (function createMobileTeamClient(options) {
+  var config = null, rows = Object.create(null), queue = [], socket = null;
+  var timer = null, watchdog = null, heartbeat = null, generation = 0, retry = 1000, ready = false, sending = false;
+  var message = 'ยังไม่ได้เชื่อมต่อทีม', storageKey = '';
+  function notify() { options.changed(message); }
+  function persist(nextQueue) {
+    options.storage.setItem(storageKey, JSON.stringify({ queue: nextQueue }));
+    queue = nextQueue;
+  }
+  function cache(changedRows) {
+    if (!options.cacheRows) return;
+    options.cacheRows(storageKey, changedRows).catch(function () {
+      message = 'รับสถานะทีมแล้ว แต่เก็บสถานะออฟไลน์ไม่ได้ กรุณาตรวจพื้นที่ว่าง';
+      notify();
+    });
+  }
+  function accept(row) {
+    if (row && (!rows[row.unit_key] || row.version >= rows[row.unit_key].version)) rows[row.unit_key] = row;
+  }
+  function drain() {
+    if (!ready || sending || !queue.length) return;
+    var item = queue[0];
+    if (item.version == null) {
+      item = Object.assign({}, item, { version: rows[item.key] ? rows[item.key].version : 0 });
+      try { persist([item].concat(queue.slice(1))); }
+      catch (e) { message = 'บันทึกคิวสถานะไม่ได้ กรุณาตรวจพื้นที่ว่าง'; notify(); return; }
+    }
+    sending = true;
+    try {
+      socket.send(JSON.stringify(item));
+      watchdog = options.schedule(function () { if (socket) socket.close(); }, 15000);
+    } catch (e) { sending = false; if (socket) socket.close(); }
+  }
+  function connect() {
+    if (!config || !options.online() || !options.visible()) {
+      message = config ? 'ออฟไลน์ · แสดงสถานะทีมล่าสุด งานใหม่รอยืนยัน' : 'ยังไม่ได้เชื่อมต่อทีม';
+      notify(); return;
+    }
+    var epoch = generation;
+    message = 'กำลังเชื่อมต่อทีม…'; notify();
+    var url = new URL(config.endpoint);
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    url.pathname = '/team';
+    url.search = new URLSearchParams({
+      room: config.room, branch: config.branch, round: config.round,
+      device: options.device(), reviewer: options.reviewer()
+    }).toString();
+    var current = options.openSocket(url.href, ['road-team-v1', 'key.' + config.secret]);
+    socket = current;
+    current.onmessage = function (event) {
+      if (epoch !== generation || current !== socket) return;
+      try {
+        var data = JSON.parse(event.data);
+        if (data.type === 'snapshot') {
+          options.cancel(watchdog);
+          options.cancel(heartbeat);
+          rows = Object.create(null);
+          data.rows.forEach(accept);
+          cache(data.rows);
+          ready = true; sending = false; retry = 1000;
+          message = 'เชื่อมต่อทีมแล้ว · รอบ ' + config.round;
+          heartbeat = options.schedule(function ping() {
+            if (current !== socket || !ready) return;
+            if (!sending) {
+              current.send('{"type":"ping"}');
+              watchdog = options.schedule(function () { current.close(); }, 15000);
+            }
+            heartbeat = options.schedule(ping, 30000);
+          }, 30000);
+        } else if (data.type === 'pong') {
+          if (!sending) options.cancel(watchdog);
+          return;
+        } else if (data.type === 'update') {
+          accept(data.row);
+          cache([data.row]);
+        } else if (data.type === 'ack') {
+          accept(data.row);
+          if (data.row) cache([data.row]);
+          if (queue[0] && queue[0].eventId === data.eventId) {
+            options.cancel(watchdog);
+            persist(queue.slice(1)); sending = false;
+            if (!data.ok) options.conflict(data.error, data.row);
+          }
+        } else if (data.type === 'error') {
+          message = data.error; notify(); current.close(); return;
+        }
+        persist(queue);
+        notify(); drain();
+      } catch (error) {
+        if (options.error) options.error(error);
+        message = 'เก็บสถานะทีมไม่สำเร็จ คิวเดิมยังรอส่ง กรุณาตรวจพื้นที่ว่าง';
+        notify(); current.close();
+      }
+    };
+    current.onclose = function () {
+      if (epoch !== generation || current !== socket) return;
+      ready = false; sending = false; socket = null;
+      options.cancel(watchdog);
+      options.cancel(heartbeat);
+      message = 'ขาดการเชื่อมต่อ · แสดงสถานะล่าสุด งานใหม่รอยืนยัน';
+      notify();
+      timer = options.schedule(connect, retry);
+      retry = Math.min(30000, retry * 2);
+    };
+    current.onerror = function () { current.close(); };
+    watchdog = options.schedule(function () { if (!ready && current === socket) current.close(); }, 15000);
+  }
+  function stop() {
+    generation++; ready = false; sending = false;
+    options.cancel(timer); options.cancel(watchdog); options.cancel(heartbeat);
+    var previous = socket; socket = null;
+    if (previous) previous.close();
+  }
+  function configure(next) {
+    stop(); config = next; rows = Object.create(null); queue = [];
+    if (!config) { message = 'ยังไม่ได้เชื่อมต่อทีม'; notify(); return; }
+    storageKey = 'road_mobile_team_live_v1_' + config.room + '_' + config.branch + '_' + config.round;
+    var stored = JSON.parse(options.storage.getItem(storageKey) || 'null');
+    if (stored) queue = stored.queue || [];
+    var activeConfig = config, activeStorageKey = storageKey;
+    if (options.loadRows) {
+      options.loadRows(storageKey).then(function (savedRows) {
+        if (config !== activeConfig || storageKey !== activeStorageKey) return;
+        savedRows.forEach(accept);
+        if (!socket) connect(); else notify();
+      }).catch(function () { if (config === activeConfig && !socket) connect(); });
+    } else connect();
+  }
+  function enqueue(key, action) {
+    if (!config) return false;
+    var existing = queue.filter(function (item) { return item.key === key; }).pop();
+    if (existing && existing.action === action) return true;
+    if (queue.length >= 10000) throw Error('คิวสถานะทีมเต็ม');
+    var next = { key: key, action: action, eventId: options.eventId() };
+    persist(queue.concat([next]));
+    if (!ready) message = 'รอยืนยันจากทีม · งานบันทึกในเครื่องแล้ว';
+    notify(); drain(); return true;
+  }
+  return {
+    configure: configure, enqueue: enqueue,
+    row: function (key) { return rows[key] || null; },
+    pending: function (key) { return queue.some(function (item) { return item.key === key; }); },
+    connected: function () { return ready; },
+    resume: function () { stop(); connect(); },
+    pause: stop
+  };
+})({
+    storage: localStorage, device: getDeviceId,
+    cacheRows: teamCacheRows, loadRows: loadTeamCacheRows,
+    error: function (error) { console.warn('เก็บสถานะทีมไม่สำเร็จ', error.message); },
+    reviewer: function () { return ($('in-reviewer').value || '').trim(); },
+    eventId: function () {
+      return 'evt-' + Array.from(crypto.getRandomValues(new Uint8Array(16))).map(function (b) {
+        return b.toString(16).padStart(2, '0');
+      }).join('');
+    },
+    online: function () { return navigator.onLine !== false; },
+    visible: function () { return !document.hidden; },
+    openSocket: function (url, protocols) { return new WebSocket(url, protocols); },
+    schedule: function (fn, ms) { return setTimeout(fn, ms); },
+    cancel: function (timer) { clearTimeout(timer); }, changed: refreshTeamUi,
+    conflict: function (message, row) {
+      alert((row ? row.reviewer + ' · ' + (row.status === 'done' ? 'สำรวจแล้ว' : 'กำลังสำรวจ') + ' · ' : '') + message + ' งานที่บันทึกในเครื่องยังอยู่');
+    }
+  });
+  $('btn-team-create').onclick = async function () {
+    try {
+      if (!pack) throw Error('กรุณาโหลดไฟล์สาขาก่อน');
+      var secret = Array.from(crypto.getRandomValues(new Uint8Array(32))).map(function (b) { return b.toString(16).padStart(2,'0'); }).join('');
+      var next = await validateTeamConfig({ endpoint: $('team-service-url').value.trim(), round: $('team-round').value.trim(), branch: pack.branch, secret: secret });
+      if (teamConfig && !window.confirm('เปลี่ยนไปใช้ทีมใหม่หรือไม่? สถานะของทีมเดิมจะเก็บอยู่ในทีมเดิม')) return;
+      localStorage.setItem(TEAM_CONFIG_KEY, JSON.stringify(next));
+      $('team-invite').value = 'roadteam1.' + btoa(JSON.stringify(next));
+      applyTeamConfig();
+    } catch (e) { alert(e.message); }
+  };
+  $('btn-team-join').onclick = async function () {
+    try {
+      var text = $('team-invite').value.trim();
+      if (text.indexOf('roadteam1.') !== 0 || text.length > 3000) throw Error('รหัสเข้าทีมไม่ถูกต้อง');
+      var next = await validateTeamConfig(JSON.parse(atob(text.slice(10))));
+      if (teamConfig && teamConfig.room !== next.room && !window.confirm('เปลี่ยนไปใช้ทีมนี้หรือไม่?')) return;
+      localStorage.setItem(TEAM_CONFIG_KEY, JSON.stringify(next));
+      applyTeamConfig();
+    } catch (e) { alert(e.message); }
+  };
+  $('btn-team-claim').onclick = function () {
+    if (!currentUnit || !teamConfig) return;
+    var row = teamRow(currentUnit);
+    if (row && row.status === 'done' && !window.confirm('เปิดงานที่สำรวจเสร็จแล้วเพื่อทำต่อหรือไม่?')) return;
+    try { teamClient.enqueue(teamUnitKey(currentUnit), 'claim'); } catch (e) { alert(e.message); }
+  };
+  $('btn-team-share').onclick = async function () {
+    if (!teamConfig) { alert('กรุณาสร้างทีมหรือเข้าทีมก่อน'); return; }
+    var code = 'roadteam1.' + btoa(JSON.stringify(teamConfig));
+    try {
+      if (navigator.share) await navigator.share({ title: 'ทีมสำรวจ สาขา ' + teamConfig.branch, text: code });
+      else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(code);
+        alert('คัดลอกรหัสทีมแล้ว ส่งให้เพื่อนเปิดในแอปสำรวจได้เลย');
+      } else {
+        $('team-invite').value = code; $('team-invite').focus(); $('team-invite').select();
+      }
+    } catch (e) {
+      if (e.name !== 'AbortError') alert('แชร์ไม่ได้ กรุณาคัดลอกรหัสเข้าทีมจากช่องด้านบน');
+    }
+  };
+  $('btn-team-release').onclick = function () {
+    if (!currentUnit || !teamConfig || !window.confirm('คืนหน่วยนี้ให้เพื่อนในทีมรับไปสำรวจหรือไม่?')) return;
+    try { teamClient.enqueue(teamUnitKey(currentUnit), 'release'); } catch (e) { alert(e.message); }
+  };
+  window.addEventListener('online', function () { if (teamConfig) teamClient.resume(); });
+  window.addEventListener('offline', function () { if (teamConfig) teamClient.resume(); });
+  window.addEventListener('visibilitychange', function () {
+    if (!teamConfig) return;
+    if (document.hidden) teamClient.pause(); else teamClient.resume();
+  });
+  window.addEventListener('pageshow', function () { if (teamConfig) teamClient.resume(); });
+  applyTeamConfig();
   if (mobileBackup.hasPendingRestore()) {
     localBackupBusy = true;
     mobileBackup.recoverPendingRestore().then(function () {
