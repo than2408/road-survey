@@ -166,7 +166,6 @@
   .map-pick-banner { flex-wrap: wrap; background: #fff1f2; color: #881337; border-top: 3px solid #ff3b30; }
   #map-pick-text { flex: 1 1 150px; overflow-wrap: anywhere; }
   #mini-pick-text { flex: 1 1 150px; overflow-wrap: anywhere; }
-  #mini-pick-choices { min-width: 0; }
   .map-ctrl-left { right: 56px; gap: 4px; }
   .map-ctrl-btn { min-width: 44px; min-height: 44px; font-size: 12px; padding: 4px 8px; border-radius: 8px; }
   .map-ctrl-bar .map-ctrl-btn { min-width: 44px; min-height: 44px; font-size: 19px; }
@@ -269,7 +268,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v173</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v174</div>
       </nav>
     </details>
     </div>
@@ -427,7 +426,6 @@
           <span id="mini-pick-text" role="status"></span>
           <button type="button" class="btn btn-sm" id="btn-mini-pick-open">เปิดแบบ</button>
           <button type="button" class="btn btn-sec btn-sm" id="btn-mini-pick-clear">ยกเลิกเลือก</button>
-          <select id="mini-pick-choices" aria-label="เลือกรายการที่อยู่ซ้อนกัน" hidden></select>
         </div>
       </div>
       <div id="mini-title-block">
@@ -1355,7 +1353,6 @@
   var ovPinch = null;
   var miniView = null;
   var miniPickedUnit = null;
-  var miniHitChoices = [];
   var miniDrag = null;
   var miniPinch = null;
   var customPin = null;
@@ -3117,7 +3114,7 @@
     syncExcludedCheckboxes();
     $('map-pick-banner').hidden = true;
     currentUnit = null;
-    setMiniMapSelection(null, []);
+    setMiniMapSelection(null);
     $('view-form').hidden = true;
     $('view-discovery').hidden = true;
     $('view-list').hidden = false;
@@ -3846,17 +3843,8 @@
     return kind + ' · ' + code + (name !== code ? ' · ' + name : '');
   }
 
-  function setMiniMapSelection(unit, choices) {
+  function setMiniMapSelection(unit) {
     miniPickedUnit = unit || null;
-    var select = $('mini-pick-choices');
-    if (choices) {
-      miniHitChoices = choices;
-      select.hidden = choices.length < 2;
-      select.innerHTML = select.hidden ? '' : choices.map(function (u, i) {
-        return '<option value="' + i + '">' + esc(miniPickLabel(u)) + '</option>';
-      }).join('');
-    }
-    if (!select.hidden) select.value = String(miniHitChoices.indexOf(unit));
     $('mini-pick-banner').hidden = !unit;
     $('mini-pick-text').textContent = unit ? miniPickLabel(unit) : '';
     $('btn-mini-pick-open').hidden = !unit || unit === currentUnit;
@@ -3914,7 +3902,7 @@
           if (d < bestDist) { bestDist = d; best = u; }
         }
       }
-      if (inside || candidateDistance < 22) hits.push(u);
+      if (hits && (inside || candidateDistance < 22)) hits.push(u);
       if (inside) { best = u; bestDist = 0; }
     }
     return best;
@@ -4058,7 +4046,7 @@
     if (!u) return;
     setMobileViewUrl(u.id);
     currentUnit = u;
-    setMiniMapSelection(u, []);
+    setMiniMapSelection(u);
     var saved = surveys[u.id] || null;
     formSurveyBase = null;
     try {
@@ -5116,10 +5104,8 @@
       if (!miniView) return;
       var canvas = $('mini-map');
       if (!pinDropMode) {
-        var hits = [];
-        var hit = findUnitAtMapTap(canvas, miniView, x, y, hits);
-        if (hit === miniPickedUnit && hits.length === 1) { hit = null; hits = []; }
-        setMiniMapSelection(hit, hits);
+        var hit = findUnitAtMapTap(canvas, miniView, x, y);
+        setMiniMapSelection(hit === miniPickedUnit ? null : hit);
         scheduleMiniMap();
         return;
       }
@@ -5142,14 +5128,8 @@
       if (currentUnit) drawMiniMap(currentUnit, false);
       scheduleDraftSave();
     });
-    $('mini-pick-choices').onchange = function () {
-      var picked = miniHitChoices[Number(this.value)];
-      if (!picked) return;
-      setMiniMapSelection(picked);
-      scheduleMiniMap();
-    };
     $('btn-mini-pick-clear').onclick = function () {
-      setMiniMapSelection(null, []);
+      setMiniMapSelection(null);
       scheduleMiniMap();
     };
     $('btn-mini-pick-open').onclick = function () {
@@ -5766,7 +5746,7 @@
     ovPickedUnit = null;
     ovHitChoices = [];
     $('map-pick-banner').hidden = true;
-    if (miniPickedUnit) setMiniMapSelection(mapUnits().includes(miniPickedUnit) ? miniPickedUnit : null, []);
+    if (miniPickedUnit && !mapUnits().includes(miniPickedUnit)) setMiniMapSelection(null);
   }
   bindLayerPair('layer-roads', 'mini-layer-roads', function (v) { showRoadLayer = v; refreshMapPicksAfterLayerChange(); });
   bindLayerPair('layer-villages', 'mini-layer-villages', function (v) { showVillageLayer = v; refreshMapPicksAfterLayerChange(); });
@@ -7685,7 +7665,7 @@
       teamProgressByUnit = Object.create(null);
       if ($('team-progress-mobile-status')) $('team-progress-mobile-status').textContent = '';
       currentUnit = null;
-      setMiniMapSelection(null, []);
+      setMiniMapSelection(null);
       photoCountsByUnit = {};
       $('view-form').hidden = true;
       if ($('view-discovery')) $('view-discovery').hidden = true;
