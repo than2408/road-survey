@@ -281,7 +281,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v179</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v180</div>
       </nav>
     </details>
     </div>
@@ -7912,6 +7912,7 @@
     };
     localStorage.setItem(TEAM_PROGRESS_PREFIX + pack.branch, JSON.stringify(savedObj));
     loadTeamProgress();
+    vectorCacheRev++;
     renderList();
     scheduleOverviewMap();
     return savedObj;
