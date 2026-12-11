@@ -267,7 +267,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v168</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v169</div>
       </nav>
     </details>
     </div>
@@ -278,6 +278,7 @@
   </div>
 </header>
 <div id="offline-net-banner" role="status" aria-live="polite" hidden style="background:#fef3c7;color:#78350f;border-bottom:1px solid #f59e0b;padding:6px 12px;font-size:12.5px;font-weight:700;text-align:center;">📡 โหมดออฟไลน์ — บันทึกงาน ถ่ายภาพ สำรองและแชร์ ZIP ลงเครื่องได้ปกติ · ภาพดาวเทียมและซิงก์ Drive จะกลับมาอัตโนมัติเมื่อมีสัญญาณ</div>
+<div id="multi-tab-banner" role="alert" hidden style="background:#fff7ed;color:#9a3412;border-bottom:1px solid #fb923c;padding:6px 12px;font-size:12.5px;font-weight:700;text-align:center;">⚠️ พบว่าเปิดแอปสำรวจซ้อนมากกว่า 1 แท็บ — แนะนำให้ปิดแท็บอื่นและใช้งานทีละแท็บเพื่อป้องกันข้อมูลชนกัน</div>
 
 <div class="wrap">
   <!-- Pack Loader (shown if no embedded pack or user wants to load a new branch pack) -->
@@ -6766,6 +6767,45 @@
       ev.returnValue = '';
     }
   });
+  var tabSessionId = 'tab-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  var peerTabs = new Set();
+  function updateMultiTabBanner(extraNotice) {
+    var el = $('multi-tab-banner');
+    if (!el) return;
+    if (extraNotice) {
+      el.textContent = extraNotice;
+      el.hidden = false;
+      return;
+    }
+    el.textContent = '⚠️ พบว่าเปิดแอปสำรวจซ้อนมากกว่า 1 แท็บ — แนะนำให้ปิดแท็บอื่นและใช้งานทีละแท็บเพื่อป้องกันข้อมูลชนกัน';
+    el.hidden = peerTabs.size === 0;
+  }
+  if (typeof BroadcastChannel === 'function') {
+    try {
+      var tabChannel = new BroadcastChannel('road_mobile_survey_tabs_v1');
+      tabChannel.onmessage = function (ev) {
+        var msg = ev && ev.data;
+        if (!msg || !msg.id || msg.id === tabSessionId) return;
+        if (msg.type === 'hello') {
+          peerTabs.add(msg.id);
+          try { tabChannel.postMessage({ type: 'ack', id: tabSessionId }); } catch (e) {}
+          updateMultiTabBanner();
+        } else if (msg.type === 'ack') {
+          peerTabs.add(msg.id);
+          updateMultiTabBanner();
+        } else if (msg.type === 'bye') {
+          peerTabs.delete(msg.id);
+          updateMultiTabBanner();
+        }
+      };
+      tabChannel.postMessage({ type: 'hello', id: tabSessionId });
+      var notifyTabBye = function () {
+        try { tabChannel.postMessage({ type: 'bye', id: tabSessionId }); tabChannel.close(); } catch (e) {}
+      };
+      window.addEventListener('pagehide', notifyTabBye);
+      window.addEventListener('beforeunload', notifyTabBye);
+    } catch (e) {}
+  }
   window.addEventListener('storage', function (ev) {
     if (!ev || !ev.key || !pack) return;
     if (ev.key.indexOf(SURVEY_PREFIX) === 0) {
@@ -6775,6 +6815,13 @@
       renderList();
       drawOverviewMap();
       if (typeof refreshBackupReminder === 'function') refreshBackupReminder();
+      if (currentUnit && $('view-form') && !$('view-form').hidden) {
+        var latestCur = surveys[currentUnit.id];
+        var baseAt = formSurveyBase && formSurveyBase.unitId === currentUnit.id ? (formSurveyBase.updatedAt || '') : '';
+        if (latestCur && latestCur.updatedAt && latestCur.updatedAt !== baseAt) {
+          updateMultiTabBanner('⚠️ หน่วยนี้ (' + (currentUnit.code || currentUnit.id) + ') เพิ่งถูกบันทึกจากอีกแท็บหนึ่ง — แนะนำให้ปิดแท็บอื่นเพื่อป้องกันข้อมูลทับกัน');
+        }
+      }
     } else if (ev.key.indexOf(DISCOVERY_PREFIX) === 0) {
       if (typeof reloadDiscoveries === 'function') reloadDiscoveries();
       vectorCacheRev++;
