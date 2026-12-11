@@ -267,7 +267,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v165</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v166</div>
       </nav>
     </details>
     </div>
@@ -285,7 +285,7 @@
     <strong>📦 โหลดไฟล์ข้อมูลสาขา (.json)</strong>
     <p class="muted">การนำเข้า JSON จะลบชุดงาน ผลสำรวจ และภาพเดิมในแอปหลังยืนยัน โดยไม่สำรองก่อนนำเข้า หากต้องใช้หน่วยที่ดินและแปลงซื้อขายร่วมกัน ให้เลือกสองไฟล์ของสำนักงานเดียวกันพร้อมกัน</p>
     <p class="muted">เลือก 1 ไฟล์ หรือเลือกไฟล์ชุดหน่วยและชุดแปลงพร้อมกัน 2 ไฟล์ในครั้งเดียว (<code>field-pack-*.json</code> ที่ส่งออกจากระบบหลักบนคอมพิวเตอร์)</p>
-    <input type="file" id="pack-file-input" multiple aria-label="โหลดชุดหน่วยและแปลง เลือกได้พร้อมกันสองไฟล์" accept=".json,application/json" />
+    <input type="file" id="pack-file-input" multiple aria-label="โหลดชุดหน่วยและแปลง เลือกได้พร้อมกันสองไฟล์" accept=".json,.gz,application/json,application/gzip" />
     <button type="button" class="btn btn-sec btn-sm" id="btn-clear-mobile">ล้างข้อมูลชุดปัจจุบันบนมือถือ</button>
   </section>
 
@@ -1999,6 +1999,7 @@
     var usedPaths = Object.create(null);
     async function packPhotos(photoList, base, unitTag){
       for(var ph of photoList || []){
+        if(count > 0 && count % 8 === 0 && typeof setTimeout === 'function') await new Promise(function(r){ setTimeout(r, 0); });
         if(typeof onPhotoProgress==='function') onPhotoProgress(count+1, totalExpected);
         var photoId=ph._photoId;
         var blob=await original(photoId);var mime=await tools.imageType(blob);var hash=await tools.sha(blob);
@@ -2586,6 +2587,7 @@
     const entries = [], photos = [];
     const partList = plan.parts[index];
     for (let pi = 0; pi < partList.length; pi++) {
+      if (pi > 0 && pi % 8 === 0 && typeof setTimeout === 'function') await new Promise(function (r) { setTimeout(r, 0); });
       const photo = partList[pi];
       progress(pi + 1, partList.length);
       const blob = await original(photo.id), mime = await tools.imageType(blob), sha256 = await tools.sha(blob);
@@ -3171,10 +3173,12 @@
     var total = activeList.length;
     var doneCount = 0;
     var draftCount = 0;
+    var teamDoneCount = 0;
     var progressCounts={todo:0,photo:0,draft:0,partial:0,ready:0};
     var list = [];
     for (var i = 0; i < total; i++) {
       var u = activeList[i];
+      if (typeof teamProgressByUnit === 'object' && teamProgressByUnit && teamProgressByUnit[u.id]) teamDoneCount++;
       var saved = surveyMatchesUnit(surveys[u.id], u) ? surveys[u.id] : null;
       var progress = unitProgress(u,saved,photoCountsByUnit[u.id]||0);
       progressCounts[progress.kind]++;
@@ -3207,7 +3211,7 @@
     }
     var salesMode = isSalesPack();
     var itemWord = salesMode ? 'แปลง' : (villageListMode ? 'หมู่บ้าน' : 'หน่วย');
-    var summaryLine = 'ทั้งหมด ' + total + ' ' + itemWord + ' · ยังไม่เริ่ม ' + progressCounts.todo + ' · เฉพาะภาพ ' + progressCounts.photo + ' · ร่าง ' + progressCounts.draft + ' · เสร็จบางส่วน ' + progressCounts.partial + ' · เสร็จครบ ' + progressCounts.ready;
+    var summaryLine = 'ทั้งหมด ' + total + ' ' + itemWord + ' · ยังไม่เริ่ม ' + progressCounts.todo + ' · เฉพาะภาพ ' + progressCounts.photo + ' · ร่าง ' + progressCounts.draft + ' · เสร็จบางส่วน ' + progressCounts.partial + ' · เสร็จครบ ' + progressCounts.ready + (teamDoneCount > 0 ? (' · 👥 ทีมแล้ว ' + teamDoneCount) : '');
     if (currentTab === 'none' && !q) {
       $('progress-text').textContent = summaryLine + ' (แตะเลือกหมวดด้านบนหรือพิมพ์ค้นหาเพื่อแสดงรายการ)';
       $('unit-list').innerHTML = '';
@@ -5048,7 +5052,10 @@
       var hit = findUnitAtOverviewTap(x, y);
       if (hit) {
         ovPickedUnit = hit;
-        $('map-pick-text').textContent = hit.sales ? ((hit.code || hit.id) + ' · ' + (hit.name || 'แปลงซื้อขาย')) : unitDisplayName(hit, hit.id || 'ไม่ระบุชื่อ');
+        var basePick = hit.sales ? ((hit.code || hit.id) + ' · ' + (hit.name || 'แปลงซื้อขาย')) : unitDisplayName(hit, hit.id || 'ไม่ระบุชื่อ');
+        var hitTp = (typeof teamProgressByUnit === 'object' && teamProgressByUnit) ? teamProgressByUnit[hit.id] : null;
+        var hitTpTxt = hitTp ? (' · 👥 เพื่อนสำรวจแล้ว (' + (hitTp.reviewers && hitTp.reviewers.length ? hitTp.reviewers.join(', ') : 'ทีม') + ')') : '';
+        $('map-pick-text').textContent = basePick + hitTpTxt;
         $('map-pick-banner').hidden = false;
         drawOverviewMap();
       } else {
@@ -6307,33 +6314,47 @@
       throw new Error('บัญชี Google Drive เปลี่ยนระหว่างส่งออก กรุณาเชื่อมต่อบัญชีเดิมแล้วลองใหม่');
     }
     var headers = Object.assign({}, (opts && opts.headers) || {}, { Authorization: 'Bearer ' + token });
-    var options = Object.assign({}, opts || {}, { headers: headers });
-    if (!options.signal) {
-      // A stalled request used to keep gdriveBusy=true forever and block backup/restore
-      // until the app was restarted. Bound every call; large photo uploads get 2 minutes.
-      if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-        options.signal = AbortSignal.timeout(120000);
-      } else if (typeof AbortController === 'function') {
-        var controller = new AbortController();
-        setTimeout(function () { controller.abort(); }, 120000);
-        options.signal = controller.signal;
-      }
-    }
     var res;
-    try { res = await fetch(url, options); }
-    catch (error) {
-      if (opts && opts.signal && opts.signal.aborted) throw error;
-      if (error && (error.name === 'AbortError' || error.name === 'TimeoutError')) throw new Error('Google Drive ตอบช้าเกิน 2 นาที กรุณาลองใหม่เมื่อสัญญาณดี');
-      throw error;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new Error('ไม่มีอินเทอร์เน็ต — ข้อมูลและภาพยังอยู่ในเครื่อง สามารถบันทึก/แชร์แบบออฟไลน์ หรือลองใหม่เมื่อมีสัญญาณ');
+      }
+      var options = Object.assign({}, opts || {}, { headers: headers });
+      var attemptTimer = null;
+      if (!options.signal) {
+        // A stalled request used to keep gdriveBusy=true forever and block backup/restore
+        // until the app was restarted. Bound every call; large photo uploads get 2 minutes.
+        if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+          options.signal = AbortSignal.timeout(120000);
+        } else if (typeof AbortController === 'function') {
+          var controller = new AbortController();
+          attemptTimer = setTimeout(function () { controller.abort(); }, 120000);
+          options.signal = controller.signal;
+        }
+      }
+      try { res = await fetch(url, options); }
+      catch (error) {
+        if (attemptTimer) clearTimeout(attemptTimer);
+        if (opts && opts.signal && opts.signal.aborted) throw error;
+        if (error && (error.name === 'AbortError' || error.name === 'TimeoutError')) throw new Error('Google Drive ตอบช้าเกิน 2 นาที กรุณาลองใหม่เมื่อสัญญาณดี');
+        throw error;
+      }
+      if (attemptTimer) clearTimeout(attemptTimer);
+      if (expectedAccount && gdriveAccountId !== expectedAccount) {
+        throw new Error('บัญชี Google Drive เปลี่ยนระหว่างทำงาน กรุณาตรวจบัญชีแล้วเริ่มใหม่');
+      }
+      if (res.status === 401) {
+        markGdriveTokenExpired('🔑 สิทธิ์ Google Drive หมดอายุ (1 ชม.) กดปุ่มเชื่อมต่ออีกครั้งเพื่อซิงก์ต่อ');
+        throw new Error('สิทธิ์ Google Drive หมดอายุ กรุณากดเชื่อมต่อใหม่');
+      }
+      if ((res.status === 429 || res.status === 502 || res.status === 503) && attempt < 2 && !(opts && opts.signal && opts.signal.aborted) && typeof setTimeout === 'function') {
+        var retryDelay = Math.min(2000, 600 * Math.pow(2, attempt));
+        await new Promise(function (r) { setTimeout(r, retryDelay); });
+        continue;
+      }
+      if (!res.ok) throw Object.assign(new Error('Google Drive ตอบกลับ ' + res.status), { status: res.status });
+      return res;
     }
-    if (expectedAccount && gdriveAccountId !== expectedAccount) {
-      throw new Error('บัญชี Google Drive เปลี่ยนระหว่างทำงาน กรุณาตรวจบัญชีแล้วเริ่มใหม่');
-    }
-    if (res.status === 401) {
-      markGdriveTokenExpired('🔑 สิทธิ์ Google Drive หมดอายุ (1 ชม.) กดปุ่มเชื่อมต่ออีกครั้งเพื่อซิงก์ต่อ');
-      throw new Error('สิทธิ์ Google Drive หมดอายุ กรุณากดเชื่อมต่อใหม่');
-    }
-    if (!res.ok) throw Object.assign(new Error('Google Drive ตอบกลับ ' + res.status), { status: res.status });
     return res;
   }
   function evictGdriveFolderCache(account) {
@@ -6534,13 +6555,11 @@
         : String(item.unitId || fname.replace(/_(ภาพถ่ายทางอากาศ|d+).*$/i, '') || 'อื่นๆ'));
     var unitFolderName = String(unitRaw).replace(/[\/:*?"<>|]+/g, '_').replace(/s+/g, ' ').trim().slice(0, 80) || 'อื่นๆ';
     var targetFolderId = await ensureGdriveFolder(unitFolderName, typeId, account);
-    var form = new FormData();
-    form.append('metadata', new Blob([JSON.stringify({
+    var photoMetaObj = {
       name: fname,
       parents: [targetFolderId],
       appProperties: { photoId: String(item.id || ''), photoSha256: String(item.originalSha256 || ''), branch: String(activePack.branch || ''), deviceId: deviceFolderName }
-    })], { type: 'application/json' }));
-    form.append('file', blob);
+    };
     if (pack !== activePack) throw new Error('ชุดงานเปลี่ยนระหว่างส่งภาพ กรุณาเริ่มส่งใหม่');
     if (background && !isMapIdleForPhotoSync()) return { uploaded: false, remaining: pending.length };
     var controller = background && typeof AbortController === 'function' ? new AbortController() : null;
@@ -6551,9 +6570,35 @@
         backgroundDrivePhoto = controller;
         timeout = setTimeout(function () { controller.abort(); }, 120000);
       }
-      var upRes = await gdriveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
-        method: 'POST', body: form, ...(controller ? { signal: controller.signal } : {})
-      }, account);
+      var sigOpt = controller ? { signal: controller.signal } : {};
+      var upRes = null;
+      if (blob.size > 2 * 1024 * 1024) {
+        var initRes = await gdriveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', Object.assign({
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json; charset=UTF-8',
+            'X-Upload-Content-Type': blob.type || 'image/jpeg',
+            'X-Upload-Content-Length': String(blob.size)
+          },
+          body: JSON.stringify(photoMetaObj)
+        }, sigOpt), account);
+        var photoSessionUri = initRes && initRes.headers && typeof initRes.headers.get === 'function' ? initRes.headers.get('Location') : '';
+        if (photoSessionUri) {
+          upRes = await gdriveFetch(photoSessionUri, Object.assign({
+            method: 'PUT',
+            headers: { 'Content-Type': blob.type || 'image/jpeg' },
+            body: blob
+          }, sigOpt), account);
+        }
+      }
+      if (!upRes) {
+        var form = new FormData();
+        form.append('metadata', new Blob([JSON.stringify(photoMetaObj)], { type: 'application/json' }));
+        form.append('file', blob);
+        upRes = await gdriveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', Object.assign({
+          method: 'POST', body: form
+        }, sigOpt), account);
+      }
       upData = await upRes.json();
     } catch (e) {
       if (controller && controller.signal.aborted && !isMapIdleForPhotoSync()) {
@@ -7420,6 +7465,27 @@
     }).finally(function () { gdriveBusy = false; clearActiveJob(); });
   };
   $('btn-load-pack-toggle').onclick = function () { closeToolsMenu(); $('pack-loader-card').hidden = !$('pack-loader-card').hidden; if (!$('pack-loader-card').hidden) window.scrollTo(0,0); };
+  async function readMaybeGzipText(file) {
+    if (file && typeof file.arrayBuffer === 'function') {
+      var ab = await file.arrayBuffer();
+      var bytes = new Uint8Array(ab);
+      if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+        if (typeof DecompressionStream !== 'function' || typeof Response !== 'function') {
+          throw new Error('เบราว์เซอร์รุ่นนี้ไม่รองรับไฟล์บีบอัด .json.gz กรุณาใช้ไฟล์ .json ปกติแทน');
+        }
+        var ds = new DecompressionStream('gzip');
+        var stream = new Blob([bytes]).stream().pipeThrough(ds);
+        return await new Response(stream).text();
+      }
+      if (typeof TextDecoder === 'function') return new TextDecoder('utf-8').decode(bytes);
+    }
+    return await new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result || '')); };
+      reader.onerror = reader.onabort = function () { reject(new Error('อ่านไฟล์ไม่ได้: ' + ((file && file.name) || 'JSON'))); };
+      reader.readAsText(file);
+    });
+  }
   var packImportBusy = false;
   $('pack-file-input').onchange = function (ev) {
     var input = ev.target, files = Array.from(input.files || []);
@@ -7427,11 +7493,13 @@
     if (files.length > 2) { alert('เลือกได้ครั้งละสองไฟล์: ชุดหน่วยหนึ่งไฟล์และชุดแปลงหนึ่งไฟล์'); input.value=''; return; }
     packImportBusy = true; input.disabled = true;
     Promise.all(files.map(function(file) {
-      return new Promise(function(resolve,reject) {
-        var reader = new FileReader();
-        reader.onload = function() { try { var p=JSON.parse(String(reader.result || '')); validatePack(p); if(!scopeOf(p)) throw new Error('รหัสสำนักงานหรือจังหวัดของชุดข้อมูลขัดกัน/ไม่ครบ'); resolve(p); } catch(e) { reject(new Error((file.name || 'ไฟล์ JSON') + ': ' + e.message)); } };
-        reader.onerror = reader.onabort = function() { reject(new Error('อ่านไฟล์ไม่ได้: ' + (file.name || 'JSON'))); };
-        reader.readAsText(file);
+      return readMaybeGzipText(file).then(function(text) {
+        var p = JSON.parse(String(text || ''));
+        validatePack(p);
+        if (!scopeOf(p)) throw new Error('รหัสสำนักงานหรือจังหวัดของชุดข้อมูลขัดกัน/ไม่ครบ');
+        return p;
+      }).catch(function(e) {
+        throw new Error((file.name || 'ไฟล์ JSON') + ': ' + e.message);
       });
     })).then(async function(packs) {
       if (packs.length === 2 && (salesPack(packs[0]) === salesPack(packs[1]) || !sameScope(packs[0],packs[1]))) throw new Error('สองไฟล์ต้องเป็นชุดหน่วยและชุดแปลงของสำนักงานเดียวกัน');
@@ -7551,7 +7619,7 @@
       this.value = '';
       if (!file) return;
       try {
-        var text = await file.text();
+        var text = await readMaybeGzipText(file);
         var saved = importTeamProgressJson(text);
         alert('✓ โหลดสถานะทีมเรียบร้อย (' + saved.unitCount + ' รายการที่เพื่อนสำรวจแล้ว) — ข้อมูลสำรวจและภาพในเครื่องคุณไม่ถูกแก้ไข');
       } catch (e) {
