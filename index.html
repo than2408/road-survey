@@ -281,7 +281,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v178</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v179</div>
       </nav>
     </details>
     </div>
@@ -378,6 +378,8 @@
         <span><i class="lg-dot" style="background:#fb923c;"></i>ร่าง</span>
         <span><i class="lg-dot" style="background:#f472b6;"></i>เสร็จหน้างานบางส่วน</span>
         <span><i class="lg-dot" style="background:#22c55e;"></i>เสร็จครบ</span>
+        <span><i class="lg-dot" style="background:#14b8a6;"></i>เพื่อนกำลังสำรวจ</span>
+        <span><i class="lg-dot" style="background:#94a3b8;"></i>เพื่อนสำรวจแล้ว</span>
         <span><i class="lg-dot" style="background:#2563eb;border-color:#fff;"></i>ตำแหน่งคุณ (GPS)</span>
       </div>
       <p class="muted">เคาะ 2 ครั้งซูมเข้า · เคาะ 3 ครั้งซูมออก · ใช้ปุ่ม +/− หรือหุบ/กางนิ้วได้ด้วย · ปุ่มตามตำแหน่งฉันเปิด/ปิดการตาม GPS</p>
@@ -2769,8 +2771,20 @@
       ? ('รับงานต่อแทน ' + row.reviewer)
       : (row && row.status === 'done' && row.device === getDeviceId() ? 'เปิดงานของฉันทำต่อ' : 'รับงานหน่วยนี้');
   }
+  function teamVisualState(u) {
+    if (!u) return '';
+    var live = teamRow(u);
+    if (live && live.status !== 'available' && live.device !== getDeviceId()) {
+      return live.status === 'done' ? 'team_done' : 'team_working';
+    }
+    if (!teamConfig && typeof teamProgressByUnit === 'object' && teamProgressByUnit && teamProgressByUnit[u.id]) {
+      return 'team_done';
+    }
+    return '';
+  }
   function refreshTeamUi(message) {
     if ($('team-live-status')) $('team-live-status').textContent = message;
+    vectorCacheRev++;
     renderTeamUnit();
     if (teamRenderTimer) return;
     teamRenderTimer = setTimeout(function update() {
@@ -3416,8 +3430,11 @@
         : (isVillageUnit(u2)
           ? ('หมู่บ้านจัดสรร (BLOCK_FIX · 14 ปัจจัย) · ถนนภายใน ' + (u2.village.internalRoads || 0) + ' · รอตรวจ ' + (u2.village.pendingRoads || 0))
           : ('แนวเขตรุ่น ' + u2.gv));
+      var teamVisual = item.status === 'todo' ? teamVisualState(u2) : '';
+      var cardBorder = teamVisual === 'team_done' ? '#0d9488' : (teamVisual === 'team_working' ? '#14b8a6' : item.progress.stroke);
+      var cardBgStyle = teamVisual === 'team_done' ? ';background:#f1f5f9' : (teamVisual === 'team_working' ? ';background:#f0fdfa' : '');
       html.push(
-        '<button type="button" class="unit-item ' + cls + '" style="border-left-color:' + item.progress.stroke + '" data-uid="' + esc(u2.id) + '">' +
+        '<button type="button" class="unit-item ' + cls + '" style="border-left-color:' + cardBorder + cardBgStyle + '" data-uid="' + esc(u2.id) + '">' +
         '<div class="unit-item-top"><span class="unit-code">' + esc(u2.code || (isVillageUnit(u2) ? ('BLOCK_FIX #' + (u2.village.sourceFid || '')) : u2.id)) + '</span><span>' + distHtml + phHtml + teamHtml + mobHtml + '<span class="pill ' + pillCls + '" style="background:' + item.progress.fill + ';color:#0f172a">' + pillTxt + '</span></span></div>' +
         '<div class="unit-name">' + esc(unitDisplayName(u2, salesMode ? 'แปลงข้อมูลซื้อขาย' : (isVillageUnit(u2) ? 'หมู่บ้านจัดสรร' : 'ไม่ระบุชื่อถนน'))) + '</div>' +
         '<div class="unit-meta">' + esc(metaLine) + '</div>' +
@@ -3534,8 +3551,15 @@
     projectedGeometryCache.set(u,rings);return rings;
   }
   function cachedUnitProgress(u,saved,photos) {
-    var c=progressCache.get(u);if(c && c.saved===saved && c.photos===photos)return c.progress;
-    var p=unitProgress(u,saved,photos);progressCache.set(u,{saved:saved,photos:photos,progress:p});return p;
+    var tState = teamVisualState(u);
+    var c=progressCache.get(u);if(c && c.saved===saved && c.photos===photos && c.tState===tState)return c.progress;
+    var p=unitProgress(u,saved,photos);
+    if (p.kind === 'todo' && tState) {
+      p = Object.assign({}, p, tState === 'team_done'
+        ? { stroke: '#94a3b8', fill: 'rgba(100,116,139,.42)' }
+        : { stroke: '#14b8a6', fill: 'rgba(20,184,166,.30)' });
+    }
+    progressCache.set(u,{saved:saved,photos:photos,tState:tState,progress:p});return p;
   }
   function renderMercatorMap(canvas, view, highlightUnit, redrawFn) {
     if(!canvas)return;
