@@ -281,7 +281,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v180</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v181</div>
       </nav>
     </details>
     </div>
@@ -1709,7 +1709,7 @@
       }
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
     } catch (e) { alert('บันทึกสำเร็จ '+succeeded+' ภาพ · หยุด: '+e.message+' · ภาพที่เหลือยังไม่ได้บันทึก'); }
-    finally { busy = false; if(succeeded>0){ if(typeof scheduleGdriveJsonSync==='function')scheduleGdriveJsonSync(); if(typeof notePhotoChange==='function')notePhotoChange(succeeded); } refreshPhotoCounts();updateStorage(); if(currentUnit && currentUnit.id===unit.id){ if(currentUnit._isDiscovery && typeof refreshDiscoveryPhotoGrid==='function') refreshDiscoveryPhotoGrid(); else renderUnitPhotos(unit.id); } }
+    finally { busy = false; if(succeeded>0){ if(typeof publishTeamPhotoClaim==='function')publishTeamPhotoClaim(unit); if(typeof scheduleGdriveJsonSync==='function')scheduleGdriveJsonSync(); if(typeof notePhotoChange==='function')notePhotoChange(succeeded); } refreshPhotoCounts();updateStorage(); if(currentUnit && currentUnit.id===unit.id){ if(currentUnit._isDiscovery && typeof refreshDiscoveryPhotoGrid==='function') refreshDiscoveryPhotoGrid(); else renderUnitPhotos(unit.id); } }
   }
   async function saveCapturedBlob(blob, opts) {
     if (!blob || !blob.size) throw Error('ไม่พบข้อมูลภาพที่แคป');
@@ -1755,6 +1755,7 @@
         tx.oncomplete = resolve; tx.onerror = tx.onabort = function () { reject(tx.error || Error('พื้นที่เก็บภาพไม่พอ')); };
       });
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+      if(typeof publishTeamPhotoClaim==='function')publishTeamPhotoClaim(unit);
       if(typeof scheduleGdriveJsonSync==='function')scheduleGdriveJsonSync();
       if(typeof notePhotoChange==='function')notePhotoChange(1);
       return rec;
@@ -2777,7 +2778,7 @@
     if (live && live.status !== 'available' && live.device !== getDeviceId()) {
       return live.status === 'done' ? 'team_done' : 'team_working';
     }
-    if (!teamConfig && typeof teamProgressByUnit === 'object' && teamProgressByUnit && teamProgressByUnit[u.id]) {
+    if ((!live || live.status === 'available') && typeof teamProgressByUnit === 'object' && teamProgressByUnit && teamProgressByUnit[u.id]) {
       return 'team_done';
     }
     return '';
@@ -2814,10 +2815,19 @@
     var endpoint = new URL(data.endpoint);
     if (endpoint.protocol !== 'https:' || !endpoint.hostname.endsWith('.workers.dev') || endpoint.username || endpoint.password) throw Error('ที่อยู่บริการทีมต้องเป็น HTTPS ของ Cloudflare Workers');
     if (!/^[a-f0-9]{64}$/.test(data.secret || '') || !/^[a-zA-Z0-9._-]{1,40}$/.test(data.round || '')) throw Error('รหัสทีมหรือรอบงานไม่ถูกต้อง');
-    if (!($('in-reviewer').value || '').trim()) throw Error('กรุณาระบุชื่อผู้สำรวจก่อนเข้าทีม');
+    var revName = ($('in-reviewer').value || '').trim();
+    if (!revName) throw Error('กรุณาระบุชื่อผู้สำรวจก่อนเข้าทีม');
+    if (revName.length > 80) throw Error('ชื่อผู้สำรวจต้องไม่เกิน 80 ตัวอักษร');
     var digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data.secret));
     var room = Array.from(new Uint8Array(digest)).map(function (b) { return b.toString(16).padStart(2,'0'); }).join('');
     return { endpoint: endpoint.origin, branch: data.branch, round: data.round, secret: data.secret, room: room };
+  }
+  function publishTeamPhotoClaim(u) {
+    if (!teamConfig || !u || u._isDiscovery) return;
+    var key = teamUnitKey(u), row = teamRow(u);
+    if (row && row.status !== 'available') return;
+    if (teamClient && teamClient.pending(key)) return;
+    try { teamClient.enqueue(key, 'claim'); } catch (e) {}
   }
   function publishTeamSave(u, rec) {
     if (!teamConfig) return;
@@ -3356,9 +3366,9 @@
     for (var i = 0; i < total; i++) {
       var u = activeList[i];
       var live = teamRow(u);
-      var team = teamConfig
-        ? (live && live.status === 'done' ? { reviewers: [live.reviewer] } : null)
-        : (teamProgressByUnit && teamProgressByUnit[u.id]);
+      var team = (teamConfig && live && live.status === 'done')
+        ? { reviewers: [live.reviewer] }
+        : ((!live || live.status === 'available') && teamProgressByUnit && teamProgressByUnit[u.id]);
       if (team) {
         teamDoneCount++;
         if (!firstTeammate) firstTeammate = team.reviewers && team.reviewers[0] || '';
