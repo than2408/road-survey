@@ -165,6 +165,8 @@
   #joint-pack-status { font-size: 11px; line-height: 1.35; margin: 4px 2px; }
   .map-pick-banner { flex-wrap: wrap; background: #fff1f2; color: #881337; border-top: 3px solid #ff3b30; }
   #map-pick-text { flex: 1 1 150px; overflow-wrap: anywhere; }
+  #mini-pick-text { flex: 1 1 150px; overflow-wrap: anywhere; }
+  #mini-pick-choices { min-width: 0; }
   .map-ctrl-left { right: 56px; gap: 4px; }
   .map-ctrl-btn { min-width: 44px; min-height: 44px; font-size: 12px; padding: 4px 8px; border-radius: 8px; }
   .map-ctrl-bar .map-ctrl-btn { min-width: 44px; min-height: 44px; font-size: 19px; }
@@ -267,7 +269,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v171</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v173</div>
       </nav>
     </details>
     </div>
@@ -420,6 +422,12 @@
         <div class="map-pick-banner" id="mini-pin-banner" hidden>
           <span id="mini-pin-text"></span>
           <button type="button" class="btn btn-sec btn-sm" id="btn-mini-pin-clear" style="flex:0 0 auto;">ล้างหมุด</button>
+        </div>
+        <div class="map-pick-banner" id="mini-pick-banner" hidden>
+          <span id="mini-pick-text" role="status"></span>
+          <button type="button" class="btn btn-sm" id="btn-mini-pick-open">เปิดแบบ</button>
+          <button type="button" class="btn btn-sec btn-sm" id="btn-mini-pick-clear">ยกเลิกเลือก</button>
+          <select id="mini-pick-choices" aria-label="เลือกรายการที่อยู่ซ้อนกัน" hidden></select>
         </div>
       </div>
       <div id="mini-title-block">
@@ -1346,6 +1354,8 @@
   var ovDrag = null;
   var ovPinch = null;
   var miniView = null;
+  var miniPickedUnit = null;
+  var miniHitChoices = [];
   var miniDrag = null;
   var miniPinch = null;
   var customPin = null;
@@ -2269,10 +2279,7 @@
     try {
       localStorage.setItem(restoreMarker,'pending');
     } catch (e) {
-      var isPureClear = Object.keys(values || {}).every(function(k){ return values[k] === null || String(values[k]).length < 256; });
-      if (!isPureClear) throw e;
-      Object.keys(values || {}).forEach(function(k){ if (values[k] === null) try { localStorage.removeItem(k); } catch (_) {} });
-      localStorage.setItem(restoreMarker,'pending');
+      throw Error('เขียนบันทึกสำหรับเปลี่ยนชุดงานไม่ได้ กรุณาตรวจพื้นที่จัดเก็บของเบราว์เซอร์ ข้อมูลเดิมยังอยู่', {cause:e});
     }
     try {
       await new Promise(function(resolve,reject) {
@@ -3110,6 +3117,7 @@
     syncExcludedCheckboxes();
     $('map-pick-banner').hidden = true;
     currentUnit = null;
+    setMiniMapSelection(null, []);
     $('view-form').hidden = true;
     $('view-discovery').hidden = true;
     $('view-list').hidden = false;
@@ -3178,11 +3186,16 @@
     var doneCount = 0;
     var draftCount = 0;
     var teamDoneCount = 0;
+    var firstTeammate = '';
     var progressCounts={todo:0,photo:0,draft:0,partial:0,ready:0};
     var list = [];
     for (var i = 0; i < total; i++) {
       var u = activeList[i];
-      if (typeof teamProgressByUnit === 'object' && teamProgressByUnit && teamProgressByUnit[u.id]) teamDoneCount++;
+      var team = teamProgressByUnit && teamProgressByUnit[u.id];
+      if (team) {
+        teamDoneCount++;
+        if (!firstTeammate) firstTeammate = team.reviewers && team.reviewers[0] || '';
+      }
       var saved = surveyMatchesUnit(surveys[u.id], u) ? surveys[u.id] : null;
       var progress = unitProgress(u,saved,photoCountsByUnit[u.id]||0);
       progressCounts[progress.kind]++;
@@ -3215,7 +3228,8 @@
     }
     var salesMode = isSalesPack();
     var itemWord = salesMode ? 'แปลง' : (villageListMode ? 'หมู่บ้าน' : 'หน่วย');
-    var summaryLine = 'ทั้งหมด ' + total + ' ' + itemWord + ' · ยังไม่เริ่ม ' + progressCounts.todo + ' · เฉพาะภาพ ' + progressCounts.photo + ' · ร่าง ' + progressCounts.draft + ' · เสร็จบางส่วน ' + progressCounts.partial + ' · เสร็จครบ ' + progressCounts.ready + (teamDoneCount > 0 ? (' · 👥 ทีมแล้ว ' + teamDoneCount) : '');
+    var teamSummary = teamDoneCount ? (' · 👥 ' + (firstTeammate ? firstTeammate + ' · ' : '') + 'ทีมสำรวจแล้ว ' + teamDoneCount + ' ' + itemWord) : '';
+    var summaryLine = 'ทั้งหมด ' + total + ' ' + itemWord + ' · ยังไม่เริ่ม ' + progressCounts.todo + ' · เฉพาะภาพ ' + progressCounts.photo + ' · ร่าง ' + progressCounts.draft + ' · เสร็จบางส่วน ' + progressCounts.partial + ' · เสร็จครบ ' + progressCounts.ready + teamSummary;
     if (currentTab === 'none' && !q) {
       $('progress-text').textContent = summaryLine + ' (แตะเลือกหมวดด้านบนหรือพิมพ์ค้นหาเพื่อแสดงรายการ)';
       $('unit-list').innerHTML = '';
@@ -3781,7 +3795,7 @@
       if (ovPickedUnit) {
         var p = progressForUnit(ovPickedUnit);
         var ovTp = (typeof teamProgressByUnit === 'object' && teamProgressByUnit) ? teamProgressByUnit[ovPickedUnit.id] : null;
-        var ovTpTxt = ovTp ? (' · 👥 เพื่อนสำรวจแล้ว (' + (ovTp.reviewers && ovTp.reviewers.length ? ovTp.reviewers.join(', ') : 'ทีม') + ')') : '';
+        var ovTpTxt = ovTp ? (' · 👥 ' + (ovTp.reviewers && ovTp.reviewers.length ? ovTp.reviewers.join(', ') : 'ทีมสำรวจแล้ว')) : '';
         var nextTxt = (ovPickedUnit.sales ? 'แปลง · ' + (ovPickedUnit.code || ovPickedUnit.id) : 'หน่วย · ' + unitDisplayName(ovPickedUnit, ovPickedUnit.id)) + ' · ' + p.label + ' ' + p.count + '/' + p.total + ' · ภาพ ' + p.photos + ovTpTxt;
         if (nextTxt !== lastOvPickSig) { lastOvPickSig = nextTxt; $('map-pick-text').textContent = nextTxt; }
       } else {
@@ -3822,7 +3836,30 @@
       var z = fitZoomForBbox(canvas, s, west, n, east, 18);
       miniView = { uid: u.id, lat: (s + n) / 2, lng: (west + east) / 2, zoom: z };
     }
-    renderMercatorMap(canvas, miniView, u, scheduleMiniMap);
+    renderMercatorMap(canvas, miniView, miniPickedUnit, scheduleMiniMap);
+  }
+
+  function miniPickLabel(u) {
+    var kind = u.sales ? 'แปลงซื้อขาย' : (isVillageUnit(u) ? 'หมู่บ้านจัดสรร' : 'หน่วยที่ดิน');
+    var code = u.code || u.id;
+    var name = unitDisplayName(u, code);
+    return kind + ' · ' + code + (name !== code ? ' · ' + name : '');
+  }
+
+  function setMiniMapSelection(unit, choices) {
+    miniPickedUnit = unit || null;
+    var select = $('mini-pick-choices');
+    if (choices) {
+      miniHitChoices = choices;
+      select.hidden = choices.length < 2;
+      select.innerHTML = select.hidden ? '' : choices.map(function (u, i) {
+        return '<option value="' + i + '">' + esc(miniPickLabel(u)) + '</option>';
+      }).join('');
+    }
+    if (!select.hidden) select.value = String(miniHitChoices.indexOf(unit));
+    $('mini-pick-banner').hidden = !unit;
+    $('mini-pick-text').textContent = unit ? miniPickLabel(unit) : '';
+    $('btn-mini-pick-open').hidden = !unit || unit === currentUnit;
   }
 
   function pointToSegDist(px, py, ax, ay, bx, by) {
@@ -3833,14 +3870,18 @@
   }
 
   function findUnitAtOverviewTap(px, py) {
-    var canvas = $('overview-map');
-    if (!canvas || !pack || !pack.units) return null;
+    ovHitChoices = [];
+    return findUnitAtMapTap($('overview-map'), ovView, px, py, ovHitChoices);
+  }
+
+  function findUnitAtMapTap(canvas, view, px, py, hits) {
+    if (!canvas || !view || !pack || !pack.units) return null;
     var w = canvas.clientWidth || canvas.width || 340;
     var h = canvas.clientHeight || canvas.height || 320;
-    var zoom = clampZoom(ovView.zoom);
+    var zoom = clampZoom(view.zoom);
     var scale = Math.pow(2, zoom);
-    var topLeftX = lngToWorldX(ovView.lng, zoom) - w / 2;
-    var topLeftY = latToWorldY(ovView.lat, zoom) - h / 2;
+    var topLeftX = lngToWorldX(view.lng, zoom) - w / 2;
+    var topLeftY = latToWorldY(view.lat, zoom) - h / 2;
     var tapWest = worldXToLng(topLeftX + px - 22, zoom);
     var tapEast = worldXToLng(topLeftX + px + 22, zoom);
     var tapNorth = worldYToLat(topLeftY + py - 22, zoom);
@@ -3849,7 +3890,6 @@
     var tapWy = (topLeftY + py) / scale;
     var tolW = 22 / scale;
     var best = null, bestDist = 22;
-    ovHitChoices = [];
     var candidates = mapUnits();
     for (var i = 0; i < candidates.length; i++) {
       var u = candidates[i];
@@ -3874,7 +3914,7 @@
           if (d < bestDist) { bestDist = d; best = u; }
         }
       }
-      if (inside || candidateDistance < 22) ovHitChoices.push(u);
+      if (inside || candidateDistance < 22) hits.push(u);
       if (inside) { best = u; bestDist = 0; }
     }
     return best;
@@ -4018,6 +4058,7 @@
     if (!u) return;
     setMobileViewUrl(u.id);
     currentUnit = u;
+    setMiniMapSelection(u, []);
     var saved = surveys[u.id] || null;
     formSurveyBase = null;
     try {
@@ -4142,7 +4183,11 @@
     renderUnitPhotos(u.id);
     updateFormProgress(u);
     window.scrollTo(0, 0);
-    setTimeout(function () { fitMiniMapToViewport(); drawMiniMap(u, true); }, 40);
+    setTimeout(function () {
+      if (currentUnit !== u || $('view-form').hidden) return;
+      fitMiniMapToViewport();
+      drawMiniMap(u, true);
+    }, 40);
   }
 
   function saveCurrentUnit(goBack, ready, quiet) {
@@ -5061,10 +5106,6 @@
       var hit = findUnitAtOverviewTap(x, y);
       if (hit) {
         ovPickedUnit = hit;
-        var basePick = hit.sales ? ((hit.code || hit.id) + ' · ' + (hit.name || 'แปลงซื้อขาย')) : unitDisplayName(hit, hit.id || 'ไม่ระบุชื่อ');
-        var hitTp = (typeof teamProgressByUnit === 'object' && teamProgressByUnit) ? teamProgressByUnit[hit.id] : null;
-        var hitTpTxt = hitTp ? (' · 👥 เพื่อนสำรวจแล้ว (' + (hitTp.reviewers && hitTp.reviewers.length ? hitTp.reviewers.join(', ') : 'ทีม') + ')') : '';
-        $('map-pick-text').textContent = basePick + hitTpTxt;
         $('map-pick-banner').hidden = false;
         drawOverviewMap();
       } else {
@@ -5072,8 +5113,16 @@
       }
     });
     bindCanvasNav($('mini-map'), function () { return miniView; }, scheduleMiniMap, function (x, y) {
-      if (!miniView || !pinDropMode) return;
+      if (!miniView) return;
       var canvas = $('mini-map');
+      if (!pinDropMode) {
+        var hits = [];
+        var hit = findUnitAtMapTap(canvas, miniView, x, y, hits);
+        if (hit === miniPickedUnit && hits.length === 1) { hit = null; hits = []; }
+        setMiniMapSelection(hit, hits);
+        scheduleMiniMap();
+        return;
+      }
       var w = canvas.clientWidth || canvas.width || 340;
       var h = canvas.clientHeight || canvas.height || 240;
       var zoom = clampZoom(miniView.zoom);
@@ -5093,6 +5142,21 @@
       if (currentUnit) drawMiniMap(currentUnit, false);
       scheduleDraftSave();
     });
+    $('mini-pick-choices').onchange = function () {
+      var picked = miniHitChoices[Number(this.value)];
+      if (!picked) return;
+      setMiniMapSelection(picked);
+      scheduleMiniMap();
+    };
+    $('btn-mini-pick-clear').onclick = function () {
+      setMiniMapSelection(null, []);
+      scheduleMiniMap();
+    };
+    $('btn-mini-pick-open').onclick = function () {
+      if (!miniPickedUnit || miniPickedUnit === currentUnit) return;
+      if (mobilePhotos.isBusy() || packImportBusy) { alert('กรุณารอให้งานภาพหรือการนำเข้าเสร็จก่อนเปิดแบบอื่น'); return; }
+      try { activateMapUnit(miniPickedUnit); } catch (e) { alert(e.message); }
+    };
     $('btn-mini-pin').onclick = function () {
       pinDropMode = !pinDropMode;
       $('btn-mini-pin').textContent = pinDropMode ? '📌 แตะจุดบนแผนที่…' : '📌 ปักหมุดเอง';
@@ -5698,9 +5762,15 @@
     if ($(mainId)) $(mainId).onchange = onToggle;
     if ($(miniId)) $(miniId).onchange = onToggle;
   }
-  bindLayerPair('layer-roads', 'mini-layer-roads', function (v) { showRoadLayer = v; ovPickedUnit = null; $('map-pick-banner').hidden = true; });
-  bindLayerPair('layer-villages', 'mini-layer-villages', function (v) { showVillageLayer = v; ovPickedUnit = null; $('map-pick-banner').hidden = true; });
-  bindLayerPair('layer-sales', 'mini-layer-sales', function (v) { showSalesLayer = v; ovPickedUnit = null; $('map-pick-banner').hidden = true; });
+  function refreshMapPicksAfterLayerChange() {
+    ovPickedUnit = null;
+    ovHitChoices = [];
+    $('map-pick-banner').hidden = true;
+    if (miniPickedUnit) setMiniMapSelection(mapUnits().includes(miniPickedUnit) ? miniPickedUnit : null, []);
+  }
+  bindLayerPair('layer-roads', 'mini-layer-roads', function (v) { showRoadLayer = v; refreshMapPicksAfterLayerChange(); });
+  bindLayerPair('layer-villages', 'mini-layer-villages', function (v) { showVillageLayer = v; refreshMapPicksAfterLayerChange(); });
+  bindLayerPair('layer-sales', 'mini-layer-sales', function (v) { showSalesLayer = v; refreshMapPicksAfterLayerChange(); });
   bindLayerPair('layer-grid', 'mini-layer-grid', function (v) { showGridLayer = v; });
   bindLayerPair('layer-gps', 'mini-layer-gps', function (v) { showGpsLayer = v; });
   ['a', 'w', 'o'].forEach(function (cat) {
@@ -6765,8 +6835,8 @@
     });
   }
   window.addEventListener('beforeunload', function (ev) {
-    flushAutoSave();
-    if ((mobilePhotos && mobilePhotos.isBusy && mobilePhotos.isBusy()) || localBackupBusy || gdriveBusy || packImportBusy || window.__discExportBusy) {
+    var saved = flushAutoSave();
+    if (!saved || mobilePhotos.isBusy() || localBackupBusy || gdriveBusy || packImportBusy || window.__discExportBusy) {
       ev.preventDefault();
       ev.returnValue = '';
     }
@@ -7615,6 +7685,7 @@
       teamProgressByUnit = Object.create(null);
       if ($('team-progress-mobile-status')) $('team-progress-mobile-status').textContent = '';
       currentUnit = null;
+      setMiniMapSelection(null, []);
       photoCountsByUnit = {};
       $('view-form').hidden = true;
       if ($('view-discovery')) $('view-discovery').hidden = true;
@@ -7635,7 +7706,7 @@
       if (!raw) { if (st) st.textContent = ''; return; }
       var parsed = JSON.parse(raw);
       if (parsed && parsed.units && typeof parsed.units === 'object') {
-        teamProgressByUnit = parsed.units;
+        teamProgressByUnit = Object.assign(Object.create(null), parsed.units);
         var cnt = Object.keys(teamProgressByUnit).length;
         var atTxt = parsed.exportedAt ? (' · อัปเดต ' + new Date(parsed.exportedAt).toLocaleDateString('th-TH')) : '';
         if (st) st.textContent = '👥 แสดงสถานะทีมแล้ว ' + cnt + ' รายการ' + atTxt + ' (อ้างอิงกันเดินซ้ำเท่านั้น)';
@@ -7654,7 +7725,7 @@
     if (data.branch && String(data.branch) !== String(pack.branch)) {
       throw new Error('ไฟล์สถานะทีมเป็นคนละสาขา (' + data.branch + ' ≠ ' + pack.branch + ')');
     }
-    var cleanUnits = {};
+    var cleanUnits = Object.create(null);
     var keys = Object.keys(data.units);
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i], row = data.units[k];
@@ -7674,6 +7745,7 @@
     localStorage.setItem(TEAM_PROGRESS_PREFIX + pack.branch, JSON.stringify(savedObj));
     loadTeamProgress();
     renderList();
+    scheduleOverviewMap();
     return savedObj;
   }
   if ($('btn-load-team-progress') && $('team-progress-input')) {
