@@ -267,7 +267,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v166</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v167</div>
       </nav>
     </details>
     </div>
@@ -3547,11 +3547,13 @@
         }
         var drawHalo = !mapInteracting && zoom >= 14;
         var minStep = (zoom >= 17 ? 0.8 : (zoom >= 15 ? 1.4 : 2.2)) * (mapInteracting ? 1.5 : 1);
+        var skipSubPx = zoom < 14;
         for (var bi = 0; bi < bucketOrder.length; bi++) {
           var b = bucketOrder[bi];
           vCtx.beginPath();
           for (var rIdx = 0; rIdx < b.rings.length; rIdx++) {
             var rbItem = b.rings[rIdx];
+            if (skipSubPx && (rbItem.maxX - rbItem.minX) * scale < 1.2 && (rbItem.maxY - rbItem.minY) * scale < 1.2) continue;
             var pts = rbItem.pts, len = rbItem.len;
             var lx = pts[0] * scale - topLeftX;
             var ly = pts[1] * scale - topLeftY;
@@ -3774,7 +3776,9 @@
       if ($('btn-map-center') && $('btn-map-center').disabled !== !hasSel) $('btn-map-center').disabled = !hasSel;
       if (ovPickedUnit) {
         var p = progressForUnit(ovPickedUnit);
-        var nextTxt = (ovPickedUnit.sales ? 'แปลง · ' + (ovPickedUnit.code || ovPickedUnit.id) : 'หน่วย · ' + unitDisplayName(ovPickedUnit, ovPickedUnit.id)) + ' · ' + p.label + ' ' + p.count + '/' + p.total + ' · ภาพ ' + p.photos;
+        var ovTp = (typeof teamProgressByUnit === 'object' && teamProgressByUnit) ? teamProgressByUnit[ovPickedUnit.id] : null;
+        var ovTpTxt = ovTp ? (' · 👥 เพื่อนสำรวจแล้ว (' + (ovTp.reviewers && ovTp.reviewers.length ? ovTp.reviewers.join(', ') : 'ทีม') + ')') : '';
+        var nextTxt = (ovPickedUnit.sales ? 'แปลง · ' + (ovPickedUnit.code || ovPickedUnit.id) : 'หน่วย · ' + unitDisplayName(ovPickedUnit, ovPickedUnit.id)) + ' · ' + p.label + ' ' + p.count + '/' + p.total + ' · ภาพ ' + p.photos + ovTpTxt;
         if (nextTxt !== lastOvPickSig) { lastOvPickSig = nextTxt; $('map-pick-text').textContent = nextTxt; }
       } else {
         lastOvPickSig = '';
