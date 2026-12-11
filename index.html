@@ -267,7 +267,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v169</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v170</div>
       </nav>
     </details>
     </div>
@@ -2853,7 +2853,10 @@
       localStorage.setItem(key, value);
       var ok = localStorage.getItem(key) === value;
       if (ok) surveys = merged;
-      if (ok && formRecord) formSurveyBase = { unitId: formRecord.unitId, record: JSON.stringify(merged[formRecord.unitId]) };
+      if (ok && formRecord) {
+        formSurveyBase = { unitId: formRecord.unitId, record: JSON.stringify(merged[formRecord.unitId]) };
+        updateMultiTabBanner();
+      }
       if (ok && typeof refreshBackupReminder === 'function') refreshBackupReminder();
       if (ok && typeof scheduleGdriveJsonSync === 'function') scheduleGdriveJsonSync();
       return ok;
@@ -4135,6 +4138,7 @@
 
     $('view-list').hidden = true;
     $('view-form').hidden = false;
+    updateMultiTabBanner();
     renderUnitPhotos(u.id);
     updateFormProgress(u);
     window.scrollTo(0, 0);
@@ -6769,20 +6773,22 @@
   });
   var tabSessionId = 'tab-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
   var peerTabs = new Set();
-  function updateMultiTabBanner(extraNotice) {
+  function updateMultiTabBanner() {
     var el = $('multi-tab-banner');
     if (!el) return;
-    if (extraNotice) {
-      el.textContent = extraNotice;
+    if (currentUnit && !$('view-form').hidden && formSurveyBase?.unitId === currentUnit.id && formSurveyBase.changedInAnotherTab) {
+      el.textContent = '⚠️ หน่วยนี้ (' + (currentUnit.code || currentUnit.id) + ') เพิ่งถูกบันทึกจากอีกแท็บหนึ่ง — แนะนำให้ปิดแท็บอื่นเพื่อป้องกันข้อมูลทับกัน';
       el.hidden = false;
       return;
     }
     el.textContent = '⚠️ พบว่าเปิดแอปสำรวจซ้อนมากกว่า 1 แท็บ — แนะนำให้ปิดแท็บอื่นและใช้งานทีละแท็บเพื่อป้องกันข้อมูลชนกัน';
     el.hidden = peerTabs.size === 0;
   }
-  if (typeof BroadcastChannel === 'function') {
+  var tabChannel = null;
+  function startTabChannel() {
+    if (tabChannel || typeof BroadcastChannel !== 'function') return;
     try {
-      var tabChannel = new BroadcastChannel('road_mobile_survey_tabs_v1');
+      tabChannel = new BroadcastChannel('road_mobile_survey_tabs_v1');
       tabChannel.onmessage = function (ev) {
         var msg = ev && ev.data;
         if (!msg || !msg.id || msg.id === tabSessionId) return;
@@ -6799,13 +6805,21 @@
         }
       };
       tabChannel.postMessage({ type: 'hello', id: tabSessionId });
-      var notifyTabBye = function () {
-        try { tabChannel.postMessage({ type: 'bye', id: tabSessionId }); tabChannel.close(); } catch (e) {}
-      };
-      window.addEventListener('pagehide', notifyTabBye);
-      window.addEventListener('beforeunload', notifyTabBye);
     } catch (e) {}
   }
+  startTabChannel();
+  window.addEventListener('pagehide', function () {
+    if (!tabChannel) return;
+    try { tabChannel.postMessage({ type: 'bye', id: tabSessionId }); } catch (e) {}
+    tabChannel.close();
+    tabChannel = null;
+    peerTabs.clear();
+  });
+  window.addEventListener('pageshow', function (ev) {
+    if (!ev.persisted) return;
+    startTabChannel();
+    updateMultiTabBanner();
+  });
   window.addEventListener('storage', function (ev) {
     if (!ev || !ev.key || !pack) return;
     if (ev.key.indexOf(SURVEY_PREFIX) === 0) {
@@ -6815,11 +6829,13 @@
       renderList();
       drawOverviewMap();
       if (typeof refreshBackupReminder === 'function') refreshBackupReminder();
-      if (currentUnit && $('view-form') && !$('view-form').hidden) {
-        var latestCur = surveys[currentUnit.id];
-        var baseAt = formSurveyBase && formSurveyBase.unitId === currentUnit.id ? (formSurveyBase.updatedAt || '') : '';
-        if (latestCur && latestCur.updatedAt && latestCur.updatedAt !== baseAt) {
-          updateMultiTabBanner('⚠️ หน่วยนี้ (' + (currentUnit.code || currentUnit.id) + ') เพิ่งถูกบันทึกจากอีกแท็บหนึ่ง — แนะนำให้ปิดแท็บอื่นเพื่อป้องกันข้อมูลทับกัน');
+      if (currentUnit && ev.key === surveyKey() && formSurveyBase?.unitId === currentUnit.id) {
+        try {
+          var latestCur = readSurveyBucket()[currentUnit.id] || null;
+          formSurveyBase.changedInAnotherTab = JSON.stringify(latestCur) !== formSurveyBase.record;
+          updateMultiTabBanner();
+        } catch (e) {
+          // The save path already reports unreadable survey data.
         }
       }
     } else if (ev.key.indexOf(DISCOVERY_PREFIX) === 0) {
@@ -7701,6 +7717,7 @@
     ovPickedUnit=currentUnit;
     setMobileViewUrl('');
     $('view-form').hidden = true;
+    updateMultiTabBanner();
     $('view-list').hidden = false;
     window.scrollTo(0, 0);
     renderList();
