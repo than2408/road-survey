@@ -165,7 +165,6 @@
   #joint-pack-status { font-size: 11px; line-height: 1.35; margin: 4px 2px; }
   .map-pick-banner { flex-wrap: wrap; background: #fff1f2; color: #881337; border-top: 3px solid #ff3b30; }
   #map-pick-text { flex: 1 1 150px; overflow-wrap: anywhere; }
-  #mini-pick-text { flex: 1 1 150px; overflow-wrap: anywhere; }
   .map-ctrl-left { right: 56px; gap: 4px; }
   .map-ctrl-btn { min-width: 44px; min-height: 44px; font-size: 12px; padding: 4px 8px; border-radius: 8px; }
   .map-ctrl-bar .map-ctrl-btn { min-width: 44px; min-height: 44px; font-size: 19px; }
@@ -268,7 +267,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v174</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v175</div>
       </nav>
     </details>
     </div>
@@ -421,11 +420,6 @@
         <div class="map-pick-banner" id="mini-pin-banner" hidden>
           <span id="mini-pin-text"></span>
           <button type="button" class="btn btn-sec btn-sm" id="btn-mini-pin-clear" style="flex:0 0 auto;">ล้างหมุด</button>
-        </div>
-        <div class="map-pick-banner" id="mini-pick-banner" hidden>
-          <span id="mini-pick-text" role="status"></span>
-          <button type="button" class="btn btn-sm" id="btn-mini-pick-open">เปิดแบบ</button>
-          <button type="button" class="btn btn-sec btn-sm" id="btn-mini-pick-clear">ยกเลิกเลือก</button>
         </div>
       </div>
       <div id="mini-title-block">
@@ -1352,7 +1346,6 @@
   var ovDrag = null;
   var ovPinch = null;
   var miniView = null;
-  var miniPickedUnit = null;
   var miniDrag = null;
   var miniPinch = null;
   var customPin = null;
@@ -3114,7 +3107,6 @@
     syncExcludedCheckboxes();
     $('map-pick-banner').hidden = true;
     currentUnit = null;
-    setMiniMapSelection(null);
     $('view-form').hidden = true;
     $('view-discovery').hidden = true;
     $('view-list').hidden = false;
@@ -3833,21 +3825,8 @@
       var z = fitZoomForBbox(canvas, s, west, n, east, 18);
       miniView = { uid: u.id, lat: (s + n) / 2, lng: (west + east) / 2, zoom: z };
     }
-    renderMercatorMap(canvas, miniView, miniPickedUnit, scheduleMiniMap);
-  }
-
-  function miniPickLabel(u) {
-    var kind = u.sales ? 'แปลงซื้อขาย' : (isVillageUnit(u) ? 'หมู่บ้านจัดสรร' : 'หน่วยที่ดิน');
-    var code = u.code || u.id;
-    var name = unitDisplayName(u, code);
-    return kind + ' · ' + code + (name !== code ? ' · ' + name : '');
-  }
-
-  function setMiniMapSelection(unit) {
-    miniPickedUnit = unit || null;
-    $('mini-pick-banner').hidden = !unit;
-    $('mini-pick-text').textContent = unit ? miniPickLabel(unit) : '';
-    $('btn-mini-pick-open').hidden = !unit || unit === currentUnit;
+    var layerVisible = isSalesPack() ? showSalesLayer : (isVillageUnit(u) ? showVillageLayer : showRoadLayer);
+    renderMercatorMap(canvas, miniView, layerVisible ? u : null, scheduleMiniMap);
   }
 
   function pointToSegDist(px, py, ax, ay, bx, by) {
@@ -4046,7 +4025,6 @@
     if (!u) return;
     setMobileViewUrl(u.id);
     currentUnit = u;
-    setMiniMapSelection(u);
     var saved = surveys[u.id] || null;
     formSurveyBase = null;
     try {
@@ -5101,12 +5079,13 @@
       }
     });
     bindCanvasNav($('mini-map'), function () { return miniView; }, scheduleMiniMap, function (x, y) {
-      if (!miniView) return;
+      if (!miniView || !currentUnit || miniView.uid !== currentUnit.id || $('view-form').hidden) return;
       var canvas = $('mini-map');
       if (!pinDropMode) {
         var hit = findUnitAtMapTap(canvas, miniView, x, y);
-        setMiniMapSelection(hit === miniPickedUnit ? null : hit);
-        scheduleMiniMap();
+        if (!hit || hit.id === currentUnit.id) return;
+        if (mobilePhotos.isBusy() || packImportBusy) { alert('กรุณารอให้งานภาพหรือการนำเข้าเสร็จก่อนสลับแบบ'); return; }
+        try { activateMapUnit(hit); } catch (e) { alert(e.message); }
         return;
       }
       var w = canvas.clientWidth || canvas.width || 340;
@@ -5128,15 +5107,6 @@
       if (currentUnit) drawMiniMap(currentUnit, false);
       scheduleDraftSave();
     });
-    $('btn-mini-pick-clear').onclick = function () {
-      setMiniMapSelection(null);
-      scheduleMiniMap();
-    };
-    $('btn-mini-pick-open').onclick = function () {
-      if (!miniPickedUnit || miniPickedUnit === currentUnit) return;
-      if (mobilePhotos.isBusy() || packImportBusy) { alert('กรุณารอให้งานภาพหรือการนำเข้าเสร็จก่อนเปิดแบบอื่น'); return; }
-      try { activateMapUnit(miniPickedUnit); } catch (e) { alert(e.message); }
-    };
     $('btn-mini-pin').onclick = function () {
       pinDropMode = !pinDropMode;
       $('btn-mini-pin').textContent = pinDropMode ? '📌 แตะจุดบนแผนที่…' : '📌 ปักหมุดเอง';
@@ -5746,7 +5716,6 @@
     ovPickedUnit = null;
     ovHitChoices = [];
     $('map-pick-banner').hidden = true;
-    if (miniPickedUnit && !mapUnits().includes(miniPickedUnit)) setMiniMapSelection(null);
   }
   bindLayerPair('layer-roads', 'mini-layer-roads', function (v) { showRoadLayer = v; refreshMapPicksAfterLayerChange(); });
   bindLayerPair('layer-villages', 'mini-layer-villages', function (v) { showVillageLayer = v; refreshMapPicksAfterLayerChange(); });
@@ -7665,7 +7634,6 @@
       teamProgressByUnit = Object.create(null);
       if ($('team-progress-mobile-status')) $('team-progress-mobile-status').textContent = '';
       currentUnit = null;
-      setMiniMapSelection(null);
       photoCountsByUnit = {};
       $('view-form').hidden = true;
       if ($('view-discovery')) $('view-discovery').hidden = true;
