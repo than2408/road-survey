@@ -267,7 +267,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v170</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v171</div>
       </nav>
     </details>
     </div>
@@ -4622,7 +4622,7 @@
       Object.keys(clearedPhotoUnits).forEach(function (id) { keyMap[id] = true; });
       var allUnitIds = Object.keys(keyMap);
       var discIds = Object.keys(discMap);
-      var salesOnlyDiscCount = isSalesPack() && !companionPack ? Object.keys(allBranchDiscMap).length : 0;
+      var salesOnlyDiscCount = !includeDiscoveries && isSalesPack() && !companionPack ? Object.keys(allBranchDiscMap).length : 0;
       if (!allUnitIds.length && !discIds.length) {
         alert(salesOnlyDiscCount
           ? ('ยังไม่มีรายการแปลงซื้อขายที่บันทึก แต่มีรายการพบใหม่หน้างาน ' + salesOnlyDiscCount + ' รายการ — กรุณากดปุ่ม “📤 ส่งออกแยก (.json)” ในส่วนพบใหม่หน้างาน')
