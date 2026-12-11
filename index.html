@@ -282,7 +282,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v183</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v184</div>
       </nav>
     </details>
     </div>
@@ -2689,10 +2689,11 @@
   }
   async function plan(data, photos, options = {}) {
     validateData(data);
-    const snapshot = JSON.parse(JSON.stringify(data));
-    const dataHash = await hashJson(snapshot);
-    const snapshotText = JSON.stringify(snapshot);
-    const snapshotBytes = new Blob([snapshotText]).size;
+    const snapshotText = JSON.stringify(data);
+    const snapshot = JSON.parse(snapshotText);
+    const snapshotBlob = new Blob([snapshotText]);
+    const dataHash = await tools.sha(snapshotBlob);
+    const snapshotBytes = snapshotBlob.size;
     const part1Overhead = snapshotBytes + 256 * 1024;
     const nextOverhead = 64 * 1024;
     const multipartData = part1Overhead > tools.MAX_PHOTO;
@@ -2837,6 +2838,8 @@
       const used = new Set(['survey.json']);
       if (first.format === multipartFormat && manifest.part <= first.dataParts) used.add('snapshot.bin');
       for (const photo of manifest.photos) {
+        if (photoCount > 0 && photoCount % 8 === 0 && typeof setTimeout === 'function')
+          await new Promise(resolve => setTimeout(resolve, 0));
         if (!photo || typeof photo.id !== 'string' || photoIds.has(photo.id) || (!units.has(photo.unitId) && !discoveryIds.has(photo.unitId)) ||
             (photo.branch && photo.branch !== branch) || typeof photo.filename !== 'string' || !photo.filename ||
             !Number.isInteger(photo.bytes) || photo.bytes < 1 || !/^photos\//.test(photo.path || '') ||
@@ -3137,7 +3140,8 @@
         if (!values || typeof values !== 'object' || Array.isArray(values)) throw Error('รูปแบบข้อมูลไม่ถูกต้อง');
         Object.keys(values).forEach(function(id) {
           var old=result[id], next=values[id];
-          if (next && (!old || String(next.updatedAt || next.surveyedAt || '') >= String(old.updatedAt || old.surveyedAt || ''))) result[id]=next;
+          if (!next || typeof next !== 'object' || Array.isArray(next)) throw Error('ผลสำรวจไม่ถูกต้อง: '+id);
+          if (!old || String(next.updatedAt || next.surveyedAt || '') >= String(old.updatedAt || old.surveyedAt || '')) result[id]=next;
         });
       } catch(e) {
         surveyReadFailure=Error('อ่านข้อมูลสำรวจเดิมไม่ได้ ('+key+'): '+e.message+' กรุณาเก็บข้อมูลในเครื่องไว้เพื่อตรวจสอบ ห้ามสำรองหรือส่งออกชุดที่ไม่ครบ');
@@ -3161,11 +3165,18 @@
   function readSurveyBucket() {
     var stored = JSON.parse(localStorage.getItem(surveyKey()) || '{}');
     if (!stored || typeof stored !== 'object' || Array.isArray(stored)) throw Error('อ่านข้อมูลสำรวจเดิมไม่ได้');
+    Object.keys(stored).forEach(function(id) {
+      var row=stored[id];
+      if (!row || typeof row !== 'object' || Array.isArray(row)) throw Error('ผลสำรวจเดิมไม่ถูกต้อง: '+id);
+    });
     return stored;
   }
   function persistSurveys(formRecord, quiet) {
     vectorCacheRev++;
     try {
+      // A legacy bucket may be corrupt while the current write bucket is valid.
+      // Saving from the empty in-memory view would replace a complete record.
+      if (surveyReadFailure) return 'corrupt';
       var key = surveyKey();
       // Another open tab can save a different unit while this tab holds an older
       // in-memory snapshot. Merge by updatedAt instead of replacing the whole key,
@@ -4645,9 +4656,13 @@
       $('f-save-msg').className = 'warn-box';
       $('f-save-msg').textContent = savedResult === 'conflict'
         ? 'อีกแท็บบันทึกรายการนี้แล้ว ข้อมูลที่กรอกยังอยู่ในฟอร์ม กดบันทึกเองเพื่อเลือกว่าจะใช้ข้อมูลนี้หรือเก็บฉบับเดิม'
+        : savedResult === 'corrupt'
+        ? '✕ อ่านข้อมูลสำรวจเดิมไม่ได้ จึงหยุดบันทึกเพื่อป้องกันข้อมูลเดิมถูกทับ ข้อมูลที่กรอกยังอยู่ในฟอร์ม กรุณาเก็บข้อมูลในเครื่องไว้เพื่อตรวจสอบ'
         : '✕ บันทึกลงเครื่องไม่สำเร็จ กรุณาตรวจพื้นที่ว่างหรือส่งออกข้อมูลที่บันทึกไว้ก่อน';
       $('f-save-msg').hidden = false;
-      if (!quiet && savedResult !== 'conflict') alert('บันทึกผลสำรวจลงเครื่องไม่สำเร็จ ข้อมูลในฟอร์มยังอยู่ กรุณาตรวจพื้นที่ว่างแล้วลองอีกครั้ง');
+      if (!quiet && savedResult !== 'conflict') alert(savedResult === 'corrupt'
+        ? 'อ่านข้อมูลสำรวจเดิมไม่ได้ ระบบหยุดบันทึกเพื่อป้องกันข้อมูลถูกทับ กรุณาเก็บข้อมูลในเครื่องไว้เพื่อตรวจสอบ'
+        : 'บันทึกผลสำรวจลงเครื่องไม่สำเร็จ ข้อมูลในฟอร์มยังอยู่ กรุณาตรวจพื้นที่ว่างแล้วลองอีกครั้ง');
       return;
     }
     draftNeedsSave = false;
@@ -8342,6 +8357,10 @@
     function readDiscoveryBucket() {
       var parsed = JSON.parse(localStorage.getItem(discStorageKey()) || '{}');
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw Error('อ่านรายการพบใหม่เดิมไม่ได้');
+      Object.keys(parsed).forEach(function(id) {
+        var row=parsed[id];
+        if (!row || typeof row !== 'object' || Array.isArray(row)) throw Error('รายการพบใหม่เดิมไม่ถูกต้อง: '+id);
+      });
       return parsed;
     }
     getDiscoveriesSnapshot = function () {
