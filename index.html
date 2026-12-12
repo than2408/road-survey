@@ -1321,13 +1321,16 @@
     if (!companionPack) return false;
     if (!flushAutoSave()) { alert('ยังบันทึกฟอร์มปัจจุบันไม่สำเร็จ กรุณาตรวจข้อมูลก่อนสลับงาน'); return false; }
     if (mobilePhotos.isBusy()) { alert('กรุณารอให้เก็บภาพหรือเตรียมชุดส่งออกเสร็จก่อนสลับงาน'); return false; }
-    try { readPackSurveys(pack); readPackSurveys(companionPack); }
-    catch(e) { alert(e.message); return false; }
+    var swapScopeKey = currentScopeKey(pack);
+    if (!scopeUsesIdb(swapScopeKey)) {
+      try { readPackSurveys(pack); readPackSurveys(companionPack); }
+      catch(e) { alert(e.message); return false; }
+    }
     var prevPack = pack;
     pack = companionPack;
     companionPack = prevPack;
     var prevSurveys = surveys;
-    surveys = companionSurveyCache || readPackSurveys(pack);
+    surveys = companionSurveyCache || (scopeUsesIdb(swapScopeKey) ? Object.assign({}, prevSurveys) : readPackSurveys(pack));
     companionSurveyCache = prevSurveys || {};
     companionUnitSet = new Set(allUnitsInPack(companionPack));
     mapUnitCache = null;
@@ -2593,7 +2596,7 @@
       var corruptKeys=new Set();
       var onCorrupt=function(key){corruptKeys.add(key);};
       var currentDiscs=typeof readAuthoritativeDiscoveries==='function'
-        ? await readAuthoritativeDiscoveries({onCorrupt:onCorrupt})
+        ? await readAuthoritativeDiscoveries({replaceCorrupt:true,onCorrupt:onCorrupt})
         : ((typeof getDiscoveriesSnapshot==='function') ? getDiscoveriesSnapshot({onCorrupt:onCorrupt}) : {});
       var restoreEntityIds=Object.assign({}, restoreUnitIds);
       Object.keys(incomingDiscs).forEach(function(id){restoreEntityIds[id]=true;});
@@ -2614,7 +2617,7 @@
         restoredSurveys[k]=r;
       });
       var existingSurveysMap=typeof readAuthoritativeSurveys==='function'
-        ? await readAuthoritativeSurveys(pack,companionPack,{onCorrupt:onCorrupt})
+        ? await readAuthoritativeSurveys(pack,companionPack,{replaceCorrupt:true,onCorrupt:onCorrupt})
         : Object.assign({},pack?readPackSurveys(pack,{onCorrupt:onCorrupt}):{},companionPack?readPackSurveys(companionPack,{onCorrupt:onCorrupt}):{});
       var records=Object.assign({},existingSurveysMap,restoredSurveys);
       var discCount=Object.keys(incomingDiscs).length;
@@ -2907,7 +2910,11 @@
   return {plan, build, inspect};
 })(fieldBundleTools));
   var idbMigratedScopes = Object.create(null);
+  // '', 'pending', 'active', 'failed' — decides whether localStorage is still a legal
+  // write target. Never fall back to the legacy bucket once a fence exists.
+  var scopeStorageState = Object.create(null);
   var recordStoreReadyPromise = Promise.resolve();
+  var hydrateFailureKeys = Object.create(null);
   var recordStore = (function createMobileRecordStore(deps) {
   var SURVEY_STORE = 'surveys';
   var DISCOVERY_STORE = 'discoveries';
@@ -3031,6 +3038,62 @@
       db.objectStoreNames.contains(META_STORE));
   }
 
+  // M3: strict row validation. A migrated scope must never read a damaged row as
+  // "missing"; callers get a thrown error and must fail closed (block save/export/
+  // backup) unless they explicitly replace the whole scope (verified ZIP restore).
+  function corruptRecordError(message, detail) {
+    var err = Error(message);
+    err.code = 'CORRUPT_IDB_RECORD';
+    if (detail) Object.assign(err, detail);
+    return err;
+  }
+
+  function assertSurveyRow(row) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) {
+      throw corruptRecordError('พบระเบียนผลสำรวจใน IndexedDB ที่ไม่ใช่ระเบียน', { rowId: row && row.id });
+    }
+    if (typeof row.id !== 'string' || !row.id) throw corruptRecordError('ระเบียนผลสำรวจไม่มีคีย์');
+    if (typeof row.scopeKey !== 'string' || !row.scopeKey) throw corruptRecordError('ระเบียนผลสำรวจไม่มีรหัสขอบเขต: ' + row.id, { rowId: row.id });
+    if (typeof row.entityKind !== 'string' || !row.entityKind) throw corruptRecordError('ระเบียนผลสำรวจไม่มีประเภทหน่วย: ' + row.id, { rowId: row.id });
+    if (typeof row.entityId !== 'string' || !row.entityId) throw corruptRecordError('ระเบียนผลสำรวจไม่มีรหัสหน่วย: ' + row.id, { rowId: row.id });
+    if (row.id !== surveyPk(row.scopeKey, row.entityKind, row.entityId)) {
+      throw corruptRecordError('คีย์ระเบียนผลสำรวจไม่ตรงกับขอบเขต/ประเภท/รหัสหน่วย: ' + row.id, { rowId: row.id });
+    }
+    if (!row.record || typeof row.record !== 'object' || Array.isArray(row.record)) {
+      throw corruptRecordError('ผลสำรวจในระเบียนเสียหาย (record ไม่ใช่วัตถุ): ' + row.id, { rowId: row.id, entityId: row.entityId });
+    }
+    if (row.record.unitId != null && String(row.record.unitId) !== String(row.entityId)) {
+      throw corruptRecordError('ผลสำรวจอ้างรหัสหน่วยไม่ตรงกับคีย์: ' + row.id, { rowId: row.id, entityId: row.entityId });
+    }
+    if (row.updatedAt != null && typeof row.updatedAt !== 'string') {
+      throw corruptRecordError('ระเบียนผลสำรวจมีเวลาบันทึกไม่ถูกต้อง: ' + row.id, { rowId: row.id });
+    }
+  }
+
+  function assertDiscoveryRow(row) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) {
+      throw corruptRecordError('พบระเบียนรายการพบใหม่ใน IndexedDB ที่ไม่ใช่ระเบียน', { rowId: row && row.id });
+    }
+    if (typeof row.id !== 'string' || !row.id) throw corruptRecordError('ระเบียนรายการพบใหม่ไม่มีคีย์');
+    if (typeof row.scopeKey !== 'string' || !row.scopeKey) throw corruptRecordError('ระเบียนรายการพบใหม่ไม่มีรหัสขอบเขต: ' + row.id, { rowId: row.id });
+    if (typeof row.entityId !== 'string' || !row.entityId) throw corruptRecordError('ระเบียนรายการพบใหม่ไม่มีรหัส: ' + row.id, { rowId: row.id });
+    if (row.id !== discoveryPk(row.scopeKey, row.entityId)) {
+      throw corruptRecordError('คีย์ระเบียนรายการพบใหม่ไม่ตรงกับขอบเขต/รหัส: ' + row.id, { rowId: row.id });
+    }
+    if (!row.record || typeof row.record !== 'object' || Array.isArray(row.record)) {
+      throw corruptRecordError('รายการพบใหม่ในระเบียนเสียหาย (record ไม่ใช่วัตถุ): ' + row.id, { rowId: row.id, entityId: row.entityId });
+    }
+    if (row.kind != null && typeof row.kind !== 'string') {
+      throw corruptRecordError('ประเภทของรายการพบใหม่ไม่ถูกต้อง: ' + row.id, { rowId: row.id });
+    }
+  }
+
+  function collectCorrupt(options, row, err) {
+    if (!options || options.replaceCorrupt !== true) throw err;
+    if (typeof options.onCorrupt === 'function') options.onCorrupt(row && row.id, err);
+    if (Array.isArray(options.corruptOut)) options.corruptOut.push({ key: (row && row.id) || '', entityId: row && row.entityId, message: err && err.message });
+  }
+
   function markStale() {
     dbStale = true;
     try { onStale(); } catch (e) {}
@@ -3085,7 +3148,8 @@
         var keys = [];
         for (var i = 0; i < st.length; i++) {
           var k = st.key(i);
-          if (k && (k.indexOf(FENCE_PREFIX) === 0 || k.indexOf(REV_PING_PREFIX) === 0 || k === PENDING_DRAFT_KEY)) keys.push(k);
+          if (k && (k.indexOf(FENCE_PREFIX) === 0 || k.indexOf(REV_PING_PREFIX) === 0 ||
+              k === PENDING_DRAFT_KEY || k.indexOf(PENDING_DRAFT_KEY + ':') === 0)) keys.push(k);
         }
         keys.forEach(function (k) { st.removeItem(k); });
       }
@@ -3557,31 +3621,66 @@
     });
   }
 
-  async function readScopeSurveys(scopeKey) {
+  async function readScopeSurveys(scopeKey, options) {
+    options = options || {};
     var db = await requireDb();
     if (!db) return null;
     var rows = await readStoreByScope(db, SURVEY_STORE, scopeKey);
-    var map = {};
+    var map = Object.create(null);
+    var kinds = Object.create(null);
+    var times = Object.create(null);
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
-      if (!r || !r.entityId || !r.record || typeof r.record !== 'object') continue;
-      var old = map[r.entityId];
-      if (!old || String(r.updatedAt || '') >= String(old.updatedAt || old.surveyedAt || '')) {
+      try {
+        assertSurveyRow(r);
+        if (r.scopeKey !== scopeKey) throw corruptRecordError('ระเบียนผลสำรวจอยู่นอกขอบเขตที่ขอ: ' + r.id, { rowId: r.id });
+        var prevKind = kinds[r.entityId];
+        // M8: same entity id written under two entity kinds is a collision, not a
+        // duplicate to merge. Never let the later row silently win.
+        if (prevKind && prevKind !== r.entityKind) {
+          throw corruptRecordError('รหัสรายการชนกันข้ามประเภทใน IndexedDB: ' + r.entityId + ' (' + prevKind + ' / ' + r.entityKind + ')', { rowId: r.id, entityId: r.entityId });
+        }
+        var updatedAt = String(r.record && (r.record.updatedAt || r.record.surveyedAt) || r.updatedAt || '');
+        var oldTs = times[r.entityId];
+        if (oldTs !== undefined && !(updatedAt >= oldTs)) continue;
+        kinds[r.entityId] = r.entityKind;
+        times[r.entityId] = updatedAt;
         map[r.entityId] = r.record;
+      } catch (e) {
+        collectCorrupt(options, r, e);
+      }
+    }
+    var meta = await getScopeMeta(scopeKey);
+    if (meta && meta.status === 'migrated_v3' && options.replaceCorrupt !== true) {
+      var expected = Number(meta.recordCount);
+      if (Number.isFinite(expected) && expected >= 0 && Object.keys(map).length !== expected) {
+        throw corruptRecordError('จำนวนผลสำรวจใน IndexedDB ไม่ตรงสถานะที่ยืนยันไว้ (' + Object.keys(map).length + '/' + expected + ') กรุณากู้คืนจาก ZIP ที่ตรวจครบ', {
+          expectedCount: expected,
+          actualCount: Object.keys(map).length
+        });
       }
     }
     return map;
   }
 
-  async function readScopeDiscoveries(scopeKey) {
+  async function readScopeDiscoveries(scopeKey, options) {
+    options = options || {};
     var db = await requireDb();
     if (!db) return null;
     var rows = await readStoreByScope(db, DISCOVERY_STORE, scopeKey);
-    var map = {};
+    var map = Object.create(null);
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
-      if (!r || !r.entityId || !r.record || typeof r.record !== 'object') continue;
-      map[r.entityId] = r.record;
+      try {
+        assertDiscoveryRow(r);
+        if (r.scopeKey !== scopeKey) throw corruptRecordError('ระเบียนรายการพบใหม่อยู่นอกขอบเขตที่ขอ: ' + r.id, { rowId: r.id });
+        if (Object.prototype.hasOwnProperty.call(map, r.entityId)) {
+          throw corruptRecordError('รหัสรายการพบใหม่ซ้ำใน IndexedDB: ' + r.entityId, { rowId: r.id, entityId: r.entityId });
+        }
+        map[r.entityId] = r.record;
+      } catch (e) {
+        collectCorrupt(options, r, e);
+      }
     }
     return map;
   }
@@ -3767,17 +3866,23 @@
     var mStore = tx.objectStore(META_STORE);
 
     if (Array.isArray(existingSurveyPks)) {
-      for (var i = 0; i < existingSurveyPks.length; i++) sStore.delete(existingSurveyPks[i]);
+      for (var i = 0; i < existingSurveyPks.length; i++) {
+        if (String(existingSurveyPks[i]).indexOf(scopeKey + '|') !== 0) throw Error('คีย์ผลสำรวจที่จะแทนที่ไม่ตรงขอบเขตข้อมูล: ' + existingSurveyPks[i]);
+        sStore.delete(existingSurveyPks[i]);
+      }
     }
     if (Array.isArray(existingDiscPks)) {
-      for (var j = 0; j < existingDiscPks.length; j++) dStore.delete(existingDiscPks[j]);
+      for (var j = 0; j < existingDiscPks.length; j++) {
+        if (String(existingDiscPks[j]).indexOf(scopeKey + '|') !== 0) throw Error('คีย์รายการพบใหม่ที่จะแทนที่ไม่ตรงขอบเขตข้อมูล: ' + existingDiscPks[j]);
+        dStore.delete(existingDiscPks[j]);
+      }
     }
 
     var surveyCount = 0;
     if (surveysMap && typeof surveysMap === 'object') {
       Object.keys(surveysMap).forEach(function (entityId) {
         var rec = surveysMap[entityId];
-        if (!rec || typeof rec !== 'object' || Array.isArray(rec)) return;
+        if (!rec || typeof rec !== 'object' || Array.isArray(rec)) throw Error('ผลสำรวจที่จะเขียนลง IndexedDB ไม่ถูกต้อง: ' + entityId);
         var kind = inferEntityKind(entityId, rec, packIndex);
         sStore.put({
           id: surveyPk(scopeKey, kind, entityId),
@@ -3800,7 +3905,7 @@
     if (discoveriesMap && typeof discoveriesMap === 'object') {
       Object.keys(discoveriesMap).forEach(function (discId) {
         var rec = discoveriesMap[discId];
-        if (!rec || typeof rec !== 'object' || Array.isArray(rec)) return;
+        if (!rec || typeof rec !== 'object' || Array.isArray(rec)) throw Error('รายการพบใหม่ที่จะเขียนลง IndexedDB ไม่ถูกต้อง: ' + discId);
         dStore.put({
           id: discoveryPk(scopeKey, discId),
           scopeKey: scopeKey,
@@ -3843,64 +3948,183 @@
     };
   }
 
-  // Emergency synchronous single-draft buffer for pagehide (~1-2 KB only, never whole branch)
+  // Emergency synchronous draft buffer for pagehide. M5: one entry per scope +
+  // store + entity + tab so two tabs or two units never overwrite each other's
+  // pending draft, and the draft carries the full form record (not only a note).
+  function draftStorageKey(draft) {
+    return PENDING_DRAFT_KEY + ':' + String(draft.scopeKey || '') + '|' + String(draft.storeKind || 'survey') + '|' + String(draft.entityId || '') + '|' + String(draft.tabId || tabId);
+  }
+
+  function scanDraftKeys(scopeKey) {
+    var st = getStorage();
+    if (!st) return [];
+    var prefix = scopeKey ? (PENDING_DRAFT_KEY + ':' + scopeKey + '|') : (PENDING_DRAFT_KEY + ':');
+    var keys = [];
+    try {
+      for (var i = 0; i < st.length; i++) {
+        var k = st.key(i);
+        if (k && k.indexOf(prefix) === 0) keys.push(k);
+      }
+      if (!scopeKey && st.getItem(PENDING_DRAFT_KEY) != null) keys.push(PENDING_DRAFT_KEY);
+    } catch (e) {}
+    return keys;
+  }
+
   function savePendingDraft(draft) {
     var st = getStorage();
-    if (!st || !draft) return false;
+    if (!st || !draft || !draft.entityId) return false;
     try {
-      st.setItem(PENDING_DRAFT_KEY, JSON.stringify(draft));
+      var payload = Object.assign({}, draft, {
+        tabId: draft.tabId || tabId,
+        savedAt: draft.savedAt || new Date().toISOString()
+      });
+      st.setItem(draftStorageKey(payload), JSON.stringify(payload));
       return true;
     } catch (e) { return false; }
   }
 
-  function loadPendingDraft() {
+  function listPendingDrafts(scopeKey) {
     var st = getStorage();
-    if (!st) return null;
-    try {
-      var raw = st.getItem(PENDING_DRAFT_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch (e) { return null; }
+    if (!st) return [];
+    var out = [];
+    var keys = scanDraftKeys(scopeKey);
+    for (var i = 0; i < keys.length; i++) {
+      try {
+        var raw = st.getItem(keys[i]);
+        if (raw == null) continue;
+        var draft = JSON.parse(raw);
+        if (!draft || typeof draft !== 'object' || !draft.entityId || !draft.record || typeof draft.record !== 'object') continue;
+        if (scopeKey && draft.scopeKey !== scopeKey) continue;
+        if (!draft.tabId) draft.tabId = 'legacy';
+        out.push(draft);
+      } catch (e) { /* one unreadable draft must not block the others */ }
+    }
+    return out;
   }
 
-  function clearPendingDraft() {
+  function loadPendingDraft(scopeKey) {
+    var drafts = listPendingDrafts(scopeKey);
+    if (!drafts.length) return null;
+    drafts.sort(function (a, b) {
+      var at = Date.parse(a.record.updatedAt || a.record.surveyedAt || a.record.createdAt || '') || 0;
+      var bt = Date.parse(b.record.updatedAt || b.record.surveyedAt || b.record.createdAt || '') || 0;
+      return bt - at;
+    });
+    return drafts[0];
+  }
+
+  function clearPendingDraft(scopeKey, storeKind, entityId) {
     var st = getStorage();
     if (!st) return;
-    try { st.removeItem(PENDING_DRAFT_KEY); } catch (e) {}
+    try {
+      var keys = scanDraftKeys(scopeKey);
+      for (var i = 0; i < keys.length; i++) {
+        var key = keys[i];
+        if (storeKind || entityId) {
+          var raw = null;
+          try { raw = st.getItem(key); } catch (e) {}
+          var d = null;
+          try { d = raw ? JSON.parse(raw) : null; } catch (e) {}
+          if (!d || (storeKind && d.storeKind !== storeKind) || (entityId && String(d.entityId) !== String(entityId))) continue;
+        }
+        st.removeItem(key);
+      }
+    } catch (e) {}
+  }
+
+  async function flushOneDraft(scope, draft, packIndex) {
+    var scopeKey = scope.scopeKey || scopeKeyOf(scope.province, scope.branch);
+    if (draft.scopeKey !== scopeKey) return { flushed: false, reason: 'scope_mismatch', entityId: draft.entityId };
+    var recordTs = Date.parse(draft.record.updatedAt || draft.record.surveyedAt || draft.record.createdAt || '') || 0;
+    if (draft.storeKind === 'discovery') {
+      var existingDiscs;
+      try { existingDiscs = await readScopeDiscoveries(scopeKey); }
+      catch (e) { return { flushed: false, reason: 'corrupt', error: e, entityId: draft.entityId }; }
+      var curD = existingDiscs && existingDiscs[draft.entityId];
+      var curDTs = curD ? (Date.parse(curD.updatedAt || curD.createdAt || '') || 0) : 0;
+      if (curD && JSON.stringify(curD) === JSON.stringify(draft.record)) {
+        clearPendingDraft(scopeKey, 'discovery', draft.entityId);
+        return { flushed: false, reason: 'already_committed', entityId: draft.entityId };
+      }
+      if (curD && recordTs < curDTs) {
+        clearPendingDraft(scopeKey, 'discovery', draft.entityId);
+        return { flushed: false, reason: 'stale_draft', entityId: draft.entityId };
+      }
+      var dUpdates = Object.create(null);
+      dUpdates[draft.entityId] = draft.record;
+      var dRes = await putDiscoveryRecords(scope, dUpdates);
+      if (dRes && dRes.ok) {
+        clearPendingDraft(scopeKey, 'discovery', draft.entityId);
+        return { flushed: true, storeKind: 'discovery', entityId: draft.entityId };
+      }
+      return { flushed: false, reason: (dRes && dRes.reason) || 'write_error', entityId: draft.entityId };
+    }
+    var existingSurveys;
+    try { existingSurveys = await readScopeSurveys(scopeKey); }
+    catch (e) { return { flushed: false, reason: 'corrupt', error: e, entityId: draft.entityId }; }
+    var kind = draft.entityKind || inferEntityKind(draft.entityId, draft.record, packIndex);
+    var curS = existingSurveys && existingSurveys[draft.entityId];
+    var curSTs = curS ? (Date.parse(curS.updatedAt || curS.surveyedAt || '') || 0) : 0;
+    if (curS && JSON.stringify(curS) === JSON.stringify(draft.record)) {
+      // The commit that this draft was protecting already landed (same content).
+      clearPendingDraft(scopeKey, 'survey', draft.entityId);
+      return { flushed: false, reason: 'already_committed', entityId: draft.entityId };
+    }
+    if (curS && recordTs < curSTs) {
+      clearPendingDraft(scopeKey, 'survey', draft.entityId);
+      return { flushed: false, reason: 'stale_draft', entityId: draft.entityId };
+    }
+    var expected = draft.baseRecordJson !== undefined ? draft.baseRecordJson : JSON.stringify(curS || null);
+    var sRes = await putSurveyRecord(scope, kind, draft.entityId, draft.record, { expectedPreviousJson: expected });
+    if (!sRes || !sRes.ok) {
+      if (sRes && sRes.reason === 'conflict') {
+        // The base revision moved (usually this same device's autosave finishing
+        // while the draft was being written). If the draft is newer than the
+        // committed row and came from this device, it is the user's latest form
+        // state and must not be reported as a cross-tab conflict.
+        var latest = sRes.latest || null;
+        var latestTs = latest ? (Date.parse(latest.updatedAt || latest.surveyedAt || '') || 0) : 0;
+        var draftDevice = String(draft.record.editedByDeviceId || draft.record.deviceId || '');
+        var latestDevice = String(latest && (latest.editedByDeviceId || latest.deviceId) || '');
+        if (latest && draftDevice && draftDevice === latestDevice && recordTs > latestTs) {
+          var retry = await putSurveyRecord(scope, kind, draft.entityId, draft.record, {
+            expectedPreviousJson: JSON.stringify(latest)
+          });
+          if (retry && retry.ok) {
+            clearPendingDraft(scopeKey, 'survey', draft.entityId);
+            return { flushed: true, storeKind: 'survey', entityId: draft.entityId, supersededOwnCommit: true };
+          }
+        }
+      }
+      // Keep the draft on a real conflict so no tab's work is discarded silently.
+      return { flushed: false, reason: (sRes && sRes.reason) || 'write_error', entityId: draft.entityId, latest: sRes && sRes.latest };
+    }
+    clearPendingDraft(scopeKey, 'survey', draft.entityId);
+    return { flushed: true, storeKind: 'survey', entityId: draft.entityId };
+  }
+
+  async function flushPendingDrafts(scope, packIndex) {
+    var scopeKey = scope.scopeKey || scopeKeyOf(scope.province, scope.branch);
+    var drafts = listPendingDrafts(scopeKey);
+    if (!drafts.length) return { flushed: 0, results: [] };
+    if (!(await isScopeMigrated(scopeKey))) return { flushed: 0, results: [], reason: 'not_migrated' };
+    drafts.sort(function (a, b) {
+      var at = Date.parse(a.record.updatedAt || a.record.surveyedAt || a.record.createdAt || '') || 0;
+      var bt = Date.parse(b.record.updatedAt || b.record.surveyedAt || b.record.createdAt || '') || 0;
+      return at - bt;
+    });
+    var results = [], flushed = 0;
+    for (var i = 0; i < drafts.length; i++) {
+      var res = await flushOneDraft(scope, drafts[i], packIndex);
+      results.push(res);
+      if (res.flushed) flushed++;
+    }
+    return { flushed: flushed, results: results };
   }
 
   async function flushPendingDraft(scope, packIndex) {
-    var draft = loadPendingDraft();
-    if (!draft || !draft.record || !draft.entityId) return { flushed: false };
-    var scopeKey = scope.scopeKey || scopeKeyOf(scope.province, scope.branch);
-    if (draft.scopeKey !== scopeKey) return { flushed: false };
-    if (!(await isScopeMigrated(scopeKey))) return { flushed: false };
-    if (draft.storeKind === 'discovery') {
-      var existingDiscs = await readScopeDiscoveries(scopeKey);
-      var curD = existingDiscs && existingDiscs[draft.entityId];
-      var curDTs = curD ? Date.parse(curD.updatedAt || curD.createdAt || '') : 0;
-      var draftDTs = Date.parse(draft.record.updatedAt || draft.record.createdAt || '') || 0;
-      if (!curD || draftDTs >= curDTs) {
-        var dUpdates = Object.create(null);
-        dUpdates[draft.entityId] = draft.record;
-        var dRes = await putDiscoveryRecords(scope, dUpdates);
-        if (dRes && dRes.ok) { clearPendingDraft(); return { flushed: true, storeKind: 'discovery', entityId: draft.entityId }; }
-        return { flushed: false, reason: dRes && dRes.reason };
-      }
-      clearPendingDraft();
-      return { flushed: false, reason: 'stale_draft' };
-    }
-    var kind = draft.entityKind || inferEntityKind(draft.entityId, draft.record, packIndex);
-    var existingSurveys = await readScopeSurveys(scopeKey);
-    var curS = existingSurveys && existingSurveys[draft.entityId];
-    var curSTs = curS ? Date.parse(curS.updatedAt || curS.surveyedAt || '') : 0;
-    var draftSTs = Date.parse(draft.record.updatedAt || draft.record.surveyedAt || '') || 0;
-    if (!curS || draftSTs >= curSTs) {
-      var sRes = await putSurveyRecord(scope, kind, draft.entityId, draft.record);
-      if (sRes && sRes.ok) { clearPendingDraft(); return { flushed: true, storeKind: 'survey', entityId: draft.entityId }; }
-      return { flushed: false, reason: sRes && sRes.reason };
-    }
-    clearPendingDraft();
-    return { flushed: false, reason: 'stale_draft' };
+    var res = await flushPendingDrafts(scope, packIndex);
+    return Object.assign({}, res, { flushed: res.flushed > 0 });
   }
 
   return {
@@ -3936,8 +4160,11 @@
     listScopeKeys: listScopeKeys,
     savePendingDraft: savePendingDraft,
     loadPendingDraft: loadPendingDraft,
+    listPendingDrafts: listPendingDrafts,
     clearPendingDraft: clearPendingDraft,
-    flushPendingDraft: flushPendingDraft
+    flushPendingDraft: flushPendingDraft,
+    flushPendingDrafts: flushPendingDrafts,
+    draftStorageKey: draftStorageKey
   };
 })({
     getDb: openPhotoDb,
@@ -3947,8 +4174,12 @@
     onRemoteChange: function (msg) {
       if (!pack || !msg || msg.scopeKey !== currentScopeKey(pack)) return;
       if (msg.type === 'survey_updated' && currentUnit && formSurveyBase && formSurveyBase.unitId === currentUnit.id && msg.entityId === currentUnit.id) {
-        formSurveyBase.changedInAnotherTab = true;
-        if (typeof updateMultiTabBanner === 'function') updateMultiTabBanner();
+        // A tab opened with ?unit=… before hydration can hold base "null". That is
+        // not a conflict; adopt the incoming record instead of warning about it.
+        if (formSurveyBase.record !== 'null' || draftNeedsSave) {
+          formSurveyBase.changedInAnotherTab = true;
+          if (typeof updateMultiTabBanner === 'function') updateMultiTabBanner();
+        }
       }
       hydrateScopeFromIdb(pack, companionPack);
     }
@@ -4253,6 +4484,24 @@
     var target = p || pack;
     return target ? recordStore.scopeKeyOf(target.province, target.branch) : 'default';
   }
+  function scopeFence(scopeKey) {
+    if (!scopeKey) return null;
+    try { return recordStore.readFence(scopeKey); } catch (e) { return null; }
+  }
+  function scopeFenceSaysIdb(scopeKey) {
+    var fence = scopeFence(scopeKey);
+    return Boolean(fence && fence.engine === 'idb-v3' && Number(fence.storageVersion) <= recordStore.STORAGE_VERSION);
+  }
+  function scopeUsesIdb(scopeKey) {
+    if (!scopeKey) return false;
+    if (idbMigratedScopes[scopeKey]) return true;
+    if (scopeStorageState[scopeKey] === 'active') return true;
+    return scopeFenceSaysIdb(scopeKey);
+  }
+  function scopeMigrationPending(scopeKey) {
+    return Boolean(scopeKey) && !scopeUsesIdb(scopeKey) &&
+      (scopeStorageState[scopeKey] === 'pending' || scopeStorageState[scopeKey] === undefined);
+  }
   function buildPackEntityKindIndex(p1, p2) {
     var idx = new Map();
     [p1, p2].filter(Boolean).forEach(function (p) {
@@ -4268,7 +4517,9 @@
   }
   function markScopeMigratedInMemory(scopeKey, surveysMap, discsMap) {
     idbMigratedScopes[scopeKey] = true;
+    scopeStorageState[scopeKey] = 'active';
     surveyReadFailure = null;
+    hydrateFailureKeys['read:' + scopeKey] = false;
     if (pack && currentScopeKey(pack) === scopeKey && surveysMap) {
       surveys = Object.assign({}, surveysMap);
       companionSurveyCache = companionPack ? Object.assign({}, surveysMap) : {};
@@ -4277,18 +4528,120 @@
       applyHydratedDiscoveries(discsMap);
     }
   }
+  // M7: a PWA build from before v186 has no fence logic and can still write the old
+  // surveys bucket. We cannot change that old code, so v186 watches the retired
+  // bucket and imports any newer record into IndexedDB instead of using it as state.
+  var legacyWatchRaw = Object.create(null);
+  var legacyReconcileInFlight = false;
+  var legacyReconcileWarned = false;
+  function legacySurveyBucketKey(p) {
+    return p ? (SURVEY_PREFIX + p.province + '_' + p.branch) : '';
+  }
+  function baselineLegacyBucket(scopeKey, p) {
+    try { legacyWatchRaw[scopeKey] = localStorage.getItem(legacySurveyBucketKey(p)); } catch (e) {}
+  }
+  async function checkLegacyWritesAfterCutover() {
+    if (!pack) return;
+    var scopeKey = currentScopeKey(pack);
+    if (!scopeUsesIdb(scopeKey)) return;
+    var raw;
+    try { raw = localStorage.getItem(legacySurveyBucketKey(pack)); } catch (e) { return; }
+    if (legacyWatchRaw[scopeKey] === undefined) { legacyWatchRaw[scopeKey] = raw; return; }
+    if (raw === legacyWatchRaw[scopeKey]) return;
+    legacyWatchRaw[scopeKey] = raw;
+    await reconcileLegacyWritesAfterCutover(scopeKey);
+  }
+  async function reconcileLegacyWritesAfterCutover(scopeKey) {
+    if (legacyReconcileInFlight || !pack) return;
+    if (currentScopeKey(pack) !== scopeKey) return;
+    legacyReconcileInFlight = true;
+    try {
+      await recordStoreReadyPromise;
+      var targetPack = pack, targetCompanion = companionPack;
+      var legacy;
+      try { legacy = Object.assign({}, targetCompanion ? readPackSurveys(targetCompanion) : {}, readPackSurveys(targetPack)); }
+      catch (e) { return; }
+      var current;
+      try { current = await recordStore.readScopeSurveys(scopeKey); } catch (e) { return; }
+      if (!current) return;
+      var newer = [];
+      Object.keys(legacy).forEach(function (id) {
+        var rec = legacy[id];
+        if (!rec || typeof rec !== 'object') return;
+        var cur = current[id];
+        var curTs = cur ? (Date.parse(cur.updatedAt || cur.surveyedAt || '') || 0) : 0;
+        var recTs = Date.parse(rec.updatedAt || rec.surveyedAt || '') || 0;
+        if (!cur || recTs > curTs) newer.push(id);
+      });
+      if (!newer.length) return;
+      var scope = { province: targetPack.province || '', branch: targetPack.branch || '', scopeKey: scopeKey };
+      var packIdx = buildPackEntityKindIndex(targetPack, targetCompanion);
+      var imported = 0;
+      for (var i = 0; i < newer.length; i++) {
+        var id = newer[i];
+        var rec = legacy[id];
+        var kind = recordStore.inferEntityKind(id, rec, packIdx);
+        var res = await recordStore.putSurveyRecord(scope, kind, id, rec, {
+          expectedPreviousJson: JSON.stringify(current[id] || null)
+        });
+        if (res && res.ok) imported++;
+      }
+      if (imported) {
+        await hydrateScopeFromIdb(targetPack, targetCompanion);
+        if (!legacyReconcileWarned) {
+          legacyReconcileWarned = true;
+          alert('ตรวจพบการบันทึกจากแท็บหรือแอปรุ่นก่อนหลังย้ายข้อมูล ระบบนำข้อมูลที่ใหม่กว่า ' + imported + ' รายการเข้า IndexedDB ให้แล้ว กรุณาปิดแท็บ/แอปรุ่นเก่าแล้วรีโหลดเพื่อใช้งานรุ่นนี้เท่านั้น');
+        }
+      }
+    } catch (e) {
+      /* keep legacy as history; never throw from a storage event */
+    } finally {
+      legacyReconcileInFlight = false;
+    }
+  }
   async function hydrateScopeFromIdb(p, comp) {
     if (!p) return false;
     var scopeKey = currentScopeKey(p);
     var scope = { province: p.province || '', branch: p.branch || '', scopeKey: scopeKey };
     var packIdx = buildPackEntityKindIndex(p, comp);
     try {
-      await recordStore.flushPendingDraft(scope, packIdx);
-    } catch (e) {}
-    var idbSurveys = await recordStore.readScopeSurveys(scopeKey);
-    var idbDiscs = await recordStore.readScopeDiscoveries(scopeKey);
-    if (idbSurveys === null) return false;
+      var flushed = await recordStore.flushPendingDrafts(scope, packIdx);
+      if (flushed && Array.isArray(flushed.results)) {
+        var conflicts = flushed.results.filter(function (r) { return r && r.reason === 'conflict'; });
+        if (conflicts.length && !hydrateFailureKeys['draft:' + scopeKey]) {
+          hydrateFailureKeys['draft:' + scopeKey] = true;
+          alert('มีร่างที่ยังไม่ได้บันทึกของ ' + conflicts.length + ' รายการชนกับข้อมูลที่ถูกบันทึกจากแท็บอื่น ระบบเก็บร่างไว้ให้ตรวจก่อน ไม่ได้เขียนทับอัตโนมัติ');
+        }
+      }
+    } catch (e) { /* drafts stay in the buffer; never block hydration on one draft */ }
+    var idbSurveys, idbDiscs;
+    try {
+      idbSurveys = await recordStore.readScopeSurveys(scopeKey);
+      idbDiscs = await recordStore.readScopeDiscoveries(scopeKey);
+    } catch (readErr) {
+      // M3: fail closed. A migrated scope with a damaged row must never look empty.
+      surveyReadFailure = readErr;
+      idbMigratedScopes[scopeKey] = true;
+      if (!hydrateFailureKeys['read:' + scopeKey]) {
+        hydrateFailureKeys['read:' + scopeKey] = true;
+        alert('อ่านข้อมูลสำรวจใน IndexedDB ไม่ได้: ' + (readErr && readErr.message ? readErr.message : '') +
+          '\nระบบหยุดบันทึก/สำรอง/ส่งออกชุดนี้เพื่อป้องกันข้อมูลถูกทับ กรุณากู้คืนจาก ZIP ที่ตรวจครบ');
+      }
+      if (pack === p) renderList();
+      return false;
+    }
+    if (idbSurveys === null) {
+      // Fence says migrated but the record store is gone: never substitute stale localStorage.
+      surveyReadFailure = Error('IndexedDB ของชุดนี้เปิดไม่ได้หรือถูกลบ ระบบจะไม่ใช้ข้อมูล localStorage รุ่นก่อน Migration แทน กรุณากู้คืนจาก ZIP ที่ตรวจครบ');
+      if (!hydrateFailureKeys['gone:' + scopeKey]) {
+        hydrateFailureKeys['gone:' + scopeKey] = true;
+        alert(surveyReadFailure.message);
+      }
+      if (pack === p) renderList();
+      return false;
+    }
     idbMigratedScopes[scopeKey] = true;
+    hydrateFailureKeys['read:' + scopeKey] = false;
     if (pack === p) {
       surveys = idbSurveys;
       companionSurveyCache = comp ? idbSurveys : {};
@@ -4301,6 +4654,7 @@
       renderList();
       drawOverviewMap();
       refreshBackupReminder();
+      baselineLegacyBucket(scopeKey, p);
     }
     return true;
   }
@@ -4311,15 +4665,19 @@
       recordStore.assertWritable(scopeKey);
     } catch (fenceErr) {
       surveyReadFailure = fenceErr;
+      scopeStorageState[scopeKey] = scopeFenceSaysIdb(scopeKey) ? 'active' : 'failed';
       alert(fenceErr.message);
       return;
     }
     try {
       if (await recordStore.isScopeMigrated(scopeKey)) {
+        scopeStorageState[scopeKey] = 'pending';
         await hydrateScopeFromIdb(p, comp);
+        if (idbMigratedScopes[scopeKey]) scopeStorageState[scopeKey] = 'active';
         return;
       }
-      if (surveyReadFailure) return;
+      if (surveyReadFailure) { scopeStorageState[scopeKey] = 'failed'; return; }
+      scopeStorageState[scopeKey] = 'pending';
       var scope = { province: p.province || '', branch: p.branch || '', scopeKey: scopeKey };
       var packIdx = buildPackEntityKindIndex(p, comp);
       for (var migAttempt = 0; migAttempt < 3; migAttempt++) {
@@ -4335,11 +4693,21 @@
         if (res && res.status === 'retry_needed') continue;
         if (res && (res.status === 'migrated' || res.status === 'already_migrated')) {
           await hydrateScopeFromIdb(p, comp);
+          if (idbMigratedScopes[scopeKey]) scopeStorageState[scopeKey] = 'active';
         }
         break;
       }
     } catch (e) {
-      // Fail-closed: leave legacy localStorage untouched; N1 recovery remains available.
+      // Fail-closed: leave legacy localStorage untouched while it is still authoritative.
+      // After cutover there is no legal fallback, so surface a blocking read failure.
+      scopeStorageState[scopeKey] = scopeFenceSaysIdb(scopeKey) ? 'active' : 'failed';
+      if (scopeFenceSaysIdb(scopeKey)) {
+        surveyReadFailure = e;
+        if (!hydrateFailureKeys['migrate:' + scopeKey]) {
+          hydrateFailureKeys['migrate:' + scopeKey] = true;
+          alert('ย้ายข้อมูลไปยัง IndexedDB ไม่สำเร็จ: ' + (e && e.message ? e.message : '') + '\nระบบจะไม่แสดงข้อมูลเดิมจาก localStorage แทน กรุณากู้คืนจาก ZIP ที่ตรวจครบ');
+        }
+      }
     }
   }
   async function readAuthoritativeSurveys(p, comp, options) {
@@ -4348,10 +4716,13 @@
     var target = p || pack;
     if (target) {
       var scopeKey = currentScopeKey(target);
-      if (idbMigratedScopes[scopeKey] || await recordStore.isScopeMigrated(scopeKey)) {
+      if (scopeUsesIdb(scopeKey) || await recordStore.isScopeMigrated(scopeKey)) {
         recordStore.assertWritable(scopeKey);
-        var fromIdb = await recordStore.readScopeSurveys(scopeKey);
+        if (surveyReadFailure) throw surveyReadFailure;
+        var fromIdb = await recordStore.readScopeSurveys(scopeKey, options);
         if (fromIdb !== null) return fromIdb;
+        // Cutover has happened: stale localStorage is not an acceptable substitute.
+        throw Error('IndexedDB ของชุดนี้เปิดไม่ได้หรือถูกลบ ระบบจะไม่ใช้ข้อมูล localStorage รุ่นก่อน Migration แทน กรุณากู้คืนจาก ZIP ที่ตรวจครบ');
       }
     }
     return Object.assign({}, comp ? readPackSurveys(comp, options) : {}, p ? readPackSurveys(p, options) : {});
@@ -4361,10 +4732,12 @@
     try { await recordStoreReadyPromise; } catch (e) {}
     if (pack) {
       var scopeKey = currentScopeKey(pack);
-      if (idbMigratedScopes[scopeKey] || await recordStore.isScopeMigrated(scopeKey)) {
+      if (scopeUsesIdb(scopeKey) || await recordStore.isScopeMigrated(scopeKey)) {
         recordStore.assertWritable(scopeKey);
-        var fromIdb = await recordStore.readScopeDiscoveries(scopeKey);
+        if (surveyReadFailure) throw surveyReadFailure;
+        var fromIdb = await recordStore.readScopeDiscoveries(scopeKey, options);
         if (fromIdb !== null) return fromIdb;
+        throw Error('รายการพบใหม่ใน IndexedDB เปิดไม่ได้หรือถูกลบ กรุณากู้คืนจาก ZIP ที่ตรวจครบ');
       }
     }
     return typeof getDiscoveriesSnapshot === 'function' ? getDiscoveriesSnapshot(options) : {};
@@ -4393,10 +4766,15 @@
       surveyReadFailure=null;
     } catch(e) {
       surveys={};companionSurveyCache={};
+      if (scopeKey) scopeStorageState[scopeKey] = 'failed';
       alert(e.message);
     }
     companionUnitSet=new Set(companionPack?allUnitsInPack(companionPack):[]);
     if (pack && !surveyReadFailure) {
+      if (scopeKey) scopeStorageState[scopeKey] = 'pending';
+      recordStoreReadyPromise = ensureScopeMigrated(pack, companionPack);
+    } else if (scopeKey) {
+      scopeStorageState[scopeKey] = 'pending';
       recordStoreReadyPromise = ensureScopeMigrated(pack, companionPack);
     }
   }
@@ -4410,18 +4788,43 @@
     return stored;
   }
   var pendingIdbSavePromise = Promise.resolve(true);
-  async function persistSurveyRecordIdb(formRecord, quiet) {
+  // M2/M4: the storage backend is chosen from the committed fence/meta, never from a
+  // possibly stale in-memory flag, and a save resolves only after the IDB transaction
+  // (with read-back verification) has finished.
+  async function commitSurveySave(unit, formRecord, quiet) {
+    var targetPack = pack;
+    if (!targetPack || !unit) return false;
+    var scopeKey = currentScopeKey(targetPack);
+    try { await recordStoreReadyPromise; } catch (e) {}
+    if (surveyReadFailure) return 'corrupt';
+    if (scopeUsesIdb(scopeKey) || await recordStore.isScopeMigrated(scopeKey)) {
+      return persistSurveyRecordIdb(unit, formRecord, quiet, scopeKey, targetPack);
+    }
+    if (scopeFenceSaysIdb(scopeKey)) return 'corrupt'; // fence committed, IDB not readable yet
+    if (scopeMigrationPending(scopeKey)) return 'pending_migration';
+    if (targetPack !== pack) return 'pack_changed';
+    var legacy = persistSurveys(formRecord, quiet);
+    if (legacy === 'cutover') {
+      // Cutover happened while we were deciding; retry once against IndexedDB.
+      return persistSurveyRecordIdb(unit, formRecord, quiet, scopeKey, targetPack);
+    }
+    return legacy;
+  }
+  async function persistSurveyRecordIdb(unit, formRecord, quiet, scopedKey, scopedPack) {
     vectorCacheRev++;
     if (surveyReadFailure) return 'corrupt';
-    var scopeKey = currentScopeKey(pack);
+    var scopeKey = scopedKey || currentScopeKey(pack);
     try {
       recordStore.assertWritable(scopeKey);
     } catch (e) {
       surveyReadFailure = e;
       return 'corrupt';
     }
-    var scope = { province: pack ? (pack.province || '') : '', branch: pack ? (pack.branch || '') : '', scopeKey: scopeKey };
-    var packIdx = buildPackEntityKindIndex(pack, companionPack);
+    if (!(await recordStore.isScopeMigrated(scopeKey))) return 'pending_migration';
+    var targetPack = scopedPack || pack;
+    var targetCompanion = (targetPack === pack) ? companionPack : null;
+    var scope = { province: targetPack ? (targetPack.province || '') : '', branch: targetPack ? (targetPack.branch || '') : '', scopeKey: scopeKey };
+    var packIdx = buildPackEntityKindIndex(targetPack, targetCompanion);
     var entityKind = recordStore.inferEntityKind(formRecord.unitId, formRecord, packIdx);
     var expectedPrev = (formSurveyBase && formSurveyBase.unitId === formRecord.unitId) ? formSurveyBase.record : undefined;
     var res = await recordStore.putSurveyRecord(scope, entityKind, formRecord.unitId, formRecord, {
@@ -4437,10 +4840,14 @@
       if (!res.ok && res.reason === 'conflict') return 'conflict';
     }
     if (!res.ok) return false;
-    surveys = Object.assign({}, surveys);
-    surveys[formRecord.unitId] = formRecord;
-    formSurveyBase = { unitId: formRecord.unitId, record: JSON.stringify(formRecord) };
-    recordStore.clearPendingDraft();
+    if (targetPack === pack) {
+      surveys = Object.assign({}, surveys);
+      surveys[formRecord.unitId] = formRecord;
+    }
+    if (formSurveyBase && formSurveyBase.unitId === formRecord.unitId && currentUnit === unit) {
+      formSurveyBase = { unitId: formRecord.unitId, record: JSON.stringify(formRecord) };
+    }
+    recordStore.clearPendingDraft(scopeKey, 'survey', formRecord.unitId);
     updateMultiTabBanner();
     if (typeof refreshBackupReminder === 'function') refreshBackupReminder();
     if (typeof scheduleGdriveJsonSync === 'function') scheduleGdriveJsonSync();
@@ -4452,8 +4859,12 @@
       // A legacy bucket may be corrupt while the current write bucket is valid.
       // Saving from the empty in-memory view would replace a complete record.
       if (surveyReadFailure) return 'corrupt';
+      // M6: after cutover the legacy bucket is read-only history. Writing it would
+      // report success while IndexedDB (the authoritative store) never changes.
+      if (pack && scopeUsesIdb(currentScopeKey(pack))) return 'cutover';
       if (pack) {
         try { recordStore.assertWritable(currentScopeKey(pack)); } catch (fenceErr) { surveyReadFailure = fenceErr; return 'corrupt'; }
+        if (scopeFenceSaysIdb(currentScopeKey(pack))) return 'cutover';
       }
       var key = surveyKey();
       // Another open tab can save a different unit while this tab holds an older
@@ -4626,6 +5037,7 @@
           key.indexOf(recordStore.FENCE_PREFIX) === 0 ||
           key.indexOf('road_mobile_scope_rev_v1_') === 0 ||
           key === recordStore.PENDING_DRAFT_KEY ||
+          key.indexOf(recordStore.PENDING_DRAFT_KEY + ':') === 0 ||
           key.indexOf(GDRIVE_SYNCED_PHOTOS_KEY) === 0) changes[key] = null;
     }
     changes[PACK_STATE_KEY] = JSON.stringify(state);
@@ -5703,14 +6115,21 @@
     currentUnit = u;
     var saved = surveys[u.id] || null;
     formSurveyBase = null;
-    try {
-      var stored = readSurveyBucket()[u.id] || null;
-      formSurveyBase = { unitId: u.id, record: JSON.stringify(stored) };
-      if (stored) {
-        saved = stored;
-        surveys[u.id] = stored;
-      }
-    } catch (e) { /* the save path checks the stored data again */ }
+    if (scopeUsesIdb(currentScopeKey(pack))) {
+      // M6: post-cutover the IndexedDB snapshot is authoritative. Reading the old
+      // localStorage bucket here would show stale values and break conflict detection.
+      if (saved && !surveyMatchesUnit(saved, u)) saved = null;
+      formSurveyBase = { unitId: u.id, record: JSON.stringify(saved || null) };
+    } else {
+      try {
+        var stored = readSurveyBucket()[u.id] || null;
+        formSurveyBase = { unitId: u.id, record: JSON.stringify(stored) };
+        if (stored) {
+          saved = stored;
+          surveys[u.id] = stored;
+        }
+      } catch (e) { /* the save path checks the stored data again */ }
+    }
     if (saved && !surveyMatchesUnit(saved, u)) {
       alert('ผลสำรวจที่เก็บบนเครื่องนี้อ้างแนวเขตคนละรุ่น กรุณาตรวจหน่วยใหม่ก่อนบันทึก');
       saved = null;
@@ -5833,6 +6252,133 @@
     }, 40);
   }
 
+  // M5: one place that reads every current form field, shared by the real save and
+  // the emergency draft so a killed page keeps all F1–F7/sales/village values.
+  function readFormFieldParts(unit) {
+    var salesMode = isSalesPack();
+    var villageMode = unit ? isVillageUnit(unit) : false;
+    var rawF4 = salesMode ? '' : ($('in-f4').value || '').trim();
+    var rawF5 = salesMode ? '' : ($('in-f5').value || '').trim();
+    var rawMarket = ($('in-sales-market-price') && $('in-sales-market-price').value || '').trim();
+    return {
+      salesMode: salesMode,
+      villageMode: villageMode,
+      f1: salesMode ? '' : ($('in-f1').value || ''),
+      f2: salesMode ? '' : ($('in-f2').value || ''),
+      f3: salesMode ? '' : ($('in-f3').value || ''),
+      f4: rawF4 !== '' ? Number(rawF4) : '',
+      f5: rawF5 !== '' ? Number(rawF5) : '',
+      f6: salesMode ? '' : ($('in-f6').value || ''),
+      f7: salesMode ? '' : ($('in-f7').value || ''),
+      hasF6: !salesMode && Boolean($('in-f6').value),
+      hasF7: !salesMode && Boolean($('in-f7').value),
+      villageFactors: villageMode ? readVillageFactorInputs() : null,
+      landCondition: salesMode && $('in-sales-land-cond') ? $('in-sales-land-cond').value : '',
+      constrStatus: salesMode && $('in-sales-constr-status') ? $('in-sales-constr-status').value : '',
+      marketPricePWah: rawMarket !== '' ? Number(rawMarket) : '',
+      note: ($('in-note').value || '').trim()
+    };
+  }
+
+  function assembleSurveyRecord(unit, parts, options) {
+    options = options || {};
+    var now = options.now || new Date().toISOString();
+    var previous = options.previous || null;
+    var reviewer = options.reviewer || '';
+    var ready = Boolean(options.ready);
+    var salesMode = Boolean(parts.salesMode);
+    var villageMode = Boolean(parts.villageMode);
+    var deviceId = getDeviceId();
+    var gpsFresh = Boolean(options.gpsFresh);
+    var gpsPos = options.gpsPos || null;
+    var customPin = options.customPin || null;
+    var rec = {
+      unitId: unit.id,
+      unitKind: villageMode ? 'village' : (salesMode ? 'sales' : 'road'),
+      deviceId: deviceId,
+      originDeviceId: previous && (previous.originDeviceId || (previous.deviceId !== deviceId && previous.deviceId)) || '',
+      editedByDeviceId: deviceId,
+      editedFields: options.editedFields || {},
+      photoBase: unit.photoBase || '',
+      geometryVersion: unit.gv,
+      geometryHash: unit.gh || '',
+      packId: pack ? pack.packId || '' : '',
+      packExportedAt: pack ? pack.exportedAt || '' : '',
+      surveyStatus: ready ? 'ready' : (options.quiet && previous && previous.surveyStatus === 'ready' ? 'ready' : 'draft'),
+      code: unit.code,
+      name: unit.name,
+      reviewer: reviewer,
+      f1: parts.f1,
+      f2: parts.f2,
+      f3: parts.f3,
+      f4: parts.f4,
+      f5: parts.f5,
+      f6: parts.f6,
+      f7: parts.f7,
+      f6Evidence: !salesMode && previous && previous.f6 === (parts.f6 || '') ? f6EvidenceDetails(previous).evidence : '',
+      f7Evidence: !salesMode && previous && previous.f7 === (parts.f7 || '') ? f7EvidenceDetails(previous).evidence : '',
+      ...(villageMode ? { villageFactors: parts.villageFactors } : {}),
+      landCondition: parts.landCondition,
+      constrStatus: parts.constrStatus,
+      marketPricePWah: salesMode ? parts.marketPricePWah : '',
+      note: parts.note,
+      gpsLat: gpsFresh && gpsPos ? Number(gpsPos.lat.toFixed(6)) : (previous && previous.gpsLat != null ? previous.gpsLat : null),
+      gpsLng: gpsFresh && gpsPos ? Number(gpsPos.lng.toFixed(6)) : (previous && previous.gpsLng != null ? previous.gpsLng : null),
+      gpsAccuracyM: gpsFresh && gpsPos && Number.isFinite(gpsPos.acc) ? Math.round(gpsPos.acc) : (previous && previous.gpsAccuracyM != null ? previous.gpsAccuracyM : null),
+      gpsCapturedAt: gpsFresh && gpsPos ? gpsPos.at : (previous && previous.gpsCapturedAt ? previous.gpsCapturedAt : null),
+      pinLat: customPin ? Number(customPin.lat.toFixed(6)) : null,
+      pinLng: customPin ? Number(customPin.lng.toFixed(6)) : null,
+      startedAt: previous && previous.startedAt ? previous.startedAt : (previous && previous.surveyedAt ? previous.surveyedAt : now),
+      completedAt: ready ? now : (previous && previous.completedAt ? previous.completedAt : ''),
+      updatedAt: now,
+      surveyedAt: ready ? now : (previous && previous.surveyedAt ? previous.surveyedAt : now)
+    };
+    rec.f6EvidenceStatus = f6EvidenceDetails(rec).status;
+    rec.f7EvidenceStatus = f7EvidenceDetails(rec).status;
+    return rec;
+  }
+
+  function currentFormDraftRecord(unit) {
+    var previous = surveys[unit.id] || null;
+    if (previous && !surveyMatchesUnit(previous, unit)) previous = null;
+    var parts = readFormFieldParts(unit);
+    var reviewer = ($('in-reviewer').value || '').trim();
+    return {
+      record: assembleSurveyRecord(unit, parts, {
+        previous: previous,
+        reviewer: reviewer,
+        ready: false,
+        editedFields: (previous && previous.editedFields && typeof previous.editedFields === 'object') ? Object.assign({}, previous.editedFields) : {}
+      }),
+      baseRecordJson: formSurveyBase && formSurveyBase.unitId === unit.id ? formSurveyBase.record : JSON.stringify(previous || null)
+    };
+  }
+
+  function savePendingFormDraft(unit) {
+    if (!unit || !unit.id || !pack) return false;
+    try {
+      var scopeKey = currentScopeKey(pack);
+      // Drafts exist to bridge the async IDB commit (and a migration in flight).
+      // A pure-legacy scope writes synchronously, so no draft key is needed there.
+      if (!scopeUsesIdb(scopeKey) && !scopeMigrationPending(scopeKey)) return 'not_needed';
+      // Accept a partial unit (id only) from recovery callers, but always snapshot
+      // geometry identity from the pack unit so a draft keeps a valid record shape.
+      if (unit.gv == null || !unit.gh) {
+        var hit = typeof findPackUnitById === 'function' ? findPackUnitById(unit.id) : null;
+        if (hit && hit.unit) unit = hit.unit;
+      }
+      var draft = currentFormDraftRecord(unit);
+      return recordStore.savePendingDraft({
+        scopeKey: scopeKey,
+        storeKind: 'survey',
+        entityKind: recordStore.inferEntityKind(unit.id, draft.record, buildPackEntityKindIndex(pack, companionPack)),
+        entityId: unit.id,
+        baseRecordJson: draft.baseRecordJson,
+        record: draft.record
+      });
+    } catch (e) { return false; }
+  }
+
   function saveCurrentUnit(goBack, ready, quiet) {
     if (localBackupBusy && mobileBackup.hasPendingRestore()) return false;
     if (!currentUnit) return;
@@ -5869,14 +6415,18 @@
     var rawMarket = ($('in-sales-market-price') && $('in-sales-market-price').value || '').trim();
     var numMarket = rawMarket !== '' ? Number(rawMarket) : '';
     if (salesMode && numMarket !== '' && (!isFinite(numMarket) || numMarket < 0)) return rejectInvalidField('ราคาตลาดต่อ ตร.ว. ต้องเป็นตัวเลขไม่ติดลบ');
+    var parts = readFormFieldParts(currentUnit);
+    var numF4 = parts.f4;
+    var numF5 = parts.f5;
+    var numMarket = parts.marketPricePWah;
     var prevEdited = (previous && previous.editedFields && typeof previous.editedFields === 'object') ? Object.assign({}, previous.editedFields) : {};
     var trackedPairs = salesMode
-      ? [['landCondition', salesMode && $('in-sales-land-cond') ? $('in-sales-land-cond').value : ''], ['constrStatus', salesMode && $('in-sales-constr-status') ? $('in-sales-constr-status').value : ''], ['marketPricePWah', salesMode ? numMarket : '']]
-      : [['f1', $('in-f1').value], ['f2', $('in-f2').value], ['f3', $('in-f3').value], ['f4', numF4], ['f5', numF5], ['f6', $('in-f6').value], ['f7', $('in-f7').value]];
-    if (villageMode && villageFactorsData) {
+      ? [['landCondition', parts.landCondition], ['constrStatus', parts.constrStatus], ['marketPricePWah', parts.marketPricePWah]]
+      : [['f1', parts.f1], ['f2', parts.f2], ['f3', parts.f3], ['f4', parts.f4], ['f5', parts.f5], ['f6', parts.f6], ['f7', parts.f7]];
+    if (villageMode && parts.villageFactors) {
       var prevVf = (previous && previous.villageFactors && typeof previous.villageFactors === 'object') ? previous.villageFactors : {};
-      Object.keys(villageFactorsData).forEach(function (vk) {
-        var tv = villageFactorsData[vk], pv = prevVf[vk];
+      Object.keys(parts.villageFactors).forEach(function (vk) {
+        var tv = parts.villageFactors[vk], pv = prevVf[vk];
         var vKey = 'vf.' + vk;
         var hasVal = tv !== '' && tv != null && !(Array.isArray(tv) && !tv.length);
         var hadVal = pv !== '' && pv != null && !(Array.isArray(pv) && !pv.length);
@@ -5897,83 +6447,56 @@
         prevEdited[tk] = { state: 'cleared', at: now, reviewer: reviewer };
       }
     }
-    var deviceId = getDeviceId();
-    var rec = {
-      unitId: currentUnit.id,
-      unitKind: villageMode ? 'village' : (salesMode ? 'sales' : 'road'),
-      deviceId: deviceId,
-      originDeviceId: previous && (previous.originDeviceId || (previous.deviceId !== deviceId && previous.deviceId)) || '',
-      editedByDeviceId: deviceId,
-      editedFields: prevEdited,
-      photoBase: currentUnit.photoBase || '',
-      geometryVersion: currentUnit.gv,
-      geometryHash: currentUnit.gh || '',
-      packId: pack ? pack.packId || '' : '',
-      packExportedAt: pack ? pack.exportedAt || '' : '',
-      surveyStatus: ready ? 'ready' : (quiet && previous && previous.surveyStatus === 'ready' ? 'ready' : 'draft'),
-      code: currentUnit.code,
-      name: currentUnit.name,
+    var rec = assembleSurveyRecord(currentUnit, parts, {
+      now: now,
+      previous: previous,
       reviewer: reviewer,
-      f1: salesMode ? '' : $('in-f1').value,
-      f2: salesMode ? '' : $('in-f2').value,
-      f3: salesMode ? '' : $('in-f3').value,
-      f4: numF4,
-      f5: numF5,
-      f6: salesMode ? '' : $('in-f6').value,
-      f7: salesMode ? '' : $('in-f7').value,
-      f6Evidence: !salesMode && previous && previous.f6 === ($('in-f6').value || '') ? f6EvidenceDetails(previous).evidence : '',
-      f7Evidence: !salesMode && previous && previous.f7 === ($('in-f7').value || '') ? f7EvidenceDetails(previous).evidence : '',
-      ...(villageMode ? { villageFactors: villageFactorsData } : {}),
-      landCondition: salesMode && $('in-sales-land-cond') ? $('in-sales-land-cond').value : '',
-      constrStatus: salesMode && $('in-sales-constr-status') ? $('in-sales-constr-status').value : '',
-      marketPricePWah: salesMode ? numMarket : '',
-      note: ($('in-note').value || '').trim(),
-      gpsLat: gpsFresh ? Number(gpsPos.lat.toFixed(6)) : (previous && previous.gpsLat != null ? previous.gpsLat : null),
-      gpsLng: gpsFresh ? Number(gpsPos.lng.toFixed(6)) : (previous && previous.gpsLng != null ? previous.gpsLng : null),
-      gpsAccuracyM: gpsFresh && Number.isFinite(gpsPos.acc) ? Math.round(gpsPos.acc) : (previous && previous.gpsAccuracyM != null ? previous.gpsAccuracyM : null),
-      gpsCapturedAt: gpsFresh ? gpsPos.at : (previous && previous.gpsCapturedAt ? previous.gpsCapturedAt : null),
-      pinLat: customPin ? Number(customPin.lat.toFixed(6)) : null,
-      pinLng: customPin ? Number(customPin.lng.toFixed(6)) : null,
-      startedAt: previous && previous.startedAt ? previous.startedAt : (previous && previous.surveyedAt ? previous.surveyedAt : now),
-      completedAt: ready ? now : (previous && previous.completedAt ? previous.completedAt : ''),
-      updatedAt: now,
-      surveyedAt: ready ? now : (previous && previous.surveyedAt ? previous.surveyedAt : now)
-    };
+      ready: ready,
+      quiet: quiet,
+      editedFields: prevEdited,
+      gpsFresh: gpsFresh,
+      gpsPos: gpsPos,
+      customPin: customPin
+    });
     if (ready && !countFilled(rec, currentUnit) && !(villageMode && hasAnyVillageSpecificInput(villageFactorsData)) && !rec.note && !(photoCountsByUnit[currentUnit.id] > 0)) {
       alert('กรุณากรอกอย่างน้อยหนึ่งข้อ หมายเหตุ หรือถ่ายภาพก่อนบันทึก');
       return;
     }
-    rec.f6EvidenceStatus = f6EvidenceDetails(rec).status;
-    rec.f7EvidenceStatus = f7EvidenceDetails(rec).status;
-    function finishSaveUi(savedResult) {
+    function finishSaveUi(savedResult, unit, savedRec) {
+      var stillCurrent = unit && currentUnit === unit && $('view-form') && !$('view-form').hidden;
       if (savedResult !== true) {
-        $('f-save-msg').className = 'warn-box';
-        $('f-save-msg').textContent = savedResult === 'conflict'
-          ? 'อีกแท็บบันทึกรายการนี้แล้ว ข้อมูลที่กรอกยังอยู่ในฟอร์ม กดบันทึกเองเพื่อเลือกว่าจะใช้ข้อมูลนี้หรือเก็บฉบับเดิม'
-          : savedResult === 'corrupt'
-          ? '✕ อ่านข้อมูลสำรวจเดิมไม่ได้ จึงหยุดบันทึกเพื่อป้องกันข้อมูลเดิมถูกทับ ข้อมูลที่กรอกยังอยู่ในฟอร์ม กรุณาเก็บข้อมูลในเครื่องไว้เพื่อตรวจสอบ'
-          : '✕ บันทึกลงเครื่องไม่สำเร็จ กรุณาตรวจพื้นที่ว่างหรือส่งออกข้อมูลที่บันทึกไว้ก่อน';
-        $('f-save-msg').hidden = false;
-        if (!quiet && savedResult !== 'conflict') alert(savedResult === 'corrupt'
+        if (stillCurrent) {
+          $('f-save-msg').className = 'warn-box';
+          $('f-save-msg').textContent = savedResult === 'conflict'
+            ? 'อีกแท็บบันทึกรายการนี้แล้ว ข้อมูลที่กรอกยังอยู่ในฟอร์ม กดบันทึกเองเพื่อเลือกว่าจะใช้ข้อมูลนี้หรือเก็บฉบับเดิม'
+            : savedResult === 'corrupt'
+            ? '✕ อ่านข้อมูลสำรวจเดิมไม่ได้ จึงหยุดบันทึกเพื่อป้องกันข้อมูลเดิมถูกทับ ข้อมูลที่กรอกยังอยู่ในฟอร์ม กรุณาเก็บข้อมูลในเครื่องไว้เพื่อตรวจสอบ'
+            : savedResult === 'pending_migration'
+            ? '⏳ กำลังย้ายข้อมูลไปยัง IndexedDB ข้อมูลที่กรอกถูกเก็บไว้แล้ว ระบบจะบันทึกต่อให้เสร็จ'
+            : '✕ บันทึกลงเครื่องไม่สำเร็จ ข้อมูลที่กรอกถูกเก็บในเครื่องแล้ว กรุณาตรวจพื้นที่ว่างแล้วกดบันทึกอีกครั้ง';
+          $('f-save-msg').hidden = false;
+        }
+        if (!quiet && savedResult !== 'conflict' && stillCurrent) alert(savedResult === 'corrupt'
           ? 'อ่านข้อมูลสำรวจเดิมไม่ได้ ระบบหยุดบันทึกเพื่อป้องกันข้อมูลถูกทับ กรุณาเก็บข้อมูลในเครื่องไว้เพื่อตรวจสอบ'
           : 'บันทึกผลสำรวจลงเครื่องไม่สำเร็จ ข้อมูลในฟอร์มยังอยู่ กรุณาตรวจพื้นที่ว่างแล้วลองอีกครั้ง');
         return false;
       }
+      if (!stillCurrent) return true;
       draftNeedsSave = false;
-      publishTeamSave(currentUnit, rec);
-      updateFormProgress(currentUnit);
-      drawMiniMap(currentUnit,false);
+      publishTeamSave(unit, savedRec);
+      updateFormProgress(unit);
+      drawMiniMap(unit, false);
       $('f-save-msg').className = 'ok-box';
-      $('f-save-msg').textContent = quiet ? '✓ บันทึกร่างอัตโนมัติแล้ว' : (salesMode
-        ? ('✓ ' + (ready ? 'เสร็จหน้างาน' : 'บันทึกร่าง') + 'แปลง ' + (currentUnit.code || currentUnit.id) + ' ลงเครื่องแล้ว')
-        : (villageMode
-          ? ('✓ ' + (ready ? 'เสร็จหน้างาน' : 'บันทึกร่าง') + 'หมู่บ้าน ' + (currentUnit.name || currentUnit.code || currentUnit.id) + ' ลงเครื่องแล้ว (' + countFilled(rec, currentUnit) + '/14 ข้อ)')
-          : ('✓ ' + (ready ? 'เสร็จหน้างาน' : 'บันทึกร่าง') + 'หน่วย ' + (currentUnit.code || currentUnit.id) + ' ลงเครื่องแล้ว (' + countFilled(rec, currentUnit) + '/7 ข้อ)')));
+      $('f-save-msg').textContent = quiet ? '✓ บันทึกร่างอัตโนมัติแล้ว' : (parts.salesMode
+        ? ('✓ ' + (ready ? 'เสร็จหน้างาน' : 'บันทึกร่าง') + 'แปลง ' + (unit.code || unit.id) + ' ลงเครื่องแล้ว')
+        : (parts.villageMode
+          ? ('✓ ' + (ready ? 'เสร็จหน้างาน' : 'บันทึกร่าง') + 'หมู่บ้าน ' + (unit.name || unit.code || unit.id) + ' ลงเครื่องแล้ว (' + countFilled(savedRec, unit) + '/14 ข้อ)')
+          : ('✓ ' + (ready ? 'เสร็จหน้างาน' : 'บันทึกร่าง') + 'หน่วย ' + (unit.code || unit.id) + ' ลงเครื่องแล้ว (' + countFilled(savedRec, unit) + '/7 ข้อ)')));
       $('f-save-msg').hidden = false;
-      if (rec.f6EvidenceStatus === 'pending') { $('f-save-msg').className = 'warn-box'; $('f-save-msg').textContent += ' · ข้อ 6 รอตรวจสอบหลักฐาน (ส่งออกข้อมูลและภาพได้)'; }
-      if (rec.f7EvidenceStatus === 'pending') { $('f-save-msg').className = 'warn-box'; $('f-save-msg').textContent += ' · ข้อ 7 เก็บสถานะที่เลือกไว้ รอตรวจสอบหลักฐาน (ส่งออกได้)'; }
+      if (savedRec.f6EvidenceStatus === 'pending') { $('f-save-msg').className = 'warn-box'; $('f-save-msg').textContent += ' · ข้อ 6 รอตรวจสอบหลักฐาน (ส่งออกข้อมูลและภาพได้)'; }
+      if (savedRec.f7EvidenceStatus === 'pending') { $('f-save-msg').className = 'warn-box'; $('f-save-msg').textContent += ' · ข้อ 7 เก็บสถานะที่เลือกไว้ รอตรวจสอบหลักฐาน (ส่งออกได้)'; }
       if (goBack) {
-        ovPickedUnit=currentUnit;
+        ovPickedUnit = unit;
         setMobileViewUrl('');
         $('view-form').hidden = true;
         if ($('view-discovery')) $('view-discovery').hidden = true;
@@ -5985,12 +6508,16 @@
       }
       return true;
     }
-    if (pack && idbMigratedScopes[currentScopeKey(pack)]) {
-      var saveOp = persistSurveyRecordIdb(rec, quiet).then(finishSaveUi);
-      pendingIdbSavePromise = saveOp;
-      return true;
-    }
-    return finishSaveUi(persistSurveys(rec, quiet));
+    // M2/M4/M6: never decide the storage backend from a stale in-memory flag.
+    // The commit awaits migration readiness and writes only to the store that the
+    // fence/meta says is authoritative; a full draft is captured synchronously
+    // first so a kill or a pack switch cannot lose the form.
+    var draftOk = savePendingFormDraft(currentUnit);
+    var saveOp = commitSurveySave(currentUnit, rec, quiet);
+    pendingIdbSavePromise = pendingIdbSavePromise.catch(function () {}).then(function () { return saveOp; });
+    saveOp.then(function (result) { finishSaveUi(result, currentUnit, rec); }, function () { finishSaveUi(false, currentUnit, rec); });
+    if (draftOk === 'not_needed') return 'queued';
+    return draftOk ? 'pending' : 'pending_nodraft';
   }
 
   function applyGpsPosition(pos, recenter) {
@@ -6232,10 +6759,6 @@
     if (!pack || !pack.units) { alert('กรุณาโหลดชุดสำรวจปัจจุบันก่อนส่งออก'); return; }
     var activePack = pack;
     var exportSurveys, allBranchDiscSnapshot;
-    try {
-      exportSurveys=readPackSurveys(activePack);
-      allBranchDiscSnapshot=typeof getDiscoveriesSnapshot === 'function' ? getDiscoveriesSnapshot() : {};
-    } catch(e) { alert('ส่งออกไม่ได้: '+e.message); return; }
     var forceFullExport = forceFull === true;
     getAllPhotos(async function (allPhotos, photoReadFailed) {
       if (photoReadFailed) {
@@ -6486,7 +7009,9 @@
       var companionKindLabel = '';
       if (companionPack && companionPack.units) {
         companionKindLabel = salesPack(companionPack) ? 'แปลงซื้อขาย' : 'หน่วยที่ดิน/หมู่บ้าน';
-        var compSurveys = readPackSurveys(companionPack);
+        // M6: same authoritative scope snapshot the export itself uses; do not read
+        // the retired localStorage bucket for pending-companion counts.
+        var compSurveys = exportSurveys || {};
         var compLedger = readExportLedger(companionPack);
         var compUnitsMap = {};
         var compAll = allUnitsInPack(companionPack);
@@ -7645,7 +8170,7 @@
   function buildBackupJsonFile(quiet, preloaded) {
     if (!flushAutoSave()) { if (!quiet) alert('ยังบันทึกฟอร์มปัจจุบันไม่สำเร็จ กรุณาตรวจข้อมูลก่อนสำรอง'); return null; }
     if (!pack || !pack.units) { if (!quiet) alert('ยังไม่ได้โหลดไฟล์ข้อมูลสาขา'); return null; }
-    var useIdb = Boolean(pack && idbMigratedScopes[currentScopeKey(pack)]);
+    var useIdb = Boolean(pack && scopeUsesIdb(currentScopeKey(pack)));
     var allRecs = preloaded && preloaded.surveys
       ? preloaded.surveys
       : (useIdb
@@ -7653,7 +8178,7 @@
         : Object.assign({}, companionPack ? readPackSurveys(companionPack) : {}, readPackSurveys(pack)));
     var allDiscs = preloaded && preloaded.discoveries
       ? preloaded.discoveries
-      : getDiscoveriesSnapshot();
+      : (typeof getDiscoveriesSnapshot === 'function' ? getDiscoveriesSnapshot() : {});
     var count = Object.keys(allRecs).length;
     var discCount = Object.keys(allDiscs).length;
     if (!count && !discCount) { if (!quiet) alert('ยังไม่มีข้อมูลผลสำรวจให้สำรอง'); return null; }
@@ -7681,7 +8206,7 @@
   function shareBackupJson() {
     return downloadBackupJson();
   }
-  function restoreBackupJsonText(text) {
+  async function restoreBackupJsonText(text) {
     if (!pack || !pack.units) { alert('กรุณาโหลดไฟล์ข้อมูลสาขา (.json) ก่อนกู้คืนผลสำรวจ'); return false; }
     var data;
     try { data = JSON.parse(String(text || '')); } catch (e) { alert('อ่านไฟล์สำรองไม่ได้: ไม่ใช่ไฟล์ JSON ที่ถูกต้อง'); return false; }
@@ -7712,6 +8237,14 @@
       return false;
     }
     if (!window.confirm('กู้คืนผลสำรวจจาก JSON ใช่หรือไม่?\n\nรายการเดิมที่ตรงกันอาจถูกแทนที่ถาวรโดยไม่มีการสำรอง รายการที่ใหม่กว่าในเครื่องจะคงอยู่')) return null;
+    // M1/M6: once a scope is cut over, localStorage is history. A successful restore
+    // must land in IndexedDB, be verified by read-back, and never touch the old bucket.
+    var targetPack = pack, targetCompanion = companionPack;
+    var scopeKey = currentScopeKey(targetPack);
+    try { await recordStoreReadyPromise; } catch (e) {}
+    if (scopeUsesIdb(scopeKey) || scopeFenceSaysIdb(scopeKey) || await recordStore.isScopeMigrated(scopeKey)) {
+      return restoreBackupJsonToIdb(incoming, data, scopeKey, targetPack, targetCompanion);
+    }
     var restored = 0, skippedNewer = 0, unmatched = 0;
     var previousSurveys = surveys; surveys = Object.assign({},surveys);
     for (var uid in incoming) {
@@ -7735,6 +8268,8 @@
       surveys=previousSurveys;
       alert(surveySaveResult === 'corrupt'
         ? 'กู้คืน JSON ไม่สำเร็จ: อ่านข้อมูลสำรวจเดิมไม่ได้ ระบบไม่เขียนทับข้อมูลที่เสีย กรุณาใช้ ZIP สำรองประวัติที่ตรวจครบเพื่อกู้คืน'
+        : surveySaveResult === 'cutover'
+        ? 'ข้อมูลชุดนี้ถูกย้ายไป IndexedDB แล้ว ระบบกำลังกู้คืนลง IndexedDB แทน กรุณาลองอีกครั้ง'
         : 'บันทึกข้อมูลที่กู้คืนไม่สำเร็จ กรุณาตรวจพื้นที่ว่างและลองอีกครั้ง');
       return false;
     }
@@ -7752,12 +8287,138 @@
       clearBranchExportLedgers(pack && pack.branch);
       loadSurveys();
       reloadDiscoveries();
+      if (currentUnit && $('view-form') && !$('view-form').hidden) {
+        formSurveyBase = { unitId: currentUnit.id, record: JSON.stringify(surveys[currentUnit.id] || null) };
+      }
       vectorCacheRev++;
       renderList();
       drawOverviewMap();
     }
     alert('กู้คืนผลสำรวจ ' + restored + ' รายการ' + (restoredDiscs ? ' · พบใหม่ ' + restoredDiscs + ' รายการ' : '') + (skippedNewer ? ' · คงงานในเครื่องที่ใหม่กว่า '+skippedNewer+' รายการ' : '') + (unmatched ? ' · ข้ามรายการที่ไม่ตรงชุดงานหรือรุ่นแนวเขต '+unmatched+' รายการ' : ''));
     return {restored:restored,restoredDiscoveries:restoredDiscs,skippedNewer:skippedNewer,unmatched:unmatched};
+  }
+
+  async function restoreBackupJsonToIdb(incoming, data, scopeKey, targetPack, targetCompanion) {
+    try { recordStore.assertWritable(scopeKey); } catch (e) { alert('กู้คืน JSON ไม่สำเร็จ: ' + e.message); return false; }
+    var db = await openPhotoDb();
+    if (!db) { alert('กู้คืน JSON ไม่สำเร็จ: เปิด IndexedDB ไม่ได้'); return false; }
+    var corruptKeys = [];
+    var onCorrupt = function (key) { corruptKeys.push(key); };
+    var existingSurveys, existingDiscs;
+    try {
+      existingSurveys = await recordStore.readScopeSurveys(scopeKey, { replaceCorrupt: true, onCorrupt: onCorrupt });
+      existingDiscs = await recordStore.readScopeDiscoveries(scopeKey, { replaceCorrupt: true, onCorrupt: onCorrupt });
+    } catch (e) {
+      alert('กู้คืน JSON ไม่สำเร็จ: อ่านข้อมูลเดิมใน IndexedDB ไม่ได้ (' + (e.message || '') + ') ข้อมูลเดิมยังอยู่');
+      return false;
+    }
+    if (existingSurveys === null) {
+      alert('กู้คืน JSON ไม่สำเร็จ: IndexedDB ของชุดนี้เปิดไม่ได้');
+      return false;
+    }
+    var merged = Object.assign({}, existingSurveys || {});
+    var restored = 0, skippedNewer = 0, unmatched = 0;
+    Object.keys(incoming).forEach(function (uid) {
+      var rec = incoming[uid];
+      var match = findPackUnitById(uid);
+      if (!rec || typeof rec !== 'object' || !match || !surveyMatchesUnit(rec, match.unit)) { unmatched++; return; }
+      var cur = merged[uid];
+      var curTs = cur ? Date.parse(cur.updatedAt || cur.surveyedAt || '') : NaN;
+      var recTs = Date.parse(rec.updatedAt || rec.surveyedAt || '');
+      if (!cur || !Number.isFinite(curTs) || (Number.isFinite(recTs) && recTs >= curTs)) {
+        var restoredRec = Object.assign({}, rec);
+        if (restoredRec.deviceId && !restoredRec.originDeviceId) restoredRec.originDeviceId = restoredRec.deviceId;
+        merged[uid] = restoredRec;
+        restored++;
+      } else {
+        skippedNewer++;
+      }
+    });
+    var incomingDiscs = (data.discoveries && typeof data.discoveries === 'object' && !Array.isArray(data.discoveries)) ? data.discoveries : {};
+    var mergedDiscs = Object.assign({}, existingDiscs || {});
+    var restoredDiscs = 0;
+    Object.keys(incomingDiscs).forEach(function (id) {
+      var dRec = incomingDiscs[id];
+      if (!dRec || typeof dRec !== 'object' || !dRec.kind) return;
+      var curD = mergedDiscs[id];
+      var curDTs = curD ? Date.parse(curD.updatedAt || curD.createdAt || '') : NaN;
+      var recDTs = Date.parse(dRec.updatedAt || dRec.createdAt || '');
+      if (!curD || !Number.isFinite(curDTs) || (Number.isFinite(recDTs) && recDTs >= curDTs)) {
+        mergedDiscs[id] = Object.assign({}, dRec);
+        restoredDiscs++;
+      }
+    });
+    if (!restored && !restoredDiscs) {
+      alert('ไม่มีรายการใหม่ให้กู้คืน · คงงานในเครื่องที่ใหม่กว่าครบ ' + skippedNewer + ' รายการ' + (unmatched ? ' · ข้าม ' + unmatched + ' รายการที่ไม่ตรงชุดงาน' : ''));
+      return { restored: 0, restoredDiscoveries: 0, skippedNewer: skippedNewer, unmatched: unmatched };
+    }
+    var existingPks;
+    try { existingPks = await recordStore.listScopeKeys(scopeKey); }
+    catch (e) { alert('กู้คืน JSON ไม่สำเร็จ: ' + (e.message || '')); return false; }
+    var packIdx = buildPackEntityKindIndex(targetPack, targetCompanion);
+    var restoreScope = { province: targetPack.province || '', branch: targetPack.branch || '', scopeKey: scopeKey };
+    try {
+      await new Promise(function (resolve, reject) {
+        var tx = db.transaction(['surveys', 'discoveries', 'storage_meta'], 'readwrite');
+        tx.oncomplete = function () { resolve(); };
+        tx.onabort = tx.onerror = function () { reject(tx.error || Error('ธุรกรรม IndexedDB ล้มเหลว')); };
+        try {
+          recordStore.writeScopeInTransaction(tx, restoreScope, merged, mergedDiscs, packIdx, existingPks.surveyPks, existingPks.discoveryPks);
+        } catch (writeErr) {
+          try { tx.abort(); } catch (ignore) {}
+          reject(writeErr);
+        }
+      });
+    } catch (e) {
+      alert('กู้คืน JSON ไม่สำเร็จ: ' + (e && e.message ? e.message : '') + ' ข้อมูลเดิมยังอยู่ครบ');
+      return false;
+    }
+    // Read-back verification of every record before reporting success (M1).
+    var verifySurveys, verifyDiscs;
+    try {
+      verifySurveys = await recordStore.readScopeSurveys(scopeKey);
+      verifyDiscs = await recordStore.readScopeDiscoveries(scopeKey);
+    } catch (e) {
+      alert('กู้คืน JSON เขียนแล้วแต่อ่านกลับเพื่อยืนยันไม่ได้: ' + (e.message || '') + ' กรุณาตรวจข้อมูลทันทีและห้ามล้างเบราว์เซอร์');
+      return false;
+    }
+    var mismatched = [];
+    Object.keys(merged).forEach(function (uid) {
+      if (!verifySurveys || JSON.stringify(verifySurveys[uid] || null) !== JSON.stringify(merged[uid] || null)) mismatched.push(uid);
+    });
+    Object.keys(mergedDiscs).forEach(function (did) {
+      if (!verifyDiscs || JSON.stringify(verifyDiscs[did] || null) !== JSON.stringify(mergedDiscs[did] || null)) mismatched.push(did);
+    });
+    if (mismatched.length) {
+      alert('กู้คืน JSON ไม่ครบ: ตรวจอ่านกลับไม่ตรง ' + mismatched.length + ' รายการ (' + mismatched.slice(0, 3).join(', ') + ') กรุณาตรวจข้อมูลทันที');
+      return false;
+    }
+    idbMigratedScopes[scopeKey] = true;
+    scopeStorageState[scopeKey] = 'active';
+    surveyReadFailure = null;
+    if (targetPack === pack) {
+      surveys = Object.assign({}, verifySurveys);
+      companionSurveyCache = targetCompanion ? Object.assign({}, verifySurveys) : {};
+    }
+    if (typeof applyHydratedDiscoveries === 'function') applyHydratedDiscoveries(verifyDiscs);
+    if (targetPack === pack) clearBranchExportLedgers(targetPack.branch);
+    if (targetPack === pack && currentUnit && $('view-form') && !$('view-form').hidden) {
+      // A restore replaces the authoritative record under an open form. Rebase the
+      // conflict base on it so the next save is not rejected against stale content.
+      formSurveyBase = { unitId: currentUnit.id, record: JSON.stringify(surveys[currentUnit.id] || null) };
+      if (!draftNeedsSave) openUnit(currentUnit.id);
+    }
+    vectorCacheRev++;
+    reloadDiscoveries();
+    renderList();
+    drawOverviewMap();
+    refreshBackupReminder();
+    alert('กู้คืนผลสำรวจ ' + restored + ' รายการ' + (restoredDiscs ? ' · พบใหม่ ' + restoredDiscs + ' รายการ' : '') +
+      (skippedNewer ? ' · คงงานในเครื่องที่ใหม่กว่า ' + skippedNewer + ' รายการ' : '') +
+      (unmatched ? ' · ข้ามรายการที่ไม่ตรงชุดงานหรือรุ่นแนวเขต ' + unmatched + ' รายการ' : '') +
+      (corruptKeys.length ? ' · แทนที่ระเบียนที่อ่านไม่ได้ ' + corruptKeys.length + ' รายการ' : '') +
+      ' (บันทึกลง IndexedDB และตรวจอ่านกลับครบแล้ว)');
+    return { restored: restored, restoredDiscoveries: restoredDiscs, skippedNewer: skippedNewer, unmatched: unmatched, corruptReplaced: corruptKeys.length };
   }
   if ($('btn-backup-dl')) $('btn-backup-dl').onclick = function () { return downloadBackupJson(); };
   if ($('btn-backup-share')) $('btn-backup-share').onclick = function () { return shareBackupJson(); };
@@ -7867,7 +8528,11 @@
     if(files.length!==1){alert('JSON รุ่นเก่าให้กู้คืนครั้งละหนึ่งไฟล์ ภาพต้องเลือกกู้คืนแยก');return;}
     var f=files[0];
     var reader = new FileReader();
-    reader.onload = function () { restoreBackupJsonText(reader.result); };
+    reader.onload = function () {
+      Promise.resolve(restoreBackupJsonText(reader.result)).catch(function (e) {
+        alert('กู้คืน JSON ไม่สำเร็จ: ' + (e && e.message ? e.message : 'เกิดข้อผิดพลาดไม่ทราบสาเหตุ'));
+      });
+    };
     reader.onerror = function () { alert('อ่านไฟล์สำรองไม่สำเร็จ'); };
     reader.readAsText(f);
   };
@@ -8636,7 +9301,15 @@
   });
   window.addEventListener('storage', function (ev) {
     if (!ev || !ev.key || !pack) return;
+    var watchedScopeKey = currentScopeKey(pack);
     if (ev.key.indexOf(SURVEY_PREFIX) === 0) {
+      if (scopeUsesIdb(watchedScopeKey)) {
+        // M7: an older PWA tab (v184/v185) or any stale writer touched the retired
+        // bucket after cutover. Import newer records into IndexedDB; never adopt
+        // the stale bucket as current state.
+        checkLegacyWritesAfterCutover();
+        return;
+      }
       loadSurveys();
       if (companionPack) companionSurveyCache = readPackSurveys(companionPack);
       vectorCacheRev++;
@@ -8659,6 +9332,12 @@
       if (typeof refreshBackupReminder === 'function') refreshBackupReminder();
     }
   });
+  window.addEventListener('focus', function () { checkLegacyWritesAfterCutover(); });
+  if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') checkLegacyWritesAfterCutover();
+    });
+  }
   window.addEventListener('online', function () {
     gdriveRetryAfter = 0;
     gdriveRetryCount = 0;
@@ -8823,7 +9502,7 @@
     var incomingDiscs = data.discoveries && typeof data.discoveries === 'object' && !Array.isArray(data.discoveries) ? data.discoveries : {};
     var corruptKeys = new Set(), onCorrupt = function(key){corruptKeys.add(key);};
     var records = Object.assign({}, typeof readAuthoritativeSurveys === 'function'
-      ? await readAuthoritativeSurveys(pack, typeof companionPack !== 'undefined' ? companionPack : null, {onCorrupt:onCorrupt})
+      ? await readAuthoritativeSurveys(pack, typeof companionPack !== 'undefined' ? companionPack : null, {replaceCorrupt:true,onCorrupt:onCorrupt})
       : Object.assign({}, readPackSurveys(pack,{onCorrupt:onCorrupt}), (typeof companionPack !== 'undefined' && companionPack) ? readPackSurveys(companionPack,{onCorrupt:onCorrupt}) : {}));
     for (var uid of Object.keys(data.surveys)) {
       var rec = data.surveys[uid], match = findPackUnitById(uid);
@@ -8836,7 +9515,7 @@
       }
     }
     var discoveryRecords = Object.assign({}, typeof readAuthoritativeDiscoveries === 'function'
-      ? await readAuthoritativeDiscoveries({onCorrupt:onCorrupt})
+      ? await readAuthoritativeDiscoveries({replaceCorrupt:true,onCorrupt:onCorrupt})
       : getDiscoveriesSnapshot({onCorrupt:onCorrupt}));
     for (var discId of Object.keys(incomingDiscs)) {
       var disc = incomingDiscs[discId];
@@ -9582,48 +10261,18 @@
     if (!draftNeedsSave) return discOk;
     if (autoSaveTimer) clearTimeout(autoSaveTimer);
     autoSaveTimer = null;
-    if (currentUnit && pack && idbMigratedScopes[currentScopeKey(pack)]) {
-      if (formSurveyBase && formSurveyBase.unitId === currentUnit.id && formSurveyBase.changedInAnotherTab) return false;
-      var nowIso = new Date().toISOString();
-      var prevDraft = surveys[currentUnit.id] || null;
-      var emergencyRec = Object.assign({}, prevDraft || {}, {
-        unitId: currentUnit.id,
-        geometryVersion: currentUnit.gv || 1,
-        geometryHash: currentUnit.gh || '',
-        note: ($('in-note') && $('in-note').value || '').trim(),
-        updatedAt: nowIso
-      });
-      var buffered = recordStore.savePendingDraft({
-        scopeKey: currentScopeKey(pack),
-        storeKind: 'survey',
-        entityKind: recordStore.inferEntityKind(currentUnit.id, emergencyRec, buildPackEntityKindIndex(pack, companionPack)),
-        entityId: currentUnit.id,
-        record: emergencyRec
-      });
-      if (!buffered) return false;
-    }
-    return saveCurrentUnit(false, false, true) === true && discOk;
+    if (!currentUnit) return false;
+    if (formSurveyBase && formSurveyBase.unitId === currentUnit.id && formSurveyBase.changedInAnotherTab) return false;
+    // M4/M5: capture the whole form synchronously first, then start the commit.
+    // "true" here means the current form is durably captured, not that the IDB
+    // transaction has already committed; every caller that reads records awaits
+    // pendingIdbSavePromise through readAuthoritative*.
+    var saved = saveCurrentUnit(false, false, true);
+    return (saved === true || saved === 'pending' || saved === 'queued' || saved === 'pending_migration') && discOk;
   }
   window.addEventListener('pagehide', function () {
-    if (draftNeedsSave && currentUnit && pack && idbMigratedScopes[currentScopeKey(pack)] && !(formSurveyBase && formSurveyBase.unitId === currentUnit.id && formSurveyBase.changedInAnotherTab)) {
-      try {
-        var nowIso = new Date().toISOString();
-        var prevDraft = surveys[currentUnit.id] || null;
-        var emergencyRec = Object.assign({}, prevDraft || {}, {
-          unitId: currentUnit.id,
-          geometryVersion: currentUnit.gv || 1,
-          geometryHash: currentUnit.gh || '',
-          note: ($('in-note') && $('in-note').value || '').trim(),
-          updatedAt: nowIso
-        });
-        recordStore.savePendingDraft({
-          scopeKey: currentScopeKey(pack),
-          storeKind: 'survey',
-          entityKind: recordStore.inferEntityKind(currentUnit.id, emergencyRec, buildPackEntityKindIndex(pack, companionPack)),
-          entityId: currentUnit.id,
-          record: emergencyRec
-        });
-      } catch (e) {}
+    if (draftNeedsSave && currentUnit && pack && !(formSurveyBase && formSurveyBase.unitId === currentUnit.id && formSurveyBase.changedInAnotherTab)) {
+      try { savePendingFormDraft(currentUnit); } catch (e) {}
     }
     flushAutoSave();
   });
@@ -9795,7 +10444,7 @@
       return parsed;
     }
     getDiscoveriesSnapshot = function (options) {
-      if (pack && idbMigratedScopes[currentScopeKey(pack)]) {
+      if (pack && scopeUsesIdb(currentScopeKey(pack))) {
         var outIdb = {};
         Object.keys(discoveries).forEach(function (k) { outIdb[k] = Object.assign({}, discoveries[k]); });
         return outIdb;
@@ -9828,7 +10477,24 @@
       if (!currentDisc || !discNeedsSave) return true;
       clearTimeout(discAutoSaveTimer);
       discAutoSaveTimer = null;
-      return saveCurrentDiscovery(false, true) === true;
+      var saved = saveCurrentDiscovery(false, true) === true;
+      // M5: the IndexedDB write is async. On pagehide it may be aborted by the
+      // browser, so keep a synchronous full-record discovery draft to replay.
+      if (saved && pack) {
+        try {
+          var draftScopeKey = currentScopeKey(pack);
+          if (scopeUsesIdb(draftScopeKey) || scopeMigrationPending(draftScopeKey)) {
+            recordStore.savePendingDraft({
+              scopeKey: draftScopeKey,
+              storeKind: 'discovery',
+              entityId: currentDisc.id,
+              baseRecordJson: JSON.stringify(discoveries[currentDisc.id] || null),
+              record: Object.assign({}, currentDisc)
+            });
+          }
+        } catch (e) {}
+      }
+      return saved;
     };
     restoreDiscoveryView = function (id) {
       if (!pack) loadDiscoveries();
@@ -9880,7 +10546,7 @@
     };
     function saveDiscoveries(updates) {
       if (localBackupBusy && mobileBackup.hasPendingRestore()) return false;
-      if (pack && idbMigratedScopes[currentScopeKey(pack)]) {
+      if (pack && scopeUsesIdb(currentScopeKey(pack))) {
         var scopeKey = currentScopeKey(pack);
         var scope = { province: pack.province || '', branch: pack.branch || '', scopeKey: scopeKey };
         var nextLocal = Object.assign({}, discoveries);
@@ -9888,19 +10554,23 @@
           if (updates[id] === null) delete nextLocal[id];
           else nextLocal[id] = updates[id];
         });
-        pendingIdbSavePromise = recordStore.putDiscoveryRecords(scope, updates).then(function (res) {
+        var discOp = recordStore.putDiscoveryRecords(scope, updates).then(function (res) {
           if (!res || !res.ok) {
             alert('บันทึกรายการพบใหม่ลงเครื่องไม่สำเร็จ พื้นที่เก็บข้อมูลอาจเต็ม');
             return false;
           }
           discoveries = nextLocal;
           discoveryReadFailure = null;
+          Object.keys(updates).forEach(function (id) { recordStore.clearPendingDraft(scopeKey, 'discovery', id); });
           scheduleGdriveJsonSync();
           return true;
         }, function () {
           alert('บันทึกรายการพบใหม่ลงเครื่องไม่สำเร็จ พื้นที่เก็บข้อมูลอาจเต็ม');
           return false;
         });
+        // Start the IDB request synchronously (pagehide writes must begin before
+        // unload), but make every authoritative reader wait for the whole chain.
+        pendingIdbSavePromise = pendingIdbSavePromise.catch(function () {}).then(function () { return discOp; });
         discoveries = nextLocal;
         return true;
       }
@@ -10574,7 +11244,7 @@
       var delId = currentDisc.id;
       var prevDiscs = Object.assign({}, discoveries);
       if (!saveDiscoveries({ [delId]: null })) return;
-      if (pack && idbMigratedScopes[currentScopeKey(pack)]) {
+      if (pack && scopeUsesIdb(currentScopeKey(pack))) {
         var delOk = await pendingIdbSavePromise;
         if (!delOk) { discoveries = prevDiscs; return; }
       }
