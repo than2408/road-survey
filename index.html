@@ -217,90 +217,98 @@
       <details id="mobile-tools-menu" class="mobile-tools-menu">
       <summary aria-label="เปิดหรือปิดเมนูเครื่องมือ"><span class="menu-open-label" style="font-size:20px;line-height:1;">☰</span><span class="menu-close-label">✕ ปิด</span></summary>
       <nav class="mobile-tools-panel" aria-label="เครื่องมือสำรวจ">
-        <h2>เครื่องมือสำรวจ</h2>
+        <h2>เมนูใช้งาน</h2>
         <div class="card" style="margin-top:0;margin-bottom:10px;">
-          <label for="in-reviewer" style="margin-top:0;">👤 ชื่อผู้สำรวจ (จำชื่อให้อัตโนมัติ)</label>
+          <label for="in-reviewer" style="margin-top:0;">👤 ชื่อผู้สำรวจ (จะติดไปกับงานและภาพถ่าย)</label>
           <input id="in-reviewer" placeholder="เช่น นายสมชาย" />
         </div>
-        <button type="button" class="btn btn-amber btn-sm" id="btn-export-top">📤 ส่งออกเพื่อนำเข้าระบบหลัก</button>
-        <button type="button" class="btn btn-sec btn-sm" id="btn-export-all">📦 ส่งทั้งหมด / ส่งซ้ำเมื่อไฟล์ ZIP หาย</button>
-        <p class="muted" style="margin:4px 0 8px;font-size:12px;">การส่งออกไม่ลบข้อมูลหรือภาพในมือถือ หากไฟล์เก่าหายหรือไม่แน่ใจว่า PC รับครบ ให้ส่งทั้งหมดอีกครั้ง (ประเภทงานที่เปิดอยู่)</p>
-            <div class="card">
-      <div class="row">
-        <button type="button" class="btn" id="btn-gps-find">📍 เปิด GPS ติดตามตำแหน่ง</button>
-        <button type="button" class="btn btn-sec" id="btn-load-pack-toggle" style="flex:0 0 auto;">📦 โหลด / อัปเดตชุดงาน</button>
-      </div>
-      <div class="row" style="margin-top:6px;">
-        <button type="button" class="btn btn-sec btn-sm" id="btn-load-team-progress">👥 โหลดสถานะทีม (กันเดินซ้ำ)</button>
-        <input type="file" id="team-progress-input" accept=".json,application/json" hidden />
-      </div>
-      <div id="team-progress-mobile-status" class="muted" style="margin-top:4px;"></div>
-      <button type="button" class="btn btn-sec btn-sm" id="btn-load-pc-handoff">โหลดใบยืนยันรับงาน PC (.json) · ไม่บังคับ</button>
-      <input type="file" id="pc-handoff-input" accept=".json,application/json" hidden />
-      <div id="pc-handoff-status" class="muted" role="status"></div>
-      <details style="margin-top:10px" id="team-online-details">
-        <summary>👥 ทีมสำรวจออนไลน์ (ทางเลือกเสริม)</summary>
-        <div class="muted" style="margin:4px 0 6px;">สำรวจคนเดียวไม่ต้องเปิดส่วนนี้ · หากมีผู้ช่วย ให้ผู้รับผิดชอบสาขาสร้างทีมและออกรหัสแยกให้แต่ละคน</div>
-        <label for="team-service-url">ที่อยู่บริการทีม</label>
-        <input id="team-service-url" type="url" value="https://road-survey-team.than2408.workers.dev" />
-        <label for="team-round">รอบงานร่วมกัน</label>
-        <input id="team-round" maxlength="80" placeholder="เช่น รหัสหรือชื่อรอบสำรวจ" />
-        <button type="button" class="btn btn-sec" id="btn-team-create">สร้างทีมสำหรับสาขานี้</button>
-        <button type="button" class="btn btn-sec" id="btn-helper-switch-pack">🤝 สลับชุดงานช่วยอีกสาขา (เก็บงานเดิมไว้)</button>
-        <input type="file" id="helper-pack-file-input" accept=".json,application/json" multiple hidden />
-        <div id="team-owner-panel" hidden style="margin-top:8px;padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;">
-          <strong style="font-size:13px;">🛡️ จัดการสมาชิกทีม (ผู้รับผิดชอบสาขา)</strong>
-          <div class="muted" style="margin:2px 0 6px;">ออกรหัสเฉพาะบุคคลให้ผู้ช่วยแต่ละคน เพื่อถอนหรือเปลี่ยนสิทธิ์รายคนได้โดยไม่กระทบเพื่อนคนอื่น</div>
-          <label for="team-member-label">ชื่อผู้ช่วยที่จะเชิญ</label>
-          <input id="team-member-label" maxlength="80" placeholder="เช่น นาย ข (ผู้ช่วยสำรวจ)" />
-          <label for="team-member-expiry">อายุรหัสเชิญ (ไม่บังคับ)</label>
-          <select id="team-member-expiry">
-            <option value="">ไม่มีกำหนดหมดอายุ</option>
-            <option value="24">24 ชั่วโมง</option>
-            <option value="168">7 วัน</option>
-            <option value="720">30 วัน</option>
-          </select>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
-            <button type="button" class="btn btn-sm" id="btn-team-invite-member">➕ สร้างรหัสเชิญผู้ช่วย</button>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-team-refresh-members">🔄 โหลดรายชื่อสมาชิก</button>
-          </div>
-          <div id="team-members-list" style="margin-top:8px;"></div>
-        </div>
-        <label for="team-invite">รหัสเข้าทีม (ส่งให้เพื่อนผ่าน LINE ได้)</label>
-        <textarea id="team-invite" rows="3" autocomplete="off" spellcheck="false"></textarea>
-        <button type="button" class="btn btn-sec" id="btn-team-join">เข้าทีมจากรหัส</button>
-        <button type="button" class="btn btn-sec" id="btn-team-share">ส่งรหัสเข้าทีมให้เพื่อน</button>
-        <button type="button" class="btn btn-sec" id="btn-team-leave" hidden>ออกจากทีม / หยุดเชื่อมต่อ</button>
-      </details>
-      <div id="team-live-status" class="muted" role="status" aria-live="polite"></div>
-      <button type="button" class="btn btn-sec" id="btn-team-reset-queue" hidden>ตรวจและล้างคิวทีมที่เสียหาย</button>
-      <div id="gps-status" class="muted" style="margin-top:8px;">กดปุ่ม GPS เพื่อแสดงตำแหน่งคุณบนแผนที่และเรียงถนนใกล้ตัว</div>
-    </div>
 
+        <div class="card" style="margin-bottom:10px;">
+          <strong style="font-size:13.5px;">📤 1. ส่งงานกลับไปเครื่อง PC (เมื่อสำรวจเสร็จ)</strong>
+          <p class="muted" style="margin:4px 0 8px;font-size:12px;">สร้างไฟล์ ZIP เพื่อส่งให้คอมพิวเตอร์หลัก (PC) ตรวจรับ — ข้อมูลและภาพในมือถือจะยังอยู่ครบ ไม่ถูกลบ</p>
+          <button type="button" class="btn btn-amber btn-sm" id="btn-export-top">📤 ส่งงานที่ทำใหม่ไปเครื่อง PC (ZIP)</button>
+          <button type="button" class="btn btn-sec btn-sm" id="btn-export-all">📦 ส่งงานทั้งหมดไป PC อีกครั้ง (กรณีไฟล์เก่าหาย)</button>
+          <button type="button" class="btn btn-sec btn-sm" id="btn-load-pc-handoff" style="margin-top:6px;">✅ นำเข้าใบยืนยันจาก PC (ไม่บังคับ)</button>
+          <input type="file" id="pc-handoff-input" accept=".json,application/json" hidden />
+          <div class="muted" style="font-size:11.5px;margin-top:2px;">เลือกไฟล์ <code>pc-handoff-*.json</code> จาก PC เพื่อขึ้นสถานะว่า PC รับงานแล้ว</div>
+          <div id="pc-handoff-status" class="muted" role="status"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:10px;">
+          <strong style="font-size:13.5px;">📂 2. ชุดงานสำรวจ &amp; แผนที่ GPS</strong>
+          <div class="row" style="margin-top:6px;">
+            <button type="button" class="btn" id="btn-gps-find">📍 เปิด GPS ดูตำแหน่งฉัน</button>
+            <button type="button" class="btn btn-sec" id="btn-load-pack-toggle" style="flex:0 0 auto;">📂 นำเข้าชุดงานใหม่ / เริ่มงานใหม่ (ล้างของเดิม)</button>
+          </div>
+          <div class="muted" style="font-size:11.5px;margin-top:4px;">ใช้เลือกไฟล์ชุดงาน (<code>field-pack-*.json</code>) จาก PC เพื่อเริ่มงานใหม่ หรืออัปเดตชุดงานสาขาเดิม</div>
+          <div class="row" style="margin-top:8px;">
+            <button type="button" class="btn btn-sec btn-sm" id="btn-load-team-progress">👥 โหลดไฟล์ความคืบหน้าทีมจาก PC (กันเดินซ้ำ)</button>
+            <input type="file" id="team-progress-input" accept=".json,application/json" hidden />
+          </div>
+          <div id="team-progress-mobile-status" class="muted" style="margin-top:4px;"></div>
+          <details style="margin-top:10px" id="team-online-details">
+            <summary>👥 ทีมสำรวจออนไลน์ (สำหรับงานที่มีผู้ช่วย · ไม่บังคับ)</summary>
+            <div class="muted" style="margin:4px 0 6px;">สำรวจคนเดียวไม่ต้องเปิดส่วนนี้ · ผู้รับผิดชอบสาขากดสร้างทีม แล้วส่งรหัสให้ผู้ช่วยแต่ละคนทาง LINE</div>
+            <label for="team-service-url">ที่อยู่บริการทีม</label>
+            <input id="team-service-url" type="url" value="https://road-survey-team.than2408.workers.dev" />
+            <label for="team-round">ชื่อหรือรหัสรอบงาน</label>
+            <input id="team-round" maxlength="80" placeholder="เช่น รอบสำรวจ 1 หรือรหัสจากชุดงาน" />
+            <button type="button" class="btn btn-sec" id="btn-team-create">สร้างทีมสำหรับสาขานี้</button>
+            <button type="button" class="btn btn-sec" id="btn-helper-switch-pack">🤝 สลับไปช่วยอีกสาขา (เก็บงานสาขาตัวเองไว้ไม่หาย)</button>
+            <input type="file" id="helper-pack-file-input" accept=".json,application/json" multiple hidden />
+            <div id="team-owner-panel" hidden style="margin-top:8px;padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;">
+              <strong style="font-size:13px;">🛡️ จัดการสมาชิกทีม (ผู้รับผิดชอบสาขา)</strong>
+              <div class="muted" style="margin:2px 0 6px;">ออกรหัสเฉพาะคนให้ผู้ช่วย เพื่อถอนหรือเปลี่ยนสิทธิ์รายคนได้โดยไม่กระทบเพื่อนคนอื่น</div>
+              <label for="team-member-label">ชื่อผู้ช่วยที่จะเชิญ</label>
+              <input id="team-member-label" maxlength="80" placeholder="เช่น นาย ข (ผู้ช่วยสำรวจ)" />
+              <label for="team-member-expiry">อายุรหัสเชิญ (ไม่บังคับ)</label>
+              <select id="team-member-expiry">
+                <option value="">ไม่มีกำหนดหมดอายุ</option>
+                <option value="24">24 ชั่วโมง</option>
+                <option value="168">7 วัน</option>
+                <option value="720">30 วัน</option>
+              </select>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+                <button type="button" class="btn btn-sm" id="btn-team-invite-member">➕ สร้างรหัสเชิญผู้ช่วย</button>
+                <button type="button" class="btn btn-sec btn-sm" id="btn-team-refresh-members">🔄 โหลดรายชื่อสมาชิก</button>
+              </div>
+              <div id="team-members-list" style="margin-top:8px;"></div>
+            </div>
+            <label for="team-invite">รหัสเข้าทีม (วางรหัสที่เพื่อนส่งมา หรือคัดลอกส่งทาง LINE)</label>
+            <textarea id="team-invite" rows="3" autocomplete="off" spellcheck="false"></textarea>
+            <button type="button" class="btn btn-sec" id="btn-team-join">เข้าทีมจากรหัส</button>
+            <button type="button" class="btn btn-sec" id="btn-team-share">ส่งรหัสเข้าทีมให้เพื่อน</button>
+            <button type="button" class="btn btn-sec" id="btn-team-leave" hidden>ออกจากทีม / หยุดเชื่อมต่อ</button>
+          </details>
+          <div id="team-live-status" class="muted" role="status" aria-live="polite"></div>
+          <button type="button" class="btn btn-sec" id="btn-team-reset-queue" hidden>ตรวจและล้างคิวทีมที่ค้าง</button>
+          <div id="gps-status" class="muted" style="margin-top:8px;">กดปุ่ม GPS เพื่อแสดงตำแหน่งคุณบนแผนที่และเรียงถนนใกล้ตัว</div>
+        </div>
 
         <div class="card">
-          <strong style="font-size:13.5px;">☁️ สำรองอัตโนมัติขึ้น Google Drive ของฉัน</strong>
+          <strong style="font-size:13.5px;">☁️ 3. สำรองงานขึ้น Google Drive (กันมือถือหาย/เสีย)</strong>
+          <div class="muted" style="font-size:11.5px;margin:3px 0 4px;">เก็บสำรองไว้ใน Google Drive ส่วนตัว เพื่อใช้กู้คืนเมื่อเปลี่ยนเครื่อง (ไม่ใช่การส่งงานให้ PC)</div>
           <div id="gdrive-status-text" class="muted" style="margin:4px 0 6px;">ยังไม่ได้เชื่อมต่อ (ทางเลือกเสริม · ใช้ Drive ส่วนตัวของเจ้าหน้าที่)</div>
           <label style="margin:0 0 8px;display:flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px;">
-            <input type="checkbox" id="gdrive-auto-photos" checked style="width:18px;height:18px;margin:0;" /> ซิงก์ภาพอัตโนมัติตอนแผนที่ว่าง
+            <input type="checkbox" id="gdrive-auto-photos" checked style="width:18px;height:18px;margin:0;" /> สำรองภาพขึ้น Drive อัตโนมัติตอนแผนที่ว่าง
           </label>
           <div class="row" style="gap:6px;">
             <button type="button" class="btn btn-sm" id="btn-gdrive-connect">☁️ เชื่อมต่อ Google Drive</button>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-sync" hidden>🔄 ซิงก์ทันที</button>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-restore">📥 กู้คืนจาก Drive</button>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-sync" hidden>🔄 สำรองขึ้น Drive ตอนนี้</button>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-restore">📥 กู้คืนงานจาก Drive</button>
             <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-disconnect" hidden>ตัดการเชื่อมต่อ</button>
           </div>
         </div>
         <div class="card">
-          <strong style="font-size:13.5px;">🛡️ สำรอง / กู้คืนข้อมูลและภาพทั้งหมด</strong>
-          <div class="muted">ZIP มีข้อมูล JSON ชุดงาน และไฟล์ภาพต้นฉบับแยกกันภายใน · เก็บ ZIP ให้ครบทุกชุดก่อนล้างข้อมูลเบราว์เซอร์</div>
-          <div id="backup-status-text" class="muted" style="margin:4px 0 8px;">เก็บออกนอกเบราว์เซอร์ กันล้างประวัติหรือมือถือเสีย</div>
+          <strong style="font-size:13.5px;">💾 4. สำรอง / กู้คืนไฟล์ไว้ในมือถือ (ไม่ต้องใช้เน็ต)</strong>
+          <div class="muted" style="font-size:11.5px;">เซฟงานและภาพทั้งหมดเป็นไฟล์ ZIP เก็บไว้ในเครื่องหรือส่งเก็บใน LINE/Drive ไว้กู้คืนภายหลัง (ไม่ใช่ไฟล์ส่งให้ PC)</div>
+          <div id="backup-status-text" class="muted" style="margin:4px 0 8px;">เก็บไว้นอกแอป กันเผลอล้างประวัติหรือมือถือเสีย</div>
           <div id="field-capacity-warning" class="warn-box" role="status" hidden></div>
           <div class="row" style="gap:6px;">
-            <button type="button" class="btn btn-sec btn-sm" id="btn-backup-dl">💾 เซฟลงเครื่อง (ZIP + ภาพ)</button>
-            <button type="button" class="btn btn-sm" id="btn-backup-share">📤 เตรียม ZIP สำหรับแชร์</button>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-restore-json">📥 กู้คืน ZIP / JSON เดิม</button>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-restore-photos">🖼️ กู้คืนภาพจากเครื่อง (Downloads)</button>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-backup-dl">💾 เซฟไฟล์สำรองลงมือถือ (ZIP + ภาพ)</button>
+            <button type="button" class="btn btn-sm" id="btn-backup-share">📤 แชร์ไฟล์สำรองไป LINE / Drive</button>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-restore-json">📥 กู้คืนงานจากไฟล์สำรอง ZIP</button>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-restore-photos">🖼️ กู้คืนเฉพาะภาพจากโฟลเดอร์เครื่อง</button>
             <input type="file" id="restore-results-input" accept=".zip,.json,.txt,application/zip,application/json,text/plain" multiple hidden />
             <input type="file" id="restore-photos-input" accept="image/jpeg,image/png,image/webp" multiple hidden />
           </div>
@@ -308,8 +316,8 @@
           <div id="local-backup-files" class="row" hidden></div>
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
-        <details class="card" id="photo-storage-details"><summary>พื้นที่เก็บภาพและประวัติส่งออก</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v213</div>
+        <details class="card" id="photo-storage-details"><summary>📊 ดูพื้นที่เก็บภาพและประวัติการส่งงาน</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v214</div>
       </nav>
     </details>
     </div>
@@ -339,12 +347,12 @@
   </section>
   <!-- Pack Loader (shown if no embedded pack or user wants to load a new branch pack) -->
   <section class="card" id="pack-loader-card" hidden>
-    <strong>📦 โหลดไฟล์ข้อมูลสาขา (.json)</strong>
-    <p class="muted">JSON สาขาเดิมจะอัปเดตข้อมูลอ้างอิงหรือเพิ่มหน่วยโดยรักษาผลสำรวจ ภาพ และประวัติเดิม หากเปลี่ยนแนวเขต ตัดหน่วยเดิมออก หรือรหัสไม่ตรง ระบบจะหยุดให้ตรวจสอบก่อน การเปลี่ยนสำนักงานเป็นการแทนที่งานทั้งหมดหลังยืนยัน โดยไม่มีการสำรองก่อนนำเข้า</p>
-    <p class="muted">เลือก 1 ไฟล์ หรือเลือกไฟล์ชุดหน่วยและชุดแปลงพร้อมกัน 2 ไฟล์ในครั้งเดียว (<code>field-pack-*.json</code> ที่ส่งออกจากระบบหลักบนคอมพิวเตอร์)</p>
+    <strong>📂 นำเข้าชุดงานสำรวจจากเครื่อง PC / เริ่มงานใหม่</strong>
+    <p class="muted" style="margin:6px 0;">เลือกไฟล์ชุดงาน (<code>field-pack-*.json</code> หรือ <code>sales-pack-*.json</code>) ที่ส่งออกมาจากเครื่อง PC — เลือกพร้อมกัน 2 ไฟล์ได้</p>
+    <p class="muted" style="margin:4px 0 8px;font-size:12px;">• <strong>ไฟล์สาขาเดิม:</strong> อัปเดตข้อมูลและเก็บผลสำรวจ/ภาพเดิมไว้ครบ<br>• <strong>ไฟล์สาขาใหม่ หรือกดปุ่มล้างข้อมูลด้านล่าง:</strong> ล้างงานและภาพเดิมทั้งหมดเพื่อเริ่มงานใหม่ (ระบบจะถามยืนยันก่อนทุกครั้ง ไม่มีสำรองอัตโนมัติ)</p>
     <input type="file" id="pack-file-input" multiple aria-label="โหลดชุดหน่วยและแปลง เลือกได้พร้อมกันสองไฟล์" accept=".json,.gz,application/json,application/gzip" />
-    <div class="row" style="margin:8px 0"><button type="button" class="btn btn-sec" id="btn-fresh-drive-restore">☁️ กู้คืนชุดงานจาก Google Drive</button><button type="button" class="btn btn-sec" id="btn-fresh-zip-restore">📥 กู้คืน ZIP สำรอง</button></div><p class="muted">ชุดสำรองครบรุ่นใหม่ไม่ต้องนำเข้า JSON ต้นฉบับก่อนกู้คืน</p><div id="fresh-drive-status" role="status" class="muted"></div>
-    <button type="button" class="btn btn-sec btn-sm" id="btn-clear-mobile">ล้างข้อมูลชุดปัจจุบันบนมือถือ</button>
+    <div class="row" style="margin:8px 0"><button type="button" class="btn btn-sec" id="btn-fresh-drive-restore">☁️ กู้คืนงานเดิมจาก Google Drive</button><button type="button" class="btn btn-sec" id="btn-fresh-zip-restore">📥 กู้คืนงานเดิมจากไฟล์สำรอง (ZIP)</button></div><p class="muted">หากมีไฟล์สำรองครบรุ่นใหม่ สามารถกู้คืนได้ทันทีโดยไม่ต้องหาไฟล์ชุดงานต้นฉบับ</p><div id="fresh-drive-status" role="status" class="muted"></div>
+    <button type="button" class="btn btn-sec btn-sm" id="btn-clear-mobile">🗑️ ล้างข้อมูลทั้งหมดในมือถือ เพื่อเริ่มงานใหม่ (ไม่สำรองอัตโนมัติ)</button>
   </section>
 
   <!-- Main List View -->
@@ -363,12 +371,17 @@
         <button type="button" class="btn btn-sec btn-sm" id="btn-backup-later" style="width:100%;margin:0;">ไว้ทีหลัง</button>
       </div>
     </div>
+    <div id="discovery-history-notice" class="card" hidden role="status" style="border:2px solid #d97706;background:#fffbeb;">
+      <div style="font-weight:700;font-size:14px;color:#92400e;margin-bottom:4px;">⚠️ ยังตรวจสอบประวัติรายการพบใหม่เดิมได้ไม่ครบ</div>
+      <div style="font-size:13px;color:#78350f;line-height:1.45;margin-bottom:8px;">ระบบยังยืนยันไม่ได้ว่ารายการพบใหม่จากรุ่นก่อนมีครบทั้งหมด หากต้องการตรวจสอบข้อมูลย้อนหลัง กรุณาเปรียบเทียบกับไฟล์สำรองเดิมที่ตรวจสอบแล้ว (ข้อมูลใหม่ที่บันทึกตอนนี้ยังใช้งานและสำรองได้ตามปกติ)</div>
+      <button type="button" class="btn btn-sec btn-sm" id="btn-dismiss-disc-history" style="margin:0;">รับทราบ</button>
+    </div>
     <div id="reviewer-prompt-card" class="card" hidden style="border:2px solid #0f766e;background:#f0fdfa;">
-      <div style="font-weight:700;font-size:14px;color:#0f4c3a;margin-bottom:4px;">👤 กรุณาระบุชื่อผู้สำรวจ (สำหรับไฟล์ JSON ใหม่นี้)</div>
-      <div class="muted" style="margin-bottom:6px;">กรอกครั้งเดียวจะจำไว้ตลอด ไม่ถามซ้ำจนกว่าจะอัปโหลดไฟล์ JSON ใหม่ (แก้ไขภายหลังได้ใน ☰ เมนู)</div>
+      <div style="font-weight:700;font-size:14px;color:#0f4c3a;margin-bottom:4px;">👤 กรุณาระบุชื่อผู้สำรวจ (สำหรับชุดงานใหม่นี้)</div>
+      <div class="muted" style="margin-bottom:6px;">กรอกครั้งเดียวระบบจะจำไว้ให้ ไม่ถามซ้ำจนกว่าจะโหลดชุดงานใหม่ (แก้ไขภายหลังได้ใน ☰ เมนู)</div>
       <div class="row">
         <input id="in-reviewer-prompt" placeholder="เช่น นายสมชาย" style="flex:1;margin:0;" />
-        <button type="button" class="btn btn-sm" id="btn-reviewer-confirm" style="flex:0 0 auto;">✓ ยืนยัน</button>
+        <button type="button" class="btn btn-sm" id="btn-reviewer-confirm" style="flex:0 0 auto;">✓ บันทึกชื่อ</button>
       </div>
     </div>
     <!-- Interactive Satellite + Road Overview Map -->
@@ -2613,7 +2626,7 @@
     for(var fi=0;fi<files.length;fi++){
       var entries=await tools.unzip(files[fi]);
       var survey=entries.get('survey.json');
-      if(!survey)throw Error('ไม่พบ survey.json ใน ZIP');
+      if(!survey)throw Error('ไม่พบข้อมูลหลักในไฟล์สำรอง ZIP');
       var manifest=JSON.parse(await (await survey.verify()).text());
       var bundle=manifest.bundle || {}, index=bundle.part-1;
       if(bundle.id!==targetPlan.sessionId || bundle.total!==targetPlan.parts.length ||
@@ -3459,7 +3472,7 @@
       }
     } else if (index === 0) manifest.data = plan.data;
     const manifestBlob = new Blob([JSON.stringify(manifest)],{type:'application/json'});
-    if (manifestBlob.size > tools.MAX_PHOTO) throw Error('ข้อมูล JSON ในชุดสำรองใหญ่เกิน 25 MiB ที่รองรับ');
+    if (manifestBlob.size > tools.MAX_PHOTO) throw Error('ข้อมูลหลักในไฟล์สำรองใหญ่เกิน 25 MB ที่รองรับ');
     entries.unshift({path:'survey.json', blob:manifestBlob});
     return tools.zip(entries);
   }
@@ -3472,7 +3485,7 @@
       const entries = await tools.unzip(file);
       if (options.phase) options.phase('opened', fileIndex + 1, files.length);
       const surveyEntry = entries.get('survey.json');
-      if (!surveyEntry) throw Error('ไม่พบไฟล์ survey.json ใน ZIP สำรอง');
+      if (!surveyEntry) throw Error('ไม่พบข้อมูลหลักในไฟล์สำรอง ZIP');
       const manifest = JSON.parse(await (await surveyEntry.verify()).text());
       if (options.phase) options.phase('manifest', fileIndex + 1, files.length);
       if (!((manifest.format === format && manifest.schemaVersion === 2) ||
@@ -3486,10 +3499,10 @@
             (manifest.part <= manifest.dataParts && (!Number.isInteger(manifest.dataPartBytes) || manifest.dataPartBytes < 1 ||
               manifest.dataPartBytes > dataChunkBytes || !/^[a-f0-9]{64}$/.test(manifest.dataPartHash || ''))) ||
             (manifest.part > manifest.dataParts && (manifest.dataPartBytes !== undefined || manifest.dataPartHash !== undefined)))
-          throw Error('บัญชีข้อมูล JSON แบบหลายชุดไม่ถูกต้อง');
+          throw Error('บัญชีรายการของไฟล์สำรองแบบหลายไฟล์ไม่ถูกต้อง');
       } else if (manifest.data !== undefined) {
         validateData(manifest.data);
-        if (await hashJson(manifest.data) !== manifest.dataHash) throw Error('ข้อมูล JSON ใน ZIP เสีย');
+        if (await hashJson(manifest.data) !== manifest.dataHash) throw Error('ข้อมูลหลักในไฟล์สำรอง ZIP เสียหายหรือไม่ครบ');
         if (manifest.part === 1 || !dataManifest) dataManifest = manifest;
       } else if (manifest.part === 1) {
         throw Error('ไม่พบข้อมูลหลักใน ZIP ชุดที่ 1');
@@ -3511,15 +3524,15 @@
       for (const {manifest,entries} of parsedParts) {
         if (manifest.part > first.dataParts) continue;
         const entry=entries.get('snapshot.bin');
-        if (!entry || entry.blob.size !== manifest.dataPartBytes) throw Error('ข้อมูล JSON ใน ZIP ขาดหรือขนาดผิด');
+        if (!entry || entry.blob.size !== manifest.dataPartBytes) throw Error('ข้อมูลหลักในไฟล์สำรอง ZIP ขาดหรือขนาดไม่ตรง');
         const blob=await entry.verify();
-        if (await tools.sha(blob) !== manifest.dataPartHash) throw Error('ข้อมูล JSON ใน ZIP เสีย');
+        if (await tools.sha(blob) !== manifest.dataPartHash) throw Error('ข้อมูลหลักในไฟล์สำรอง ZIP เสียหาย');
         chunks.push(blob);
       }
       const complete=new Blob(chunks);
-      if (complete.size !== first.dataBytes || await tools.sha(complete) !== first.dataHash) throw Error('ข้อมูล JSON ใน ZIP ไม่ครบหรือ hash ไม่ตรง');
+      if (complete.size !== first.dataBytes || await tools.sha(complete) !== first.dataHash) throw Error('ข้อมูลในไฟล์สำรอง ZIP ไม่ครบหรือไม่ตรงกับต้นฉบับ');
       try { data=JSON.parse(await complete.text()); }
-      catch { throw Error('ข้อมูล JSON ใน ZIP อ่านไม่ได้'); }
+      catch { throw Error('ไม่สามารถอ่านข้อมูลในไฟล์สำรอง ZIP ได้'); }
     } else {
       if (!dataManifest || !dataManifest.data) throw Error('ไม่พบข้อมูลหลักใน ZIP ชุดที่ 1');
       data=dataManifest.data;
@@ -5826,7 +5839,7 @@
       legacyReconcileFailures[scopeKey] = e;
       if (!legacyReconcileWarned) {
         legacyReconcileWarned = true;
-        alert('ตรวจข้อมูลที่แอปรุ่นเก่าเขียนหลังย้ายไป IndexedDB ไม่สำเร็จ: ' + (e.message || '') + '\nระบบหยุดสำรองและส่งออกจนกว่าจะตรวจข้อมูลนี้');
+        alert('ตรวจสอบข้อมูลจากแอปรุ่นก่อนไม่สำเร็จ: ' + (e.message || '') + '\nระบบพักการสำรองและส่งออกไว้ก่อนเพื่อป้องกันข้อมูลคลาดเคลื่อน กรุณาลองใหม่อีกครั้ง');
       }
     }
   }
@@ -5861,7 +5874,7 @@
         snapshot.aliases.every(function (entry) { return entry[0] === legacySurveyBucketKey(targetPack) || entry[1] === null; });
       var current = await recordStore.readScopeSurveys(scopeKey);
       var currentDiscs = await recordStore.readScopeDiscoveries(scopeKey);
-      if (!current || !currentDiscs) throw Error('อ่าน IndexedDB เพื่อเทียบข้อมูลรุ่นเก่าไม่ได้');
+      if (!current || !currentDiscs) throw Error('เปิดข้อมูลในเครื่องเพื่อเทียบกับข้อมูลรุ่นก่อนไม่ได้');
       var newer = [], discNewer = [];
       Object.keys(legacy).forEach(function (id) {
         var rec = legacy[id];
@@ -5886,13 +5899,13 @@
       if (pack !== targetPack) throw Error('ชุดงานเปลี่ยนระหว่างตรวจข้อมูลรุ่นเก่า กรุณาตรวจใหม่');
       var missingFromLegacy = baseline ? Object.keys(baseline.surveyHashes || {}).filter(function (id) { return !Object.prototype.hasOwnProperty.call(surveyHashes, id); })
         .concat(Object.keys(baseline.discHashes || {}).filter(function (id) { return !Object.prototype.hasOwnProperty.call(discHashes, id); })) : [];
-      if (missingFromLegacy.length && !window.confirm('ข้อมูลรุ่นเก่ามีรายการหายหรือลบ ' + missingFromLegacy.length + ' รายการ ระบบจะไม่ลบ IndexedDB ตาม ต้องการเก็บข้อมูลหลักเดิมและตรวจต่อหรือไม่?')) {
+      if (missingFromLegacy.length && !window.confirm('ข้อมูลจากรุ่นก่อนมีรายการหายไป ' + missingFromLegacy.length + ' รายการ ระบบจะไม่ลบข้อมูลหลักในเครื่องตาม ต้องการเก็บข้อมูลหลักเดิมไว้และตรวจต่อหรือไม่?')) {
         throw Error('ยังมีรายการลบจากรุ่นเก่ารอการตรวจสอบ');
       }
       if ((newer.length || discNewer.length) && !window.confirm(
-        'พบข้อมูลจากแท็บ/แอปรุ่นเก่าหลังย้ายไป IndexedDB: ผลสำรวจ ' + newer.length +
+        'พบข้อมูลที่บันทึกค้างจากหน้าจอรุ่นก่อน: ผลสำรวจ ' + newer.length +
         ' รายการ และรายการพบใหม่ ' + discNewer.length +
-        ' รายการ ต้องการนำเข้าหรือไม่? รายการรหัสเดียวกันอาจถูกแทนที่แม้เวลาเก่ากว่า (นาฬิกาอุปกรณ์อาจต่างกัน) ระบบตรวจฐานเดิมอีกครั้งและไม่ลบข้อมูลอื่นอัตโนมัติ'
+        ' รายการ ต้องการนำมารวมเข้าชุดปัจจุบันหรือไม่? (รายการรหัสเดียวกันอาจถูกแทนที่ ระบบจะไม่ลบข้อมูลอื่นโดยอัตโนมัติ)'
       )) throw Error('ยังมีข้อมูลจากแอปรุ่นเก่ารอให้ตัดสินใจนำเข้า');
       var scope = { province: targetPack.province || '', branch: targetPack.branch || '', scopeKey: scopeKey };
       var packIdx = buildPackEntityKindIndex(targetPack, targetCompanion);
@@ -5904,7 +5917,7 @@
         var res = await recordStore.putSurveyRecord(scope, kind, id, rec, {
           expectedPreviousJson: JSON.stringify(current[id] || null)
         });
-        if (!res || !res.ok) throw Error('ข้อมูลจากแท็บเก่าชนกับข้อมูลล่าสุดใน IndexedDB: ' + id);
+        if (!res || !res.ok) throw Error('ข้อมูลจากหน้าจอรุ่นก่อนชนกับข้อมูลล่าสุดในเครื่อง (รายการ ' + id + ')');
         imported++;
       }
       if (discNewer.length) {
@@ -5932,7 +5945,7 @@
         }
         if (!legacyReconcileWarned) {
           legacyReconcileWarned = true;
-          alert('นำข้อมูลจากแท็บ/แอปรุ่นเก่าเข้า IndexedDB แล้ว: ผลสำรวจ ' + imported + ' · รายการพบใหม่ ' + discNewer.length + ' กรุณาปิดแท็บรุ่นเก่า');
+          alert('นำข้อมูลจากหน้าจอรุ่นก่อนมารวมเรียบร้อยแล้ว (ผลสำรวจ ' + imported + ' รายการ · รายการพบใหม่ ' + discNewer.length + ' รายการ) กรุณาปิดหน้าจอรุ่นเก่าที่เปิดค้างไว้');
         }
       }
     } finally {
@@ -5964,15 +5977,15 @@
       idbMigratedScopes[scopeKey] = true;
       if (!hydrateFailureKeys['read:' + scopeKey]) {
         hydrateFailureKeys['read:' + scopeKey] = true;
-        alert('อ่านข้อมูลสำรวจใน IndexedDB ไม่ได้: ' + (readErr && readErr.message ? readErr.message : '') +
-          '\nระบบหยุดบันทึก/สำรอง/ส่งออกชุดนี้เพื่อป้องกันข้อมูลถูกทับ กรุณากู้คืนจาก ZIP ที่ตรวจครบ');
+        alert('อ่านข้อมูลสำรวจในเครื่องไม่ได้: ' + (readErr && readErr.message ? readErr.message : '') +
+          '\nระบบหยุดการบันทึก สำรอง และส่งออกชั่วคราวเพื่อป้องกันข้อมูลถูกทับ กรุณากู้คืนจากไฟล์สำรอง ZIP ที่ตรวจสอบแล้ว');
       }
       if (pack === p) renderList();
       return false;
     }
     if (idbSurveys === null) {
       // Fence says migrated but the record store is gone: never substitute stale localStorage.
-      surveyReadFailure = Error('IndexedDB ของชุดนี้เปิดไม่ได้หรือถูกลบ ระบบจะไม่ใช้ข้อมูล localStorage รุ่นก่อน Migration แทน กรุณากู้คืนจาก ZIP ที่ตรวจครบ');
+      surveyReadFailure = Error('ไม่สามารถเปิดที่เก็บข้อมูลในเครื่องของชุดงานนี้ได้ (อาจถูกล้างข้อมูล) ระบบจะไม่นำข้อมูลชั่วคราวรุ่นก่อนมาแสดงแทน กรุณากู้คืนจากไฟล์สำรอง ZIP ที่ตรวจสอบแล้ว');
       if (!hydrateFailureKeys['gone:' + scopeKey]) {
         hydrateFailureKeys['gone:' + scopeKey] = true;
         alert(surveyReadFailure.message);
@@ -5985,9 +5998,21 @@
     if (integrityMeta && integrityMeta.status === 'migrated_v3') {
       recordStore.writeFence(scopeKey, integrityMeta.revision, integrityMeta.cutoverAt);
     }
-    if (integrityMeta && (integrityMeta.discoveryHistoryUnverified || integrityMeta.discoveryCountVerified !== true) && !hydrateFailureKeys['history:' + scopeKey]) {
-      hydrateFailureKeys['history:' + scopeKey] = true;
-      alert('ชุดงานนี้มีประวัติรายการพบใหม่จากรุ่นเดิมที่ยังยืนยันจำนวนย้อนหลังไม่ได้ การสำรองหรือกู้คืนข้อมูลปัจจุบันไม่ได้ยืนยันว่าประวัติเดิมครบ กรุณาเทียบกับ ZIP ที่ตรวจสอบแล้วก่อนรับรองความครบถ้วน');
+    if (integrityMeta && (integrityMeta.discoveryHistoryUnverified || integrityMeta.discoveryCountVerified !== true)) {
+      var ackKey = 'road_disc_hist_ack_' + scopeKey + '_' + String(integrityMeta.revision || 0);
+      var acked = false;
+      try { acked = localStorage.getItem(ackKey) === '1'; } catch (e) {}
+      var noticeEl = $('discovery-history-notice');
+      var dismissBtn = $('btn-dismiss-disc-history');
+      if (noticeEl) {
+        noticeEl.hidden = acked;
+        if (dismissBtn) dismissBtn.onclick = function () {
+          try { localStorage.setItem(ackKey, '1'); } catch (e) {}
+          noticeEl.hidden = true;
+        };
+      }
+    } else if ($('discovery-history-notice')) {
+      $('discovery-history-notice').hidden = true;
     }
     idbMigratedScopes[scopeKey] = true;
     hydrateFailureKeys['read:' + scopeKey] = false;
@@ -6061,7 +6086,7 @@
         surveyReadFailure = e;
         if (!hydrateFailureKeys['migrate:' + scopeKey]) {
           hydrateFailureKeys['migrate:' + scopeKey] = true;
-          alert('ย้ายข้อมูลไปยัง IndexedDB ไม่สำเร็จ: ' + (e && e.message ? e.message : '') + '\nระบบจะไม่แสดงข้อมูลเดิมจาก localStorage แทน กรุณากู้คืนจาก ZIP ที่ตรวจครบ');
+          alert('ย้ายข้อมูลเข้าระบบจัดเก็บใหม่ไม่สำเร็จ: ' + (e && e.message ? e.message : '') + '\nระบบจะไม่นำข้อมูลชั่วคราวรุ่นก่อนมาแสดงแทน กรุณากู้คืนจากไฟล์สำรอง ZIP ที่ตรวจสอบแล้ว');
         }
       }
     }
@@ -6086,7 +6111,7 @@
         var fromIdb = await recordStore.readScopeSurveys(scopeKey, options);
         if (fromIdb !== null) return fromIdb;
         // Cutover has happened: stale localStorage is not an acceptable substitute.
-        throw Error('IndexedDB ของชุดนี้เปิดไม่ได้หรือถูกลบ ระบบจะไม่ใช้ข้อมูล localStorage รุ่นก่อน Migration แทน กรุณากู้คืนจาก ZIP ที่ตรวจครบ');
+        throw Error('ไม่สามารถเปิดที่เก็บข้อมูลในเครื่องของชุดงานนี้ได้ ระบบจะไม่นำข้อมูลชั่วคราวรุ่นก่อนมาแสดงแทน กรุณากู้คืนจากไฟล์สำรอง ZIP ที่ตรวจสอบแล้ว');
       }
       recordStore.assertNoPendingDrafts(scopeKey);
     }
@@ -6107,7 +6132,7 @@
         recordStore.assertNoPendingDrafts(scopeKey);
         var fromIdb = await recordStore.readScopeDiscoveries(scopeKey, options);
         if (fromIdb !== null) return fromIdb;
-        throw Error('รายการพบใหม่ใน IndexedDB เปิดไม่ได้หรือถูกลบ กรุณากู้คืนจาก ZIP ที่ตรวจครบ');
+        throw Error('ไม่สามารถเปิดข้อมูลรายการพบใหม่ในเครื่องได้ กรุณากู้คืนจากไฟล์สำรอง ZIP ที่ตรวจสอบแล้ว');
       }
       recordStore.assertNoPendingDrafts(scopeKey);
     }
@@ -6518,7 +6543,7 @@
         var oldAt = Date.parse(old.exportedAt || ''), nextAt = Date.parse(next.exportedAt || '');
         if (old.packId !== next.packId && Number.isFinite(oldAt) && Number.isFinite(nextAt) && nextAt < oldAt)
           throw Error('ไฟล์ชุดงานเก่ากว่าที่เปิดอยู่ กรุณาใช้ไฟล์ล่าสุดจาก PC');
-        if (old.packId === next.packId && recordStore.canonicalJson(allUnitsInPack(old)) !== recordStore.canonicalJson(allUnitsInPack(next))) throw Error('รหัสไฟล์ชุดงานเดิมถูกใช้ซ้ำกับข้อมูลคนละฉบับ กรุณาส่งออก JSON ใหม่จาก PC');
+        if (old.packId === next.packId && recordStore.canonicalJson(allUnitsInPack(old)) !== recordStore.canonicalJson(allUnitsInPack(next))) throw Error('ไฟล์ชุดงานนี้มีรหัสซ้ำกับชุดเดิมแต่เนื้อหาต่างกัน กรุณาส่งออกไฟล์ชุดงานใหม่จากเครื่อง PC');
         var nextById = new Map(allUnitsInPack(next).map(function(u) { return [String(u.id), u]; }));
         var oldKinds = buildPackEntityKindIndex(old, null), newKinds = buildPackEntityKindIndex(next, null);
         var removed = [], changed = [];
@@ -10093,7 +10118,7 @@
       (skippedNewer ? ' · คงงานในเครื่องที่ใหม่กว่า ' + skippedNewer + ' รายการ' : '') +
       (unmatched ? ' · ข้ามรายการที่ไม่ตรงชุดงานหรือรุ่นแนวเขต ' + unmatched + ' รายการ' : '') +
       (corruptKeys.length ? ' · แทนที่ระเบียนที่อ่านไม่ได้ ' + corruptKeys.length + ' รายการ' : '') +
-      ' (บันทึกลง IndexedDB และตรวจอ่านกลับครบแล้ว)');
+      ' (บันทึกข้อมูลและตรวจสอบความถูกต้องเรียบร้อยแล้ว)');
     return { restored: restored, restoredDiscoveries: restoredDiscs, skippedNewer: skippedNewer, unmatched: unmatched, corruptReplaced: corruptKeys.length };
   }
   if ($('btn-backup-dl')) $('btn-backup-dl').onclick = function () { return downloadBackupJson(); };
@@ -10212,7 +10237,7 @@
     var reader = new FileReader();
     reader.onload = function () {
       Promise.resolve(restoreBackupJsonText(reader.result)).catch(function (e) {
-        alert('กู้คืน JSON ไม่สำเร็จ: ' + (e && e.message ? e.message : 'เกิดข้อผิดพลาดไม่ทราบสาเหตุ'));
+        alert('กู้คืนข้อมูลไม่สำเร็จ: ' + (e && e.message ? e.message : 'เกิดข้อผิดพลาดไม่ทราบสาเหตุ กรุณาลองใหม่อีกครั้ง'));
       });
     };
     reader.onerror = function () { alert('อ่านไฟล์สำรองไม่สำเร็จ'); };
@@ -10855,7 +10880,7 @@
     var rootId = await ensureGdriveFolder('RoadSurvey_Backup', null, account);
     var branchId = await ensureGdriveFolder(String(branch), rootId, account);
     var device = getDeviceId();
-    if (device === 'dev-local') throw new Error('ระบุเครื่องนี้ไม่ได้ ระบบยังไม่เขียนทับ JSON บน Drive');
+    if (device === 'dev-local') throw new Error('ยังระบุเครื่องนี้ไม่ได้ ระบบจึงยังไม่เขียนทับข้อมูลบน Google Drive เพื่อความปลอดภัย');
     var fileName = 'survey-backup-' + branch + '-' + device + '.json';
     var jsonCacheKey = (account || '') + '/' + branchId + '/' + fileName;
     var cachedFileId = (typeof gdriveJsonFileCache === 'object' && gdriveJsonFileCache) ? gdriveJsonFileCache[jsonCacheKey] : '';
@@ -11171,7 +11196,7 @@
         await reconcileDeletedDrivePhotos(account);
         if (pack !== syncPack || gdriveAccountId !== account) throw new Error('ชุดงานหรือบัญชี Drive เปลี่ยนระหว่างสำรอง กรุณาเริ่มใหม่');
         if (gdriveJsonDirty) {
-          if (typeof setActiveJob === 'function') setActiveJob('☁️ กำลังซิงก์ข้อมูลผลสำรวจ (.json) ขึ้น Drive…');
+          if (typeof setActiveJob === 'function') setActiveJob('☁️ กำลังสำรองข้อมูลผลสำรวจขึ้น Google Drive…');
           await syncJsonToGdrive(account);
         }
         var queue = await pendingDrivePhotos(syncPack, account);
@@ -11190,7 +11215,7 @@
         }
         // Publish the receipts from this pass in the JSON so recovery can find the uploaded photos.
         if (gdriveJsonDirty || uploadedAny || st.uploaded) {
-          var jMsg = '☁️ กำลังซิงก์ข้อมูลผลสำรวจ (.json)…';
+          var jMsg = '☁️ กำลังสำรองข้อมูลผลสำรวจขึ้น Google Drive…';
           setGdriveStatus(jMsg);
           if (typeof setActiveJob === 'function') setActiveJob(jMsg);
           await syncJsonToGdrive(account);
@@ -11208,7 +11233,7 @@
       } else if (!isMapIdleForPhotoSync()) {
         return;
       } else if (gdriveJsonDirty) {
-        setGdriveStatus('☁️ กำลังซิงก์ข้อมูลผลสำรวจ (.json)…');
+        setGdriveStatus('☁️ กำลังสำรองข้อมูลผลสำรวจขึ้น Google Drive…');
         var sentJson = await syncJsonToGdrive(account);
         if (!sentJson && gdriveAutoPhotos && gdrivePhotosPending > 0 && isMapIdleForPhotoSync()) {
           // The complete-manifest gate deliberately leaves JSON dirty while
@@ -12479,7 +12504,7 @@
         try { savedState = JSON.parse(localStorage.getItem(PACK_STATE_KEY) || 'null'); } catch(e) { throw Error('สถานะชุดงานเดิมอ่านไม่ได้ กรุณาตรวจข้อมูลก่อนนำเข้า'); }
         if (savedState && savedState.mode === 'manual') throw Error('ชุดงานเดิมยังเปิดไม่สำเร็จ กรุณาเปิดแอปใหม่หรือกู้คืนก่อน ไม่ล้างข้อมูลเดิม');
       }
-      if (!window.confirm('นำเข้า JSON ชุดงานใหม่ใช่หรือไม่?\n\nชุดงาน ผลสำรวจ และภาพเดิมทั้งหมดในแอปมือถือนี้จะถูกลบถาวรและแทนที่ด้วยไฟล์ที่เลือก โดยไม่มีการสำรองก่อนนำเข้า\nระบบสำรอง/กู้คืนและไฟล์บน Drive ยังคงเดิม\n\nกด “ตกลง” เพื่อนำเข้า หรือ “ยกเลิก” เพื่อเก็บข้อมูลเดิมไว้')) return;
+      if (!window.confirm('นำเข้าชุดงานใหม่แทนที่ชุดเดิมใช่หรือไม่?\n\nชุดงาน ผลสำรวจ และภาพถ่ายเดิมทั้งหมดในแอปนี้จะถูกลบถาวรโดยไม่มีการสำรองก่อนนำเข้า (ไฟล์สำรองที่เก็บไว้ในเครื่องหรือ Google Drive จะยังอยู่เดิม)\n\nหากต้องการเก็บข้อมูลเดิมไว้ ให้กด “ยกเลิก”')) return;
       await replaceImportedPacks(selected, other, false);
       refreshPhotoCounts(function() { renderList(); });
       if ($('reviewer-prompt-card')) {
@@ -13444,7 +13469,7 @@
         discQueuedRecord = null;
         if (!ok) discNeedsSave = true;
         if (!quiet || !ok) {
-          $('disc-save-msg').textContent = ok ? (ready ? '✓ บันทึกเสร็จหน้างานแล้ว' : '✓ บันทึกร่างแล้ว') : '✕ ยังบันทึกลง IndexedDB ไม่สำเร็จ ร่างยังอยู่ กรุณาตรวจและบันทึกใหม่';
+          $('disc-save-msg').textContent = ok ? (ready ? '✓ บันทึกเสร็จหน้างานแล้ว' : '✓ บันทึกร่างแล้ว') : '✕ ยังบันทึกข้อมูลในเครื่องไม่สำเร็จ (ร่างยังอยู่ กรุณาลองบันทึกอีกครั้ง)';
           $('disc-save-msg').hidden = false;
         }
       }
