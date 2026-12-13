@@ -281,7 +281,7 @@
             <button type="button" class="btn btn-sec" id="btn-team-leave" hidden>ออกจากทีม / หยุดเชื่อมต่อ</button>
           </details>
           <div id="team-live-status" class="muted" role="status" aria-live="polite"></div>
-          <button type="button" class="btn btn-sec" id="btn-team-reset-queue" hidden>ตรวจและล้างคิวทีมที่ค้าง</button>
+          <button type="button" class="btn btn-sec" id="btn-team-reset-queue" hidden>ล้างรายการส่งสถานะทีมที่ค้าง</button>
           <div id="gps-status" class="muted" style="margin-top:8px;">กดปุ่ม GPS เพื่อแสดงตำแหน่งคุณบนแผนที่และเรียงถนนใกล้ตัว</div>
         </div>
 
@@ -305,7 +305,7 @@
           <div id="backup-status-text" class="muted" style="margin:4px 0 8px;">เก็บไว้นอกแอป กันเผลอล้างประวัติหรือมือถือเสีย</div>
           <div id="field-capacity-warning" class="warn-box" role="status" hidden></div>
           <div class="row" style="gap:6px;">
-            <button type="button" class="btn btn-sec btn-sm" id="btn-backup-dl">💾 เซฟไฟล์สำรองลงมือถือ (ZIP + ภาพ)</button>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-backup-dl">💾 สำรองข้อมูลลงเครื่อง</button>
             <button type="button" class="btn btn-sm" id="btn-backup-share">📤 แชร์ไฟล์สำรองไป LINE / Drive</button>
             <button type="button" class="btn btn-sec btn-sm" id="btn-restore-json">📥 กู้คืนงานจากไฟล์สำรอง ZIP</button>
             <button type="button" class="btn btn-sec btn-sm" id="btn-restore-photos">🖼️ กู้คืนเฉพาะภาพจากโฟลเดอร์เครื่อง</button>
@@ -317,7 +317,7 @@
           <div id="local-backup-ready" class="row" hidden></div>
         </div>
         <details class="card" id="photo-storage-details"><summary>📊 ดูพื้นที่เก็บภาพและประวัติการส่งงาน</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v214</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v215</div>
       </nav>
     </details>
     </div>
@@ -327,7 +327,7 @@
     <span id="active-job-text" class="active-job-text"></span>
   </div>
 </header>
-<div id="offline-net-banner" role="status" aria-live="polite" hidden style="background:#fef3c7;color:#78350f;border-bottom:1px solid #f59e0b;padding:6px 12px;font-size:12.5px;font-weight:700;text-align:center;">📡 โหมดออฟไลน์ — บันทึกงาน ถ่ายภาพ สำรองและแชร์ ZIP ลงเครื่องได้ปกติ · ภาพดาวเทียมและซิงก์ Drive จะกลับมาอัตโนมัติเมื่อมีสัญญาณ</div>
+<div id="offline-net-banner" role="status" aria-live="polite" hidden style="background:#fef3c7;color:#78350f;border-bottom:1px solid #f59e0b;padding:6px 12px;font-size:12.5px;font-weight:700;text-align:center;">📡 ขณะนี้ไม่มีอินเทอร์เน็ต — บันทึกงาน ถ่ายภาพ และสำรองข้อมูลลงเครื่องได้ตามปกติ · ภาพดาวเทียมและการสำรองขึ้น Drive จะกลับมาอัตโนมัติเมื่อมีสัญญาณ</div>
 <div id="multi-tab-banner" role="alert" hidden style="background:#fff7ed;color:#9a3412;border-bottom:1px solid #fb923c;padding:6px 12px;font-size:12.5px;font-weight:700;text-align:center;">⚠️ พบว่าเปิดแอปสำรวจซ้อนมากกว่า 1 แท็บ — แนะนำให้ปิดแท็บอื่นและใช้งานทีละแท็บเพื่อป้องกันข้อมูลชนกัน</div>
 
 <div class="wrap">
@@ -343,7 +343,7 @@
     <strong>กู้คืนข้อมูลต่อ</strong>
     <p class="muted" id="restore-recovery-status" role="status"></p>
     <button type="button" class="btn btn-sec" id="btn-retry-restore">ลองกู้คืนอีกครั้ง</button>
-    <button type="button" class="btn btn-sec" id="btn-clear-restore-cache">ล้างแคชชั่วคราวแล้วลองอีกครั้ง</button>
+    <button type="button" class="btn btn-sec" id="btn-clear-restore-cache">ล้างไฟล์ชั่วคราวแล้วลองใหม่</button>
   </section>
   <!-- Pack Loader (shown if no embedded pack or user wants to load a new branch pack) -->
   <section class="card" id="pack-loader-card" hidden>
@@ -365,15 +365,15 @@
         </div>
         <div id="backup-reminder-text" style="font-size:13.5px;font-weight:700;color:#78350f;margin-bottom:12px;"></div>
         <div class="row" style="gap:8px;margin-bottom:8px;">
-          <button type="button" class="btn btn-sm" id="btn-remind-dl" style="margin:0;">💾 เซฟลงเครื่อง (ZIP + ภาพ)</button>
+          <button type="button" class="btn btn-sm" id="btn-remind-dl" style="margin:0;">💾 สำรองข้อมูลลงเครื่อง</button>
           <button type="button" class="btn btn-amber btn-sm" id="btn-remind-share" style="margin:0;">📤 แชร์ไป Drive / LINE</button>
         </div>
         <button type="button" class="btn btn-sec btn-sm" id="btn-backup-later" style="width:100%;margin:0;">ไว้ทีหลัง</button>
       </div>
     </div>
     <div id="discovery-history-notice" class="card" hidden role="status" style="border:2px solid #d97706;background:#fffbeb;">
-      <div style="font-weight:700;font-size:14px;color:#92400e;margin-bottom:4px;">⚠️ ยังตรวจสอบประวัติรายการพบใหม่เดิมได้ไม่ครบ</div>
-      <div style="font-size:13px;color:#78350f;line-height:1.45;margin-bottom:8px;">ระบบยังยืนยันไม่ได้ว่ารายการพบใหม่จากรุ่นก่อนมีครบทั้งหมด หากต้องการตรวจสอบข้อมูลย้อนหลัง กรุณาเปรียบเทียบกับไฟล์สำรองเดิมที่ตรวจสอบแล้ว (ข้อมูลใหม่ที่บันทึกตอนนี้ยังใช้งานและสำรองได้ตามปกติ)</div>
+      <div style="font-weight:700;font-size:14px;color:#92400e;margin-bottom:4px;">⚠️ รายการพบใหม่เดิมยังตรวจสอบได้ไม่ครบ</div>
+      <div style="font-size:13px;color:#78350f;line-height:1.45;margin-bottom:8px;">ระบบยังยืนยันไม่ได้ว่ารายการพบใหม่เดิมมีครบทั้งหมด หากต้องการตรวจสอบข้อมูลเดิม ให้เปรียบเทียบกับไฟล์สำรองครั้งก่อนที่ตรวจสอบแล้ว (ยังสามารถสำรวจและบันทึกงานใหม่ต่อได้ตามปกติ)</div>
       <button type="button" class="btn btn-sec btn-sm" id="btn-dismiss-disc-history" style="margin:0;">รับทราบ</button>
     </div>
     <div id="reviewer-prompt-card" class="card" hidden style="border:2px solid #0f766e;background:#f0fdfa;">
@@ -899,7 +899,7 @@
       <label id="aerial-layer-ex-w-wrap" hidden><input type="checkbox" id="aerial-layer-ex-w"> <span style="display:inline-block;width:12px;border-top:2px dashed #38bdf8" aria-hidden="true"></span> แหล่งน้ำ</label>
       <label id="aerial-layer-ex-o-wrap" hidden><input type="checkbox" id="aerial-layer-ex-o"> <span style="display:inline-block;width:12px;border-top:2px dashed #c084fc" aria-hidden="true"></span> ยกเว้นอื่น</label>
       <label><input type="checkbox" id="aerial-layer-gps" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff" aria-hidden="true"></span> GPS ฉัน</label>
-      <label id="aerial-save-dl-wrap"><input type="checkbox" id="aerial-save-dl"> 💾 เซฟลงเครื่องด้วย</label>
+      <label id="aerial-save-dl-wrap"><input type="checkbox" id="aerial-save-dl"> 💾 บันทึกภาพลงเครื่องด้วย</label>
     </div>
     <div class="aerial-layers" id="aerial-road-tools" hidden>
       <button type="button" class="btn btn-sm" id="btn-draw-tap" style="min-height:44px;padding:3px 8px;font-size:11.5px;margin:0;background:#be185d;">📍 แตะจุด</button>
@@ -2989,7 +2989,7 @@
     try {
       localStorage.setItem(restoreMarker,'pending');
     } catch (e) {
-      throw Error('เขียนบันทึกสำหรับเปลี่ยนชุดงานไม่ได้ กรุณาตรวจพื้นที่จัดเก็บของเบราว์เซอร์ ข้อมูลเดิมยังอยู่', {cause:e});
+      throw Error('เปลี่ยนชุดงานไม่สำเร็จ กรุณาตรวจสอบพื้นที่จัดเก็บของเบราว์เซอร์ (ข้อมูลเดิมยังอยู่ครบ)', {cause:e});
     }
     try {
       await new Promise(function(resolve,reject) {
@@ -3119,7 +3119,7 @@
           }else {localStorage.removeItem(backupKey());refreshBackupReminder();}
           status('ตรวจ ZIP ที่บันทึกไว้ครบ '+checked.total+' ชุด · ภาพ '+checked.photoCount+' ภาพ'+note+
             (note?' · ยังไม่ติดธงสำรองครบ เพราะมีข้อมูลถูกข้ามหรือประวัติเดิมยังไม่ยืนยัน':''));
-        }catch(e){alert('ยังยืนยันชุดสำรองไม่ได้: '+e.message);status('ยังไม่ยืนยันชุดสำรอง: '+e.message);}
+        }catch(e){alert('ยังไม่ยืนยันว่าไฟล์สำรองมีข้อมูลครบ: '+e.message);status('ยังไม่ยืนยันว่าไฟล์สำรองมีข้อมูลครบ: '+e.message);}
         finally{savedFiles.value='';done.disabled=false;localBackupBusy=false;jobDone();}
       };
       box.appendChild(done);box.appendChild(savedFiles);
@@ -5459,7 +5459,7 @@
   }
   function publishTeamSave(u, rec) {
     if (!teamConfig) return;
-    if (teamClient.queueBlocked()) { refreshTeamUi('บันทึกผลสำรวจในเครื่องแล้ว · คิวทีมเสียหาย ยังไม่ได้ส่งสถานะไปทีม'); return; }
+    if (teamClient.queueBlocked()) { refreshTeamUi('บันทึกผลสำรวจในเครื่องแล้ว แต่ยังไม่สามารถส่งสถานะให้ทีมได้'); return; }
     var key = teamUnitKey(u), row = teamRow(u);
     if (row && row.status !== 'available' && row.device !== getDeviceId()) {
       refreshTeamUi('งานบันทึกในเครื่องแล้ว · หน่วยนี้เป็นงานของ ' + row.reviewer + ' กรุณาตรวจงานซ้ำกับทีม');
@@ -5809,7 +5809,7 @@
     var value = raw === null ? {} : JSON.parse(raw);
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('ข้อมูล localStorage รุ่นเก่าไม่ถูกต้อง');
     Object.keys(value).forEach(function (id) {
-      if (!value[id] || typeof value[id] !== 'object' || Array.isArray(value[id])) throw Error('ระเบียนรุ่นเก่าเสียหาย: ' + id);
+      if (!value[id] || typeof value[id] !== 'object' || Array.isArray(value[id])) throw Error('ข้อมูลรุ่นเก่าเสียหาย (รายการ ' + id + ')');
     });
     return value;
   }
@@ -8792,7 +8792,7 @@
     drawOverviewMap();
     if (currentUnit && !$('view-form').hidden) drawMiniMap(currentUnit);
     if (gdriveToken && Date.now() < gdriveTokenExp - 30000) {
-      setGdriveStatus('📡 ออฟไลน์ — พักซิงก์ Drive ชั่วคราว (ข้อมูลอยู่ในเครื่องครบ จะซิงก์ต่ออัตโนมัติเมื่อมีเน็ต)');
+      setGdriveStatus('📡 ขณะนี้ไม่มีอินเทอร์เน็ต — พักการสำรองขึ้น Google Drive ชั่วคราว (ข้อมูลอยู่ในเครื่องครบ จะสำรองต่อให้อัตโนมัติเมื่อมีสัญญาณ)');
     }
   });
   window.addEventListener('online', function () {
@@ -10117,7 +10117,7 @@
     alert('กู้คืนผลสำรวจ ' + restored + ' รายการ' + (restoredDiscs ? ' · พบใหม่ ' + restoredDiscs + ' รายการ' : '') +
       (skippedNewer ? ' · คงงานในเครื่องที่ใหม่กว่า ' + skippedNewer + ' รายการ' : '') +
       (unmatched ? ' · ข้ามรายการที่ไม่ตรงชุดงานหรือรุ่นแนวเขต ' + unmatched + ' รายการ' : '') +
-      (corruptKeys.length ? ' · แทนที่ระเบียนที่อ่านไม่ได้ ' + corruptKeys.length + ' รายการ' : '') +
+      (corruptKeys.length ? ' · แทนที่รายการที่อ่านไม่ได้ ' + corruptKeys.length + ' รายการ' : '') +
       ' (บันทึกข้อมูลและตรวจสอบความถูกต้องเรียบร้อยแล้ว)');
     return { restored: restored, restoredDiscoveries: restoredDiscs, skippedNewer: skippedNewer, unmatched: unmatched, corruptReplaced: corruptKeys.length };
   }
@@ -10304,7 +10304,7 @@
     gdriveToken = '';
     gdriveTokenExp = 0;
     gdriveTokenExpired = true;
-    setGdriveStatus(msg || '🔑 สิทธิ์ Google Drive หมดอายุ (ครบ 1 ชม.) กดปุ่มเชื่อมต่อใหม่เพื่อซิงก์งานที่ค้างต่อ');
+    setGdriveStatus(msg || '🔑 การเชื่อมต่อ Google Drive หมดอายุ (ครบ 1 ชม.) กรุณากดเชื่อมต่อใหม่เพื่อสำรองงานต่อ');
     if (typeof refreshBackupReminder === 'function') refreshBackupReminder();
   }
   function handleGdriveTokenExpiry() {
@@ -10312,7 +10312,7 @@
     gdriveToken = '';
     gdriveTokenExp = 0;
     gdriveTokenExpired = true;
-    setGdriveStatus('🔑 สิทธิ์ Google Drive หมดอายุ (ครบ 1 ชม.) กดปุ่มเชื่อมต่อใหม่เพื่อซิงก์งานที่ค้างต่อ');
+    setGdriveStatus('🔑 การเชื่อมต่อ Google Drive หมดอายุ (ครบ 1 ชม.) กรุณากดเชื่อมต่อใหม่เพื่อสำรองงานต่อ');
     if (typeof refreshBackupReminder === 'function') refreshBackupReminder();
     return true;
   }
@@ -10611,7 +10611,7 @@
                   gdriveTokenExpired = false;
                   gdriveToken = resp.access_token;
                   gdriveTokenExp = Date.now() + (Number(resp.expires_in || 3600) * 1000);
-                  setGdriveStatus('✓ เชื่อมต่อ Google Drive แล้ว พร้อมซิงก์เบื้องหลัง');
+                  setGdriveStatus('✓ เชื่อมต่อ Google Drive เรียบร้อยแล้ว พร้อมสำรองข้อมูลอัตโนมัติ');
                   if (typeof refreshBackupReminder === 'function') refreshBackupReminder();
                   startGdriveIdleLoop();
                   finish(null, gdriveToken);
@@ -10679,7 +10679,7 @@
         throw new Error('บัญชี Google Drive เปลี่ยนระหว่างทำงาน กรุณาตรวจบัญชีแล้วเริ่มใหม่');
       }
       if (res.status === 401) {
-        markGdriveTokenExpired('🔑 สิทธิ์ Google Drive หมดอายุ (1 ชม.) กดปุ่มเชื่อมต่ออีกครั้งเพื่อซิงก์ต่อ');
+        markGdriveTokenExpired('🔑 การเชื่อมต่อ Google Drive หมดอายุ (ครบ 1 ชม.) กรุณากดเชื่อมต่ออีกครั้งเพื่อสำรองงานต่อ');
         throw new Error('สิทธิ์ Google Drive หมดอายุ กรุณากดเชื่อมต่อใหม่');
       }
       if (safeRetry && (res.status === 429 || res.status === 502 || res.status === 503) && attempt < 2 && !(opts && opts.signal && opts.signal.aborted) && typeof setTimeout === 'function') {
@@ -11180,7 +11180,7 @@
     if (packImportBusy || mobilePhotos.isBusy()) return;
     if (gdriveBusy || !gdriveToken || Date.now() >= gdriveTokenExp - 30000) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      if (forceAllPhotos) setGdriveStatus('📡 ไม่มีอินเทอร์เน็ต — ข้อมูลและภาพยังอยู่ในเครื่องครบ ระบบจะซิงก์ต่ออัตโนมัติเมื่อมีสัญญาณ');
+      if (forceAllPhotos) setGdriveStatus('📡 ขณะนี้ไม่มีอินเทอร์เน็ต — ข้อมูลและภาพยังอยู่ในเครื่องครบ ระบบจะสำรองต่อให้อัตโนมัติเมื่อมีสัญญาณ');
       return;
     }
     if (!forceAllPhotos && Date.now() < gdriveRetryAfter) return;
@@ -11203,7 +11203,7 @@
         var guard = 0, st = { uploaded: false, remaining: queue.length };
         while (guard++ < 500) {
           if (!queue.length) break;
-          if (typeof setActiveJob === 'function') setActiveJob('☁️ กำลังซิงก์ภาพขึ้น Drive… เหลือ ' + queue.length + ' ภาพ');
+          if (typeof setActiveJob === 'function') setActiveJob('☁️ กำลังสำรองภาพขึ้น Google Drive… เหลือ ' + queue.length + ' ภาพ');
           st = await syncOnePhotoToGdrive(account, false, queue);
           if (pack !== syncPack) throw new Error('ชุดงานเปลี่ยนระหว่างสำรอง กรุณาเริ่มส่งใหม่');
           if (!st.uploaded) break;
@@ -11272,7 +11272,7 @@
         gdriveRetryAfter = Date.now() + delay * 1000;
         if (gdriveToken) message += ' · ลองใหม่เมื่อแผนที่ว่างหลัง ' + delay + ' วินาที';
       }
-      setGdriveStatus('⚠️ ซิงก์ไม่สำเร็จ: ' + message);
+      setGdriveStatus('⚠️ สำรองขึ้น Google Drive ไม่สำเร็จ: ' + message);
     } finally {
       gdriveBusy = false;
       if (forceAllPhotos && typeof clearActiveJob === 'function') clearActiveJob();
@@ -11560,11 +11560,11 @@
   };
   if ($('btn-gdrive-sync')) $('btn-gdrive-sync').onclick = function () {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      setGdriveStatus('📡 ไม่มีอินเทอร์เน็ต — ข้อมูลและภาพยังอยู่ในเครื่องครบ ระบบจะซิงก์ต่ออัตโนมัติเมื่อมีสัญญาณ');
+      setGdriveStatus('📡 ขณะนี้ไม่มีอินเทอร์เน็ต — ข้อมูลและภาพยังอยู่ในเครื่องครบ ระบบจะสำรองต่อให้อัตโนมัติเมื่อมีสัญญาณ');
       return;
     }
     if (gdriveBusy || mobilePhotos.isBusy() || packImportBusy) {
-      setGdriveStatus('กรุณารอให้งาน Drive หรือชุด ZIP ปัจจุบันเสร็จก่อนซิงก์');
+      setGdriveStatus('กรุณารอให้งานสำรองหรือการสร้างไฟล์ ZIP ปัจจุบันเสร็จก่อน');
       return;
     }
     gdriveJsonDirty = true;
@@ -14118,10 +14118,10 @@
     var panel = $('restore-recovery'), status = $('restore-recovery-status');
     var retry = $('btn-retry-restore'), clear = $('btn-clear-restore-cache');
     panel.hidden = false;
-    status.textContent = 'ข้อมูลที่รอกู้ยังอยู่ในเครื่อง ลองเพิ่มพื้นที่ว่างหรือล้างแคชชั่วคราวแล้วลองอีกครั้ง · ' + error.message;
+    status.textContent = 'ข้อมูลที่รอกู้คืนยังอยู่ในเครื่อง ลองเพิ่มพื้นที่ว่างหรือกดล้างไฟล์ชั่วคราวแล้วลองใหม่ · ' + error.message;
     retry.disabled = clear.disabled = false;
     async function resume(clearCache) {
-      if (clearCache && !window.confirm('ล้างเฉพาะแคชแผนที่และข้อมูลความคืบหน้าทีมที่โหลดมาจากระบบหลัก แล้วลองกู้คืนอีกครั้งหรือไม่?')) return;
+      if (clearCache && !window.confirm('ล้างเฉพาะไฟล์ชั่วคราวของแผนที่และสถานะทีม แล้วลองกู้คืนอีกครั้งหรือไม่?')) return;
       retry.disabled = clear.disabled = true;
       status.textContent = 'กำลังกู้คืนข้อมูลต่อ…';
       try {
