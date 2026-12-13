@@ -194,11 +194,20 @@
     html.phone-preview #overview-map, html.phone-preview #mini-map { height: 320px; }
     html.phone-preview .grid-2 { display: block; }
   }
-  .mobile-tools-panel h2 { font-size: 17px; margin: 0 0 14px; }
-  .mobile-tools-panel .card { margin-top: 12px; padding: 10px; }
+  .mobile-tools-panel h2 { font-size: 17px; margin: 0 0 10px; }
+  .mobile-tools-panel .card { margin-top: 8px; padding: 10px; }
   .mobile-tools-panel #btn-export-top { width: 100%; min-height: 44px; }
   .mobile-tools-panel .row { display: grid; }
   .mobile-tools-panel summary { cursor: pointer; min-height: 44px; }
+  .tools-acc { padding: 0 !important; overflow: hidden; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; }
+  .tools-acc[open] { border-color: #0f766e; background: #f8fafc; }
+  .tools-acc > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; font-size: 13.5px; font-weight: 700; color: #0f172a; min-height: 44px; user-select: none; }
+  .tools-acc > summary::-webkit-details-marker { display: none; }
+  .tools-acc > summary::after { content: '▸'; font-size: 14px; color: #64748b; flex: 0 0 auto; }
+  .tools-acc[open] > summary { background: #f0fdfa; color: #0f4c3a; border-bottom: 1px solid #ccfbf1; }
+  .tools-acc[open] > summary::after { content: '▾'; color: #0f766e; }
+  .tools-acc-body { padding: 10px 12px 12px; }
+  .tools-acc-body #photo-export-parts { margin-top: 8px; padding: 8px; border: 1px solid #f59e0b; background: #fffbeb; }
   @keyframes tools-slide-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
   @media (prefers-reduced-motion: reduce) { .mobile-tools-panel { animation: none; } }
 
@@ -218,37 +227,44 @@
       <summary aria-label="เปิดหรือปิดเมนูเครื่องมือ"><span class="menu-open-label" style="font-size:20px;line-height:1;">☰</span><span class="menu-close-label">✕ ปิด</span></summary>
       <nav class="mobile-tools-panel" aria-label="เครื่องมือสำรวจ">
         <h2>เมนูใช้งาน</h2>
-        <div class="card" style="margin-top:0;margin-bottom:10px;">
+        <div class="card" style="margin-top:0;margin-bottom:8px;">
           <label for="in-reviewer" style="margin-top:0;">👤 ชื่อผู้สำรวจ (จะติดไปกับงานและภาพถ่าย)</label>
           <input id="in-reviewer" placeholder="เช่น นายสมชาย" />
         </div>
 
-        <div class="card" style="margin-bottom:10px;">
-          <strong style="font-size:13.5px;">📤 1. ส่งงานกลับไปเครื่อง PC (เมื่อสำรวจเสร็จ)</strong>
-          <p class="muted" style="margin:4px 0 8px;font-size:12px;">สร้างไฟล์ ZIP เพื่อส่งให้คอมพิวเตอร์หลัก (PC) ตรวจรับ — ข้อมูลและภาพในมือถือจะยังอยู่ครบ ไม่ถูกลบ</p>
-          <button type="button" class="btn btn-amber btn-sm" id="btn-export-top">📤 ส่งงานที่ทำใหม่ไปเครื่อง PC (ZIP)</button>
-          <button type="button" class="btn btn-sec btn-sm" id="btn-export-all">📦 ส่งงานทั้งหมดไป PC อีกครั้ง (กรณีไฟล์เก่าหาย)</button>
-          <button type="button" class="btn btn-sec btn-sm" id="btn-load-pc-handoff" style="margin-top:6px;">✅ นำเข้าใบยืนยันจาก PC (ไม่บังคับ)</button>
-          <input type="file" id="pc-handoff-input" accept=".json,application/json" hidden />
-          <div class="muted" style="font-size:11.5px;margin-top:2px;">เลือกไฟล์ <code>pc-handoff-*.json</code> จาก PC เพื่อขึ้นสถานะว่า PC รับงานแล้ว</div>
-          <div id="pc-handoff-status" class="muted" role="status"></div>
-        </div>
+        <details class="card tools-acc" id="tools-sec-export">
+          <summary>📤 1. ส่งงานกลับไปเครื่อง PC</summary>
+          <div class="tools-acc-body">
+            <p class="muted" style="margin:0 0 8px;font-size:12px;">สร้างไฟล์ ZIP เพื่อส่งให้คอมพิวเตอร์หลัก (PC) ตรวจรับ — ข้อมูลและภาพในมือถือจะยังอยู่ครบ ไม่ถูกลบ</p>
+            <button type="button" class="btn btn-amber btn-sm" id="btn-export-top">📤 ส่งงานที่ทำใหม่ไปเครื่อง PC (ZIP)</button>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-export-all">📦 ส่งงานทั้งหมดไป PC อีกครั้ง (กรณีไฟล์เก่าหาย)</button>
+            <section id="photo-export-parts" class="card" hidden></section>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-load-pc-handoff" style="margin-top:8px;">✅ นำเข้าใบยืนยันจาก PC (ไม่บังคับ)</button>
+            <input type="file" id="pc-handoff-input" accept=".json,application/json" hidden />
+            <div class="muted" style="font-size:11.5px;margin-top:2px;">เลือกไฟล์ <code>pc-handoff-*.json</code> จาก PC เพื่อขึ้นสถานะว่า PC รับงานแล้ว</div>
+            <div id="pc-handoff-status" class="muted" role="status"></div>
+          </div>
+        </details>
 
-        <div class="card" style="margin-bottom:10px;">
-          <strong style="font-size:13.5px;">📂 2. ชุดงานสำรวจ &amp; แผนที่ GPS</strong>
-          <div class="row" style="margin-top:6px;">
+        <details class="card tools-acc" id="tools-sec-pack">
+          <summary>📂 2. ชุดงานสำรวจ &amp; แผนที่ GPS</summary>
+          <div class="tools-acc-body">
             <button type="button" class="btn" id="btn-gps-find">📍 เปิด GPS ดูตำแหน่งฉัน</button>
-            <button type="button" class="btn btn-sec" id="btn-load-pack-toggle" style="flex:0 0 auto;">📂 นำเข้าชุดงานใหม่ / เริ่มงานใหม่ (ล้างของเดิม)</button>
-          </div>
-          <div class="muted" style="font-size:11.5px;margin-top:4px;">ใช้เลือกไฟล์ชุดงาน (<code>field-pack-*.json</code>) จาก PC เพื่อเริ่มงานใหม่ หรืออัปเดตชุดงานสาขาเดิม</div>
-          <div class="row" style="margin-top:8px;">
-            <button type="button" class="btn btn-sec btn-sm" id="btn-load-team-progress">👥 โหลดไฟล์ความคืบหน้าทีมจาก PC (กันเดินซ้ำ)</button>
+            <div id="gps-status" class="muted" style="margin:4px 0 8px;font-size:12px;">กดปุ่ม GPS เพื่อแสดงตำแหน่งคุณบนแผนที่และเรียงถนนใกล้ตัว</div>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-menu-pick-pack">📂 เลือกไฟล์ชุดงานใหม่ / อัปเดตชุดงาน</button>
+            <div class="muted" style="font-size:11.5px;margin:3px 0 6px;">เลือกไฟล์ <code>field-pack-*.json</code> หรือ <code>sales-pack-*.json</code> จาก PC — สาขาเดิมเก็บงานเดิมไว้ สาขาใหม่จะล้างของเดิมหลังยืนยัน</div>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-menu-clear-mobile" style="color:#b91c1c;">🗑️ ล้างข้อมูลทั้งหมดในมือถือ เพื่อเริ่มงานใหม่</button>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-load-pack-toggle" hidden>เปิดหน้าต่างชุดงาน</button>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-load-team-progress" style="margin-top:8px;">👥 โหลดไฟล์ความคืบหน้าทีมจาก PC (กันเดินซ้ำ)</button>
             <input type="file" id="team-progress-input" accept=".json,application/json" hidden />
+            <div id="team-progress-mobile-status" class="muted" style="margin-top:4px;"></div>
           </div>
-          <div id="team-progress-mobile-status" class="muted" style="margin-top:4px;"></div>
-          <details style="margin-top:10px" id="team-online-details">
-            <summary>👥 ทีมสำรวจออนไลน์ (สำหรับงานที่มีผู้ช่วย · ไม่บังคับ)</summary>
-            <div class="muted" style="margin:4px 0 6px;">สำรวจคนเดียวไม่ต้องเปิดส่วนนี้ · ผู้รับผิดชอบสาขากดสร้างทีม แล้วส่งรหัสให้ผู้ช่วยแต่ละคนทาง LINE</div>
+        </details>
+
+        <details class="card tools-acc" id="team-online-details">
+          <summary>👥 3. ทีมสำรวจออนไลน์ (กรณีมีผู้ช่วย)</summary>
+          <div class="tools-acc-body">
+            <div class="muted" style="margin:0 0 6px;font-size:12px;">สำรวจคนเดียวไม่ต้องใช้ส่วนนี้ · ผู้รับผิดชอบสาขากดสร้างทีม แล้วส่งรหัสให้ผู้ช่วยแต่ละคนทาง LINE</div>
             <label for="team-service-url">ที่อยู่บริการทีม</label>
             <input id="team-service-url" type="url" value="https://road-survey-team.than2408.workers.dev" />
             <label for="team-round">ชื่อหรือรหัสรอบงาน</label>
@@ -256,7 +272,7 @@
             <button type="button" class="btn btn-sec" id="btn-team-create">สร้างทีมสำหรับสาขานี้</button>
             <button type="button" class="btn btn-sec" id="btn-helper-switch-pack">🤝 สลับไปช่วยอีกสาขา (เก็บงานสาขาตัวเองไว้ไม่หาย)</button>
             <input type="file" id="helper-pack-file-input" accept=".json,application/json" multiple hidden />
-            <div id="team-owner-panel" hidden style="margin-top:8px;padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;">
+            <div id="team-owner-panel" hidden style="margin-top:8px;padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;">
               <strong style="font-size:13px;">🛡️ จัดการสมาชิกทีม (ผู้รับผิดชอบสาขา)</strong>
               <div class="muted" style="margin:2px 0 6px;">ออกรหัสเฉพาะคนให้ผู้ช่วย เพื่อถอนหรือเปลี่ยนสิทธิ์รายคนได้โดยไม่กระทบเพื่อนคนอื่น</div>
               <label for="team-member-label">ชื่อผู้ช่วยที่จะเชิญ</label>
@@ -279,45 +295,56 @@
             <button type="button" class="btn btn-sec" id="btn-team-join">เข้าทีมจากรหัส</button>
             <button type="button" class="btn btn-sec" id="btn-team-share">ส่งรหัสเข้าทีมให้เพื่อน</button>
             <button type="button" class="btn btn-sec" id="btn-team-leave" hidden>ออกจากทีม / หยุดเชื่อมต่อ</button>
-          </details>
-          <div id="team-live-status" class="muted" role="status" aria-live="polite"></div>
-          <button type="button" class="btn btn-sec" id="btn-team-reset-queue" hidden>ล้างรายการส่งสถานะทีมที่ค้าง</button>
-          <div id="gps-status" class="muted" style="margin-top:8px;">กดปุ่ม GPS เพื่อแสดงตำแหน่งคุณบนแผนที่และเรียงถนนใกล้ตัว</div>
-        </div>
+            <div id="team-live-status" class="muted" role="status" aria-live="polite" style="margin-top:6px;"></div>
+            <button type="button" class="btn btn-sec" id="btn-team-reset-queue" hidden>ล้างรายการส่งสถานะทีมที่ค้าง</button>
+          </div>
+        </details>
 
-        <div class="card">
-          <strong style="font-size:13.5px;">☁️ 3. สำรองงานขึ้น Google Drive (กันมือถือหาย/เสีย)</strong>
-          <div class="muted" style="font-size:11.5px;margin:3px 0 4px;">เก็บสำรองไว้ใน Google Drive ส่วนตัว เพื่อใช้กู้คืนเมื่อเปลี่ยนเครื่อง (ไม่ใช่การส่งงานให้ PC)</div>
-          <div id="gdrive-status-text" class="muted" style="margin:4px 0 6px;">ยังไม่ได้เชื่อมต่อ (ทางเลือกเสริม · ใช้ Drive ส่วนตัวของเจ้าหน้าที่)</div>
-          <label style="margin:0 0 8px;display:flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px;">
-            <input type="checkbox" id="gdrive-auto-photos" checked style="width:18px;height:18px;margin:0;" /> สำรองภาพขึ้น Drive อัตโนมัติตอนแผนที่ว่าง
-          </label>
-          <div class="row" style="gap:6px;">
-            <button type="button" class="btn btn-sm" id="btn-gdrive-connect">☁️ เชื่อมต่อ Google Drive</button>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-sync" hidden>🔄 สำรองขึ้น Drive ตอนนี้</button>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-restore">📥 กู้คืนงานจาก Drive</button>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-disconnect" hidden>ตัดการเชื่อมต่อ</button>
+        <details class="card tools-acc" id="tools-sec-drive">
+          <summary>☁️ 4. สำรองงานขึ้น Google Drive</summary>
+          <div class="tools-acc-body">
+            <div class="muted" style="font-size:12px;margin:0 0 4px;">เก็บสำรองไว้ใน Google Drive ส่วนตัว เพื่อใช้กู้คืนเมื่อเปลี่ยนเครื่อง (ไม่ใช่การส่งงานให้ PC)</div>
+            <div id="gdrive-status-text" class="muted" style="margin:4px 0 6px;">ยังไม่ได้เชื่อมต่อ (ทางเลือกเสริม · ใช้ Drive ส่วนตัวของเจ้าหน้าที่)</div>
+            <label style="margin:0 0 8px;display:flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px;">
+              <input type="checkbox" id="gdrive-auto-photos" checked style="width:18px;height:18px;margin:0;" /> สำรองภาพขึ้น Drive อัตโนมัติตอนแผนที่ว่าง
+            </label>
+            <div class="row" style="gap:6px;">
+              <button type="button" class="btn btn-sm" id="btn-gdrive-connect">☁️ เชื่อมต่อ Google Drive</button>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-sync" hidden>🔄 สำรองขึ้น Drive ตอนนี้</button>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-restore">📥 กู้คืนงานจาก Drive</button>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-disconnect" hidden>ตัดการเชื่อมต่อ</button>
+            </div>
           </div>
-        </div>
-        <div class="card">
-          <strong style="font-size:13.5px;">💾 4. สำรอง / กู้คืนไฟล์ไว้ในมือถือ (ไม่ต้องใช้เน็ต)</strong>
-          <div class="muted" style="font-size:11.5px;">เซฟงานและภาพทั้งหมดเป็นไฟล์ ZIP เก็บไว้ในเครื่องหรือส่งเก็บใน LINE/Drive ไว้กู้คืนภายหลัง (ไม่ใช่ไฟล์ส่งให้ PC)</div>
-          <div id="backup-status-text" class="muted" style="margin:4px 0 8px;">เก็บไว้นอกแอป กันเผลอล้างประวัติหรือมือถือเสีย</div>
-          <div id="field-capacity-warning" class="warn-box" role="status" hidden></div>
-          <div class="row" style="gap:6px;">
-            <button type="button" class="btn btn-sec btn-sm" id="btn-backup-dl">💾 สำรองข้อมูลลงเครื่อง</button>
-            <button type="button" class="btn btn-sm" id="btn-backup-share">📤 แชร์ไฟล์สำรองไป LINE / Drive</button>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-restore-json">📥 กู้คืนงานจากไฟล์สำรอง ZIP</button>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-restore-photos">🖼️ กู้คืนเฉพาะภาพจากโฟลเดอร์เครื่อง</button>
-            <input type="file" id="restore-results-input" accept=".zip,.json,.txt,application/zip,application/json,text/plain" multiple hidden />
-            <input type="file" id="restore-photos-input" accept="image/jpeg,image/png,image/webp" multiple hidden />
+        </details>
+
+        <details class="card tools-acc" id="tools-sec-backup">
+          <summary>💾 5. สำรอง / กู้คืนไฟล์ในมือถือ (ออฟไลน์)</summary>
+          <div class="tools-acc-body">
+            <div class="muted" style="font-size:12px;">เก็บงานและภาพทั้งหมดเป็นไฟล์ ZIP ไว้ในเครื่องหรือส่งเก็บใน LINE/Drive ไว้กู้คืนภายหลัง (ไม่ใช่ไฟล์ส่งให้ PC)</div>
+            <div id="backup-status-text" class="muted" style="margin:4px 0 8px;">เก็บไว้นอกแอป กันเผลอล้างประวัติหรือมือถือเสีย</div>
+            <div id="field-capacity-warning" class="warn-box" role="status" hidden></div>
+            <div class="row" style="gap:6px;">
+              <button type="button" class="btn btn-sec btn-sm" id="btn-backup-dl">💾 สำรองข้อมูลลงเครื่อง</button>
+              <button type="button" class="btn btn-sm" id="btn-backup-share">📤 แชร์ไฟล์สำรองไป LINE / Drive</button>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-restore-json">📥 กู้คืนงานจากไฟล์สำรอง ZIP</button>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-restore-photos">🖼️ กู้คืนเฉพาะภาพจากโฟลเดอร์เครื่อง</button>
+              <input type="file" id="restore-results-input" accept=".zip,.json,.txt,application/zip,application/json,text/plain" multiple hidden />
+              <input type="file" id="restore-photos-input" accept="image/jpeg,image/png,image/webp" multiple hidden />
+            </div>
+            <div id="local-backup-status" class="muted" role="status" aria-live="polite"></div>
+            <div id="local-backup-files" class="row" hidden></div>
+            <div id="local-backup-ready" class="row" hidden></div>
           </div>
-          <div id="local-backup-status" class="muted" role="status" aria-live="polite"></div>
-          <div id="local-backup-files" class="row" hidden></div>
-          <div id="local-backup-ready" class="row" hidden></div>
-        </div>
-        <details class="card" id="photo-storage-details"><summary>📊 ดูพื้นที่เก็บภาพและประวัติการส่งงาน</summary><div id="photo-storage-status" class="muted" role="status"></div><div id="photo-export-history"></div></details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v215</div>
+        </details>
+
+        <details class="card tools-acc" id="photo-storage-details">
+          <summary>📊 6. พื้นที่เก็บภาพและประวัติการส่งงาน</summary>
+          <div class="tools-acc-body">
+            <div id="photo-storage-status" class="muted" role="status"></div>
+            <div id="photo-export-history"></div>
+          </div>
+        </details>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v216</div>
       </nav>
     </details>
     </div>
@@ -881,8 +908,6 @@
       <button type="button" class="btn btn-sec" id="btn-disc-back" style="width:100%;margin-top:6px;">← กลับแผนที่</button>
     </div>
   </section>
-
-  <section id="photo-export-parts" class="card" hidden></section>
 </div>
 
 <div id="aerial-modal" class="aerial-modal" hidden>
@@ -9729,8 +9754,21 @@
   };
   $('mobile-tools-menu').onclick = function(ev) { if(ev.target === this) closeToolsMenu(); };
   window.addEventListener('keydown',function(ev){ if(ev.key === 'Escape') { closeToolsMenu(); if ($('backup-reminder-bar')) $('backup-reminder-bar').hidden = true; } });
-  $('btn-export-top').onclick = function() { closeToolsMenu(); exportResultsJson(); };
-  if($('btn-export-all'))$('btn-export-all').onclick=function(){closeToolsMenu();exportResultsJson(true);};
+  $('btn-export-top').onclick = function() { if ($('tools-sec-export')) $('tools-sec-export').open = true; exportResultsJson(); };
+  if($('btn-export-all'))$('btn-export-all').onclick=function(){if ($('tools-sec-export')) $('tools-sec-export').open = true; exportResultsJson(true);};
+  if ($('btn-menu-pick-pack')) $('btn-menu-pick-pack').onclick = function () { if ($('pack-file-input')) { $('pack-file-input').value = ''; $('pack-file-input').click(); } };
+  if ($('btn-menu-clear-mobile')) $('btn-menu-clear-mobile').onclick = function () { if ($('btn-clear-mobile')) $('btn-clear-mobile').click(); };
+  if (typeof document !== 'undefined' && document.querySelectorAll) {
+    var accList = Array.prototype.slice.call(document.querySelectorAll('.tools-acc'));
+    accList.forEach(function (acc) {
+      if (acc && typeof acc.addEventListener === 'function') {
+        acc.addEventListener('toggle', function () {
+          if (!acc.open) return;
+          accList.forEach(function (other) { if (other !== acc && other.open) other.open = false; });
+        });
+      }
+    });
+  }
   function backupKey() {
     return 'road_mobile_last_backup_v1_' + ((pack && pack.branch) || 'default');
   }
