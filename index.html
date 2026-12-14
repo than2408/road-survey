@@ -273,10 +273,11 @@
             <div style="padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;margin-bottom:8px;">
               <strong style="font-size:12.5px;color:#0f4c3a;">🏠 สำหรับเจ้าของสาขา (สร้างทีมและเชิญผู้ช่วย)</strong>
               <div class="muted" style="margin-top:6px;font-size:12px;">1. กดสร้างทีมออนไลน์ · 2. ใส่ชื่อผู้ช่วยและสร้างรหัสเชิญ · 3. ส่งรหัสเชิญและไฟล์ชุดงานให้ผู้ช่วยแยกกัน</div>
-              <label for="team-round" style="margin-top:6px;">รอบงาน (ปกติใช้ 1)</label>
-              <input id="team-round" maxlength="80" value="1" aria-describedby="team-round-help" />
-              <div id="team-round-help" class="muted" style="font-size:11.5px;margin-top:3px;">ถ้าไฟล์ชุดงานมีรหัสรอบ ระบบจะใช้รหัสนั้นเอง ไม่ต้องแก้ช่องนี้ในการใช้งานทั่วไป</div>
+              <label for="team-round" style="margin-top:6px;">รหัสรอบงาน (ไม่ต้องกรอกก็ได้)</label>
+              <input id="team-round" maxlength="80" placeholder="เช่น 2569-01" aria-describedby="team-round-help" />
+              <div id="team-round-help" class="muted" style="font-size:11.5px;margin-top:3px;">เว้นว่างได้ ระบบจะใช้รหัสจากชุดงานหรือสร้างให้เอง · ใส่เช่น 2569-01 เฉพาะเมื่อต้องการตั้งรหัสรอบเอง · รหัสเชิญที่ขึ้นต้น roadteam2. ให้ผู้ช่วยวางช่องด้านล่าง</div>
               <button type="button" class="btn btn-sec btn-sm" id="btn-team-create" style="margin-top:6px;">สร้างทีมสำหรับสาขานี้</button>
+              <div id="team-create-status" class="muted" role="status" aria-live="polite" style="margin-top:5px;font-size:12px;"></div>
               <div id="team-owner-panel" hidden style="margin-top:8px;padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;">
                 <strong style="font-size:13px;">🛡️ จัดการสมาชิกทีม (ผู้รับผิดชอบสาขา)</strong>
                 <div class="muted" style="margin:2px 0 6px;">ออกรหัสเฉพาะคนให้ผู้ช่วย เพื่อถอนหรือเปลี่ยนสิทธิ์รายคนได้โดยไม่กระทบเพื่อนคนอื่น</div>
@@ -306,6 +307,7 @@
               <label for="team-invite" style="margin-top:6px;">รหัสเชิญจากเจ้าของสาขา (วางข้อความที่ได้รับทาง LINE)</label>
               <textarea id="team-invite" rows="2" autocomplete="off" spellcheck="false"></textarea>
               <button type="button" class="btn btn-sec btn-sm" id="btn-team-join" style="margin-top:4px;">เข้าทีมจากรหัส</button>
+              <div id="team-join-status" class="muted" role="status" aria-live="polite" style="margin-top:5px;font-size:12px;"></div>
               <div class="muted" style="font-size:11.5px;margin-top:6px;">💡 สำรวจเสร็จแล้ว ให้เปิด <strong>หมวด 1 ด้านบน</strong> เพื่อสร้างไฟล์ ZIP เซฟลงเครื่องหรือแชร์ทาง LINE ส่งให้เจ้าของสาขา</div>
             </div>
 
@@ -369,7 +371,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v222</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v223</div>
       </nav>
     </details>
     </div>
@@ -5328,7 +5330,15 @@
   async function teamAdminCall(cfg, path, body, withAuth) {
     var headers = { 'Content-Type': 'application/json' };
     if (withAuth) headers.Authorization = 'Bearer ' + cfg.memberId + '.' + cfg.token;
-    var res = await fetch(teamAdminUrl(cfg, path), { method: 'POST', headers: headers, body: JSON.stringify(body) });
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 12000);
+    var res;
+    try {
+      res = await fetch(teamAdminUrl(cfg, path), { method: 'POST', headers: headers, body: JSON.stringify(body), signal: controller.signal });
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw Error('บริการทีมตอบช้าเกินไป กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง');
+      throw Error('ติดต่อบริการทีมไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง');
+    } finally { clearTimeout(timer); }
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok || !data.ok) throw Error(data.error || ('บริการทีมตอบกลับรหัส ' + res.status));
     return data;
@@ -5470,6 +5480,10 @@
   }
   function refreshTeamUi(message) {
     if ($('team-live-status')) $('team-live-status').textContent = message;
+    if (teamConfig && teamConfig.version === 2) {
+      var statusId = teamConfig.role === 'owner' ? 'team-create-status' : 'team-join-status';
+      if ($(statusId)) $(statusId).textContent = message;
+    }
     if ($('btn-team-reset-queue')) $('btn-team-reset-queue').hidden = !(teamClient && teamClient.canResetQueue());
     vectorCacheRev++;
     renderTeamUnit();
@@ -5488,7 +5502,7 @@
     teamClient.configure(next);
     if (next) {
       $('team-service-url').value = next.endpoint;
-      $('team-round').value = next.round;
+      $('team-round').value = next.round && !String(next.round).startsWith('auto-') ? next.round : '';
       if (next.version !== 2) $('team-invite').value = 'roadteam1.' + btoa(JSON.stringify(next));
       else if (next.role === 'owner' && $('team-invite').value.indexOf('roadteam2.') !== 0) $('team-invite').value = '';
     }
@@ -12846,7 +12860,6 @@
     if ($('team-person-name') && $('in-reviewer')) $('team-person-name').value = $('in-reviewer').value;
     if ($('team-round')) {
       if (pack && pack.surveyRoundId) $('team-round').value = String(pack.surveyRoundId);
-      else if (!$('team-round').value.trim()) $('team-round').value = '1';
     }
   });
   if ($('btn-reviewer-confirm')) $('btn-reviewer-confirm').onclick = function () {
@@ -14364,7 +14377,7 @@
           hasLiveSnapshot = true;
           cache(data.rows);
           ready = true; sending = false; retry = 1000;
-          message = 'เชื่อมต่อทีมแล้ว · รอบ ' + config.round;
+          message = 'เชื่อมต่อทีมแล้ว' + (String(config.round || '').startsWith('auto-') ? '' : ' · รอบ ' + config.round);
           heartbeat = options.schedule(function ping() {
             if (current !== socket || !ready) return;
             if (!sending) {
@@ -14577,15 +14590,18 @@
     };
   }
   $('btn-team-create').onclick = async function () {
+    var createButton = $('btn-team-create');
+    createButton.disabled = true;
+    if ($('team-create-status')) $('team-create-status').textContent = 'กำลังตรวจข้อมูลและสร้างทีม…';
     try {
       if (!pack) throw Error('กรุณาโหลดไฟล์สาขาก่อน');
       var revName = ($('in-reviewer').value || '').trim();
       var room = randomHexBytes(32);
       var ownerMemberId = 'own_' + randomHexBytes(8);
       var ownerToken = randomHexBytes(32);
-      var inputRound = ($('team-round').value || '').trim() || '1';
-      var effectiveRound = (pack && pack.surveyRoundId) ? String(pack.surveyRoundId) : inputRound;
-      if (effectiveRound && $('team-round')) $('team-round').value = effectiveRound;
+      var inputRound = ($('team-round').value || '').trim();
+      if (inputRound.startsWith('roadteam')) throw Error('รหัสเชิญทีมแบบยาวให้ใส่ช่องผู้ช่วยด้านล่าง ไม่ใช่ช่องรอบงาน');
+      var effectiveRound = (pack && pack.surveyRoundId) ? String(pack.surveyRoundId) : (inputRound || 'auto-' + randomHexBytes(8));
       var next = await validateTeamConfig({
         version: 2, endpoint: $('team-service-url').value.trim(), round: effectiveRound,
         province: pack.province || '', branch: pack.branch, packId: pack.packId || '',
@@ -14600,8 +14616,12 @@
       saveTeamConfigForPack(pack, next);
       $('team-invite').value = '';
       applyTeamConfig();
+      if ($('team-create-status')) $('team-create-status').textContent = 'สร้างทีมแล้ว · ใส่ชื่อผู้ช่วยด้านล่าง แล้วกดสร้างรหัสเชิญผู้ช่วย';
       alert('สร้างทีมเรียบร้อยแล้ว (สิทธิ์ผู้รับผิดชอบสาขา) · ใช้ปุ่ม “สร้างรหัสเชิญผู้ช่วย” เพื่อออกรหัสแยกให้ผู้ช่วยแต่ละคน');
-    } catch (e) { alert('สร้างทีมไม่สำเร็จ: ' + e.message); }
+    } catch (e) {
+      if ($('team-create-status')) $('team-create-status').textContent = 'สร้างทีมไม่สำเร็จ: ' + e.message;
+      alert('สร้างทีมไม่สำเร็จ: ' + e.message);
+    } finally { createButton.disabled = false; }
   };
   if ($('btn-team-invite-member')) $('btn-team-invite-member').onclick = async function () {
     try {
@@ -14626,6 +14646,9 @@
   };
   if ($('btn-team-refresh-members')) $('btn-team-refresh-members').onclick = function () { refreshTeamMembersList(); };
   $('btn-team-join').onclick = async function () {
+    var joinButton = $('btn-team-join');
+    joinButton.disabled = true;
+    if ($('team-join-status')) $('team-join-status').textContent = 'กำลังตรวจรหัสเชิญ…';
     try {
       var text = $('team-invite').value.trim();
       var parsed = null;
@@ -14640,8 +14663,16 @@
       if (teamConfig && (teamConfig.room !== next.room || teamConfig.memberId !== next.memberId) && !window.confirm('เปลี่ยนไปใช้ทีมหรือรหัสสิทธิ์นี้หรือไม่? ข้อมูลสำรวจในเครื่องจะยังอยู่ครบ')) return;
       saveTeamConfigForPack(pack, next);
       applyTeamConfig();
-    } catch (e) { alert(e.message); }
+      if ($('team-join-status')) $('team-join-status').textContent = 'รับรหัสเชิญแล้ว · กำลังเชื่อมต่อทีม…';
+    } catch (e) {
+      if ($('team-join-status')) $('team-join-status').textContent = 'เข้าทีมไม่สำเร็จ: ' + e.message;
+      alert(e.message);
+    } finally { joinButton.disabled = false; }
   };
+  if ($('team-invite')) $('team-invite').addEventListener('input', function () {
+    if ($('team-join-status')) $('team-join-status').textContent = $('team-invite').value.trim()
+      ? 'วางรหัสแล้ว กด “เข้าทีมจากรหัส” ด้านบน' : '';
+  });
   $('btn-team-claim').onclick = function () {
     if (!currentUnit || !teamConfig) return;
     var row = teamRow(currentUnit);
