@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="theme-color" content="#0f4c3a" />
-
-<title>ชุดสำรวจภาคสนาม (มือถือ/แท็บเล็ต)</title>
+<link rel="manifest" href="./manifest.json" />
+<title>ชุดสำรวจภาคสนาม 7/14 ปัจจัย (iOS &amp; Android)</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: rgba(15,118,110,0.18); }
   html, body { margin: 0; padding: 0; background: #f3f6f5; color: #0f172a; font-family: "Noto Sans Thai", "Sarabun", -apple-system, BlinkMacSystemFont, "Leelawadee UI", "Tahoma", sans-serif; font-size: 16px; line-height: 1.48; }
@@ -192,6 +192,9 @@
     html.phone-preview body { max-width: 398px; min-height: calc(100vh - 32px); margin: 16px auto; border-radius: 30px; border: 7px solid #0f172a; box-shadow: 0 24px 60px rgba(15,23,42,0.30); overflow-x: hidden; position: relative; }
     html.phone-preview .wrap { max-width: 100%; }
     html.phone-preview #overview-map, html.phone-preview #mini-map { height: 320px; }
+    html.phone-preview .aerial-modal { inset: 23px 0; width: 384px; margin-inline: auto; }
+    html.phone-preview .aerial-top-left, html.phone-preview .aerial-ctrl-top,
+    html.phone-preview .aerial-ctrl-bottom { position: absolute; }
     html.phone-preview .grid-2 { display: block; }
   }
   .mobile-tools-panel h2 { font-size: 17px; margin: 0 0 10px; }
@@ -337,9 +340,10 @@
           <div class="tools-acc-body">
             <div class="muted" style="font-size:12px;"><strong>ใช้เก็บสำรองและกู้คืนเครื่องตัวเองเท่านั้น</strong> (กันมือถือหายหรือล้างข้อมูล) · หากต้องการส่งงานให้เจ้าของสาขา/PC ให้ใช้ <strong>หมวด 1 ด้านบน</strong></div>
             <div id="backup-status-text" class="muted" style="margin:4px 0 8px;">เก็บไว้นอกแอป กันเผลอล้างประวัติหรือมือถือเสีย</div>
+            <div class="muted" style="font-size:12px;margin-bottom:8px;">ZIP แต่ละครั้งรวมงานและภาพทั้งหมดของชุดนี้ และเป็นไฟล์ใหม่ที่ใช้พื้นที่เพิ่ม · ระหว่างวันหากมีเน็ต ให้สำรองขึ้น Google Drive ในหมวด 4; สร้าง ZIP เมื่อจะเก็บสำเนานอกมือถือ ตรวจไฟล์รอบใหม่ให้ครบก่อนลบไฟล์รอบเก่า</div>
             <div id="field-capacity-warning" class="warn-box" role="status" hidden></div>
             <div class="row" style="gap:6px;">
-              <button type="button" class="btn btn-sec btn-sm" id="btn-backup-dl">💾 สำรองข้อมูลลงเครื่อง</button>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-backup-dl">💾 สร้าง ZIP สำรองทั้งชุด</button>
               <button type="button" class="btn btn-sm" id="btn-backup-share">📤 แชร์ไฟล์สำรองไป LINE / Drive</button>
               <button type="button" class="btn btn-sec btn-sm" id="btn-restore-json">📥 กู้คืนงานจากไฟล์สำรอง ZIP</button>
               <button type="button" class="btn btn-sec btn-sm" id="btn-restore-photos">🖼️ กู้คืนเฉพาะภาพจากโฟลเดอร์เครื่อง</button>
@@ -347,6 +351,7 @@
               <input type="file" id="restore-photos-input" accept="image/jpeg,image/png,image/webp" multiple hidden />
             </div>
             <div id="local-backup-status" class="muted" role="status" aria-live="polite"></div>
+            <div id="local-backup-plan-info" class="muted" role="status" hidden></div>
             <div id="local-backup-files" class="row" hidden></div>
             <div id="local-backup-ready" class="row" hidden></div>
           </div>
@@ -359,7 +364,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v217</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v220</div>
       </nav>
     </details>
     </div>
@@ -407,7 +412,7 @@
         </div>
         <div id="backup-reminder-text" style="font-size:13.5px;font-weight:700;color:#78350f;margin-bottom:12px;"></div>
         <div class="row" style="gap:8px;margin-bottom:8px;">
-          <button type="button" class="btn btn-sm" id="btn-remind-dl" style="margin:0;">💾 สำรองข้อมูลลงเครื่อง</button>
+          <button type="button" class="btn btn-sm" id="btn-remind-dl" style="margin:0;">💾 สร้าง ZIP สำรองทั้งชุด</button>
           <button type="button" class="btn btn-amber btn-sm" id="btn-remind-share" style="margin:0;">📤 แชร์ไป Drive / LINE</button>
         </div>
         <button type="button" class="btn btn-sec btn-sm" id="btn-backup-later" style="width:100%;margin:0;">ไว้ทีหลัง</button>
@@ -449,13 +454,13 @@
         <legend>แสดงชั้นข้อมูล</legend>
         <label><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
         <label id="layer-villages-wrap" hidden><input type="checkbox" id="layer-villages" checked> <span style="display:inline-block;width:10px;border-top:3px solid #a855f7;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
-        <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #00b4ff;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
+        <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #ef4444;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
         <label><input type="checkbox" id="layer-disc-sales"> <span class="legend-sale-tag" aria-hidden="true"></span> แปลงขาย</label>
         <label><input type="checkbox" id="layer-disc-roads"> <span style="display:inline-block;width:10px;border-top:3px solid #d946ef;vertical-align:middle" aria-hidden="true"></span> ถนนใหม่</label>
         <label id="layer-grid-wrap" hidden><input type="checkbox" id="layer-grid" checked> <span style="display:inline-block;width:10px;border-top:1.5px solid #94a3b8;vertical-align:middle" aria-hidden="true"></span> ระวาง</label>
         <label id="layer-ex-a-wrap" hidden><input type="checkbox" id="layer-ex-a"> <span style="display:inline-block;width:11px;border-top:2px dashed #fb923c;vertical-align:middle" aria-hidden="true"></span> ซอยทาง</label>
         <label id="layer-ex-w-wrap" hidden><input type="checkbox" id="layer-ex-w"> <span style="display:inline-block;width:11px;border-top:2px dashed #38bdf8;vertical-align:middle" aria-hidden="true"></span> แหล่งน้ำ</label>
-        <label id="layer-ex-o-wrap" hidden><input type="checkbox" id="layer-ex-o"> <span style="display:inline-block;width:11px;border-top:2px dashed #c084fc;vertical-align:middle" aria-hidden="true"></span> ยกเว้นอื่น</label>
+        <label id="layer-ex-o-wrap" hidden><input type="checkbox" id="layer-ex-o"> <span style="display:inline-block;width:11px;border-top:2px dashed #94a3b8;vertical-align:middle" aria-hidden="true"></span> ยกเว้นอื่น</label>
         <label><input type="checkbox" id="layer-gps" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff;box-shadow:0 0 0 1px #94a3b8;vertical-align:middle" aria-hidden="true"></span> GPS ฉัน</label>
         <div class="map-layer-actions">
           <button type="button" class="btn btn-sec btn-sm" id="btn-app-refresh" aria-label="รีเฟรชหน้าเว็บ" title="รีเฟรชหน้าเว็บ">🔄</button>
@@ -464,20 +469,27 @@
       </fieldset>
       <p class="muted" id="joint-pack-status" role="status"></p>
       <div class="map-legend">
-        <span><i class="lg-dot" style="background:#ff3b30;border-color:#fff;"></i>กำลังเลือก (ขอบแดง)</span>
-        <span><i class="lg-dot" style="background:#facc15;"></i>หน่วยยังไม่เริ่ม</span><span><i class="lg-dot" style="background:#a855f7;"></i>หมู่บ้าน (BLOCK_FIX)</span><span><i class="lg-dot" style="background:#00b4ff;"></i>แปลงยังไม่เริ่ม</span>
-        <span><i class="lg-dot" style="background:#6366f1;"></i>เฉพาะภาพ</span>
+        <span><i class="lg-dot" style="background:#f59e0b;border-color:#fff;"></i>กำลังเลือก (ขอบขาว-ทอง)</span>
+        <span><i class="lg-dot" style="background:#facc15;"></i>หน่วยยังไม่เริ่ม</span>
+        <span><i class="lg-dot" style="background:#ef4444;"></i>แปลงยังไม่เริ่ม</span>
+        <span><i class="lg-dot" style="background:#a855f7;"></i>หมู่บ้าน</span>
         <span><i class="lg-dot" style="background:#fb923c;"></i>ร่าง</span>
-        <span><i class="lg-dot" style="background:#f472b6;"></i>เสร็จหน้างานบางส่วน</span>
         <span><i class="lg-dot" style="background:#22c55e;"></i>เสร็จครบ</span>
-        <span><i class="lg-dot" style="background:#14b8a6;"></i>เพื่อนกำลังสำรวจ</span>
-        <span><i class="lg-dot" style="background:#94a3b8;"></i>เพื่อนสำรวจแล้ว</span>
-        <span><i class="lg-dot" style="background:#a16207;"></i>PC มีข้อมูล (ยังไม่ยืนยันเสร็จงาน)</span>
-        <span><i class="lg-dot" style="background:#4338ca;"></i>ส่งออกแล้ว · รอ PC ยืนยัน</span>
-        <span><i class="lg-dot" style="background:#334155;"></i>PC รับชุดนี้แล้ว (ดูสถานะงานด้วย)</span>
-        <span><i class="lg-dot" style="background:#c2410c;"></i>แก้ไขหลังส่ง · รอส่งใหม่</span>
-        <span><i class="lg-dot" style="background:#2563eb;border-color:#fff;"></i>ตำแหน่งคุณ (GPS)</span>
       </div>
+      <details style="margin:4px 0 6px;">
+        <summary class="muted" style="cursor:pointer;font-size:12px;font-weight:600;padding:4px 2px;">🎨 ดูสีสถานะอื่นทั้งหมด (เฉพาะภาพ / ทีม / ส่ง PC / GPS)</summary>
+        <div class="map-legend" style="margin-top:4px;">
+          <span><i class="lg-dot" style="background:#06b6d4;"></i>เฉพาะภาพ</span>
+          <span><i class="lg-dot" style="background:#f472b6;"></i>เสร็จหน้างานบางส่วน</span>
+          <span><i class="lg-dot" style="background:#14b8a6;"></i>เพื่อนกำลังสำรวจ</span>
+          <span><i class="lg-dot" style="background:#94a3b8;"></i>เพื่อนสำรวจแล้ว</span>
+          <span><i class="lg-dot" style="background:#a16207;"></i>PC มีข้อมูล (ยังไม่ยืนยันเสร็จงาน)</span>
+          <span><i class="lg-dot" style="background:#4338ca;"></i>ส่งออกแล้ว · รอ PC ยืนยัน</span>
+          <span><i class="lg-dot" style="background:#334155;"></i>PC รับชุดนี้แล้ว (ดูสถานะงานด้วย)</span>
+          <span><i class="lg-dot" style="background:#b91c1c;"></i>แก้ไขหลังส่ง · รอส่งใหม่</span>
+          <span><i class="lg-dot" style="background:#2563eb;border-color:#fff;"></i>ตำแหน่งคุณ (GPS)</span>
+        </div>
+      </details>
       <p class="muted">เคาะ 2 ครั้งซูมเข้า · เคาะ 3 ครั้งซูมออก · ใช้ปุ่ม +/− หรือหุบ/กางนิ้วได้ด้วย · ปุ่มตามตำแหน่งฉันเปิด/ปิดการตาม GPS</p>
       <p class="muted">แนวหน่วยและ GPS ใช้ออฟไลน์ได้ ภาพดาวเทียมและแผนที่ถนนต้องใช้อินเทอร์เน็ต</p>
       <details id="disc-drawer" style="margin-top:8px;border-top:1px solid #e2e8f0;padding-top:6px;">
@@ -552,11 +564,11 @@
         <legend>แสดงชั้นข้อมูล</legend>
         <label><input type="checkbox" id="mini-layer-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
         <label id="mini-layer-villages-wrap" hidden><input type="checkbox" id="mini-layer-villages" checked> <span style="display:inline-block;width:10px;border-top:3px solid #a855f7;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
-        <label><input type="checkbox" id="mini-layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #00b4ff;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
+        <label><input type="checkbox" id="mini-layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #ef4444;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
         <label id="mini-layer-grid-wrap" hidden><input type="checkbox" id="mini-layer-grid" checked> <span style="display:inline-block;width:10px;border-top:1.5px solid #94a3b8;vertical-align:middle" aria-hidden="true"></span> ระวาง</label>
         <label id="mini-layer-ex-a-wrap" hidden><input type="checkbox" id="mini-layer-ex-a"> <span style="display:inline-block;width:11px;border-top:2px dashed #fb923c;vertical-align:middle" aria-hidden="true"></span> ซอยทาง</label>
         <label id="mini-layer-ex-w-wrap" hidden><input type="checkbox" id="mini-layer-ex-w"> <span style="display:inline-block;width:11px;border-top:2px dashed #38bdf8;vertical-align:middle" aria-hidden="true"></span> แหล่งน้ำ</label>
-        <label id="mini-layer-ex-o-wrap" hidden><input type="checkbox" id="mini-layer-ex-o"> <span style="display:inline-block;width:11px;border-top:2px dashed #c084fc;vertical-align:middle" aria-hidden="true"></span> ยกเว้นอื่น</label>
+        <label id="mini-layer-ex-o-wrap" hidden><input type="checkbox" id="mini-layer-ex-o"> <span style="display:inline-block;width:11px;border-top:2px dashed #94a3b8;vertical-align:middle" aria-hidden="true"></span> ยกเว้นอื่น</label>
         <label><input type="checkbox" id="mini-layer-gps" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff;box-shadow:0 0 0 1px #94a3b8;vertical-align:middle" aria-hidden="true"></span> GPS ฉัน</label>
       </fieldset>
       <div id="f-context" class="hint-box" hidden></div>
@@ -930,14 +942,14 @@
   <div class="aerial-top-left">
     <div id="aerial-toast" class="aerial-toast" hidden></div>
     <div class="aerial-layers" id="aerial-layers">
-      <label id="aerial-layer-current-wrap" hidden><input type="checkbox" id="aerial-layer-current" checked> <span style="display:inline-block;width:12px;border-top:3px solid #ff3b30" aria-hidden="true"></span> <span id="aerial-layer-current-label">หน่วยที่ดินนี้</span></label>
+      <label id="aerial-layer-current-wrap" hidden><input type="checkbox" id="aerial-layer-current" checked> <span style="display:inline-block;width:12px;border-top:3px solid #f59e0b" aria-hidden="true"></span> <span id="aerial-layer-current-label">หน่วยที่ดินนี้</span></label>
       <label><input type="checkbox" id="aerial-layer-roads" checked> <span style="display:inline-block;width:12px;border-top:3px solid #facc15" aria-hidden="true"></span> หน่วยที่ดิน</label>
       <label id="aerial-layer-villages-wrap" hidden><input type="checkbox" id="aerial-layer-villages" checked> <span style="display:inline-block;width:12px;border-top:3px solid #a855f7" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
-      <label><input type="checkbox" id="aerial-layer-sales" checked> <span style="display:inline-block;width:12px;border-top:3px solid #00b4ff" aria-hidden="true"></span> แปลงซื้อขาย</label>
+      <label><input type="checkbox" id="aerial-layer-sales" checked> <span style="display:inline-block;width:12px;border-top:3px solid #ef4444" aria-hidden="true"></span> แปลงซื้อขาย</label>
       <label id="aerial-layer-grid-wrap" hidden><input type="checkbox" id="aerial-layer-grid" checked> <span style="display:inline-block;width:12px;border-top:1.5px solid #cbd5e1" aria-hidden="true"></span> ระวาง</label>
       <label id="aerial-layer-ex-a-wrap" hidden><input type="checkbox" id="aerial-layer-ex-a"> <span style="display:inline-block;width:12px;border-top:2px dashed #fb923c" aria-hidden="true"></span> ซอยทาง</label>
       <label id="aerial-layer-ex-w-wrap" hidden><input type="checkbox" id="aerial-layer-ex-w"> <span style="display:inline-block;width:12px;border-top:2px dashed #38bdf8" aria-hidden="true"></span> แหล่งน้ำ</label>
-      <label id="aerial-layer-ex-o-wrap" hidden><input type="checkbox" id="aerial-layer-ex-o"> <span style="display:inline-block;width:12px;border-top:2px dashed #c084fc" aria-hidden="true"></span> ยกเว้นอื่น</label>
+      <label id="aerial-layer-ex-o-wrap" hidden><input type="checkbox" id="aerial-layer-ex-o"> <span style="display:inline-block;width:12px;border-top:2px dashed #94a3b8" aria-hidden="true"></span> ยกเว้นอื่น</label>
       <label><input type="checkbox" id="aerial-layer-gps" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff" aria-hidden="true"></span> GPS ฉัน</label>
       <label id="aerial-save-dl-wrap"><input type="checkbox" id="aerial-save-dl"> 💾 บันทึกภาพลงเครื่องด้วย</label>
     </div>
@@ -1081,9 +1093,9 @@
   var ringBoxCache = new WeakMap();
   function excludedCatOf(u) {
     if (u && (u.cat === 'a' || u.cat === 'w' || u.cat === 'o')) return u.cat;
-    var s = String((u && u.name) || '');
-    if (/ห้วย|ลำ|คลอง|แม่น้ำ|อ่าง|หนอง|บึง|สระ|ฝาย|เหมือง|น้ำ/.test(s)) return 'w';
-    if (/ซอย|ทาง|ถนน|ตรอก/.test(s)) return 'a';
+    var s = String((u && u.name) || '').trim();
+    if (/^ซอยs*ทาง(?:s*([^)]*))?s*$/.test(s)) return 'a';
+    if (/^(?:ห้วย|ลำ|คลอง|แม่น้ำ|อ่างเก็บน้ำ|อ่าง|หนอง|บึง|สระ|ฝาย|เหมือง|ร่องน้ำ|ทางน้ำ|แหล่งน้ำ)/.test(s)) return 'w';
     return s ? 'o' : 'a';
   }
   function excludedCatCounts() {
@@ -1207,7 +1219,7 @@
   var EXCLUDED_STYLES = {
     a: { fill: 'rgba(251, 146, 60, 0.14)', stroke: '#fb923c', wide: 'rgba(251, 146, 60, 0.78)' },
     w: { fill: 'rgba(56, 189, 248, 0.16)', stroke: '#38bdf8', wide: 'rgba(56, 189, 248, 0.78)' },
-    o: { fill: 'rgba(192, 132, 252, 0.14)', stroke: '#c084fc', wide: 'rgba(192, 132, 252, 0.78)' }
+    o: { fill: 'rgba(203, 213, 225, 0.14)', stroke: '#e2e8f0', wide: 'rgba(203, 213, 225, 0.78)' }
   };
   function drawMobileExcludedUnits(ctx, zoom, scale, topLeftX, topLeftY, w, h, viewWest, viewEast, viewNorth, viewSouth, enabledCats, fastMode) {
     if (!enabledCats || (!enabledCats.a && !enabledCats.w && !enabledCats.o)) return;
@@ -3080,6 +3092,7 @@
     jobMsg('กำลังตรวจข้อมูลและเตรียมชุดสำรอง ZIP…');
     try {
       if($('mobile-tools-menu'))$('mobile-tools-menu').setAttribute('open','');
+      if($('tools-sec-backup'))$('tools-sec-backup').open=true;
       status('กำลังตรวจข้อมูลและบัญชีภาพ…');
       var stEl=$('local-backup-status');if(stEl && stEl.scrollIntoView)stEl.scrollIntoView({block:'center',behavior:'smooth'});
       var records=typeof readAuthoritativeSurveys==='function'
@@ -3125,7 +3138,10 @@
       var smartPartBytes=Math.min(64*1024*1024,Math.max(40*1024*1024,estOverhead+Math.max(24*1024*1024,maxPhotoBytes+65536)));
       plan=await tools.plan(data,photos,{partBytes:smartPartBytes});plan.excludedNote=excludedNote;requested={};partBtns=[];release();
       var box=$('local-backup-files');box.hidden=false;box.innerHTML='';
-      status('ข้อมูล '+Object.keys(records).length+' รายการ'+(Object.keys(discRecords).length?(' · พบใหม่ '+Object.keys(discRecords).length+' รายการ'):'')+' · ภาพจริง '+photos.length+' ภาพ · ZIP '+plan.parts.length+' ชุด ต้องบันทึกให้ครบ'+excludedNote);
+      var approximateBytes=estOverhead+photos.reduce(function(sum,ph){return sum+Math.max(0,Number(ph.bytes)||0);},0);
+      var planInfo='ข้อมูล '+Object.keys(records).length+' รายการ'+(Object.keys(discRecords).length?(' · พบใหม่ '+Object.keys(discRecords).length+' รายการ'):'')+' · ภาพจริง '+photos.length+' ภาพ · ZIP '+plan.parts.length+' ชุด รวมประมาณ '+(approximateBytes/1048576).toFixed(1)+' MB · ไฟล์ใหม่จะใช้พื้นที่เพิ่ม ต้องบันทึกและตรวจให้ครบ'+excludedNote;
+      var planInfoEl=$('local-backup-plan-info');if(planInfoEl){planInfoEl.textContent=planInfo;planInfoEl.hidden=false;}
+      status(planInfo);
       plan.parts.forEach(function(_,i){var b=document.createElement('button');b.type='button';b.className='btn btn-sec btn-sm';b.textContent='เตรียม ZIP '+(i+1)+'/'+plan.parts.length;b.onclick=function(){preparePart(i).catch(function(e){alert(e.message);});};partBtns[i]=b;box.appendChild(b);});
       var savedFiles=document.createElement('input');savedFiles.type='file';savedFiles.accept='.zip,application/zip';savedFiles.multiple=true;savedFiles.hidden=true;
       var done=document.createElement('button');done.type='button';done.className='btn btn-sec btn-sm';done.textContent='เลือก ZIP ที่บันทึกแล้วเพื่อตรวจครบทุกชุด';
@@ -6422,8 +6438,8 @@
     }
     var other=Boolean(rec && (rec.note || (u.sales && rec.marketPricePWah!=='' && rec.marketPricePWah!=null) || (isVil && hasAnyVillageSpecificInput(rec.villageFactors))));
     var kind= count===0 && !other ? (photos>0?'photo':'todo') : (rec && rec.surveyStatus==='ready' ? (count===total?'ready':'partial') : 'draft');
-    var colors={todo:u.sales?'#00b4ff':(isVil?'#a855f7':'#facc15'),photo:'#6366f1',draft:'#fb923c',partial:'#f472b6',ready:'#22c55e'};
-    var fills={todo:u.sales?'rgba(0,180,255,.16)':(isVil?'rgba(168,85,247,.24)':'rgba(250,204,21,.12)'),photo:'rgba(99,102,241,.20)',draft:'rgba(251,146,60,.18)',partial:'rgba(244,114,182,.18)',ready:'rgba(34,197,94,.26)'};
+    var colors={todo:u.sales?'#ef4444':(isVil?'#a855f7':'#facc15'),photo:'#06b6d4',draft:'#fb923c',partial:'#f472b6',ready:'#22c55e'};
+    var fills={todo:u.sales?'rgba(239,68,68,.26)':(isVil?'rgba(168,85,247,.24)':'rgba(250,204,21,.12)'),photo:'rgba(6,182,212,.22)',draft:'rgba(251,146,60,.18)',partial:'rgba(244,114,182,.18)',ready:'rgba(34,197,94,.26)'};
     var label=kind==='todo'?'ยังไม่เริ่ม':kind==='photo'?'มีเฉพาะภาพ':kind==='draft'?'ร่าง':kind==='partial'?'เสร็จหน้างาน · ข้อมูลบางส่วน':'เสร็จครบ';
     return {kind:kind,group:kind==='partial'?'ready':kind,label:label,stroke:colors[kind],fill:fills[kind],count:count,total:total,photos:photos||0};
   }
@@ -7013,6 +7029,7 @@
       activeTileLoads--;
       entry.failed = true;
       entry.failedAt = Date.now();
+      if (mode === 'sat_hd' && onReady) onReady();
     };
     var lyrs = mode === 'road' ? 'm' : 'y';
     var scaleParam = mode === 'sat_hd' ? '&scale=2' : '';
@@ -7073,7 +7090,7 @@
     }
     if(hState==='received')p=Object.assign({},p,{stroke:'#334155',fill:'rgba(51,65,85,.55)'});
     else if(hState==='exported')p=Object.assign({},p,{stroke:'#4338ca',fill:'rgba(67,56,202,.40)'});
-    else if(hState==='changed')p=Object.assign({},p,{stroke:'#c2410c',fill:'rgba(194,65,12,.35)'});
+    else if(hState==='changed')p=Object.assign({},p,{stroke:'#b91c1c',fill:'rgba(185,28,28,.35)'});
     progressCache.set(u,{saved:saved,photos:photos,tState:tState,hState:hState,progress:p});return p;
   }
   function renderMercatorMap(canvas, view, highlightUnit, redrawFn) {
@@ -7310,7 +7327,7 @@
             vCtx.lineTo(hPts[j] * scale - topLeftX, hPts[j + 1] * scale - topLeftY);
           }
           vCtx.closePath();
-          vCtx.fillStyle = 'rgba(255,59,48,0.18)';
+          vCtx.fillStyle = 'rgba(245,158,11,0.22)';
           vCtx.fill();
           vCtx.lineWidth = 9;
           vCtx.strokeStyle = 'rgba(15,23,42,0.85)';
@@ -7320,7 +7337,7 @@
           vCtx.stroke();
           vCtx.lineWidth = 3.5;
           vCtx.setLineDash([]);
-          vCtx.strokeStyle = '#ff3b30';
+          vCtx.strokeStyle = '#f59e0b';
           vCtx.stroke();
           vCtx.setLineDash([]);
         }
@@ -8981,6 +8998,13 @@
         if (!wasMoved) tapped(p);
       }, { passive: true });
       canvas.addEventListener('touchcancel',function(){drag=null;pinch=null;cachedRect=null;cancelPendingTap();if(mapInteracting){mapInteracting=false;onRedraw();}});
+      canvas.addEventListener('wheel', function (ev) {
+        if (!ev.deltaY || ev.ctrlKey || pinch || !getView()) return;
+        ev.preventDefault();
+        cancelPendingTap();
+        var pixels = ev.deltaY * (ev.deltaMode === 1 ? 30 : ev.deltaMode === 2 ? 120 : 1);
+        zoomAt(getPt(ev, false), Math.max(-1.5, Math.min(1.5, -pixels / 120)));
+      }, { passive: false });
       canvas.addEventListener('mousedown', function (ev) {
         if(Date.now()<suppressMouseUntil)return;
         var view = getView();
@@ -9153,6 +9177,16 @@
       ctx.fillRect(0, 0, w, h);
       var tileZ = Math.max(7, Math.min(20, mapInteracting ? Math.round(zoom) : Math.ceil(zoom)));
       var tilePx = 256 * Math.pow(2, zoom - tileZ);
+      // Keep the visible tiles below the shared cache budget, including room for normal-size fallback tiles.
+      var visibleTileLimit = tileCacheBudget * 0.75;
+      function visibleTileBytes(size) {
+        return (Math.ceil(w / tilePx) + 1) * (Math.ceil(h / tilePx) + 1) * size * size * 4;
+      }
+      var tileMode = visibleTileBytes(512) <= visibleTileLimit ? 'sat_hd' : 'sat';
+      while (tileZ > 7 && visibleTileBytes(256) > visibleTileLimit) {
+        tileZ--;
+        tilePx *= 2;
+      }
       var drawSz = Math.ceil(tilePx) + 1;
       var maxTile = Math.pow(2, tileZ);
       var tx0 = Math.floor(topLeftX / tilePx), tx1 = Math.ceil((topLeftX + w) / tilePx) - 1;
@@ -9164,11 +9198,14 @@
           var wxTile = ((tx % maxTile) + maxTile) % maxTile;
           var dxTile = Math.floor(tx * tilePx - topLeftX);
           var dyTile = Math.floor(ty * tilePx - topLeftY);
-          var tile = getMapTile('sat_hd', tileZ, wxTile, ty, scheduleAerialRender);
+          var tile = getMapTile(tileMode, tileZ, wxTile, ty, scheduleAerialRender);
+          var fastSat = tileMode === 'sat_hd' && tileCache['sat/' + tileZ + '/' + wxTile + '/' + ty];
+          if (tileMode === 'sat_hd' && tile.failed && (!fastSat || fastSat.failed)) {
+            fastSat = getMapTile('sat', tileZ, wxTile, ty, scheduleAerialRender);
+          }
           if (tile.loaded) {
             ctx.drawImage(tile.img, dxTile, dyTile, drawSz, drawSz);
           } else {
-            var fastSat = tileCache['sat/' + tileZ + '/' + wxTile + '/' + ty];
             if (fastSat && fastSat.loaded) {
               ctx.drawImage(fastSat.img, dxTile, dyTile, drawSz, drawSz);
             } else {
@@ -9303,7 +9340,7 @@
               avCtx.stroke();
             }
             avCtx.lineWidth = drawHalo ? 2 : 1.5;
-            avCtx.strokeStyle = isSalesLayer ? '#00b4ff' : '#facc15';
+            avCtx.strokeStyle = isSalesLayer ? '#ef4444' : '#facc15';
             avCtx.stroke();
           }
           if (aerialShowVillages && !isSalesLayer && packVillages(cp).length) {
@@ -14087,8 +14124,8 @@
   refreshPhotoCounts(function () { if (pack) renderList(); });
 
   // Register Service Worker when served over HTTP/HTTPS (PWA offline shell)
-  if (false && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
-    try { navigator.serviceWorker.register("/mobile-survey/sw.js"); } catch (e) {}
+  if (true && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
+    try { navigator.serviceWorker.register("./sw.js"); } catch (e) {}
   }
 
   // Request persistent storage on supported browsers to reduce ITP/quota eviction risk
@@ -14105,6 +14142,7 @@
       fitMiniMapToViewport();
       drawMiniMap(currentUnit, false);
     }
+    if (typeof redrawAerialIfOpen === 'function') redrawAerialIfOpen();
   });
 
   function bootSurvey() {
