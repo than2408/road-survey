@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="theme-color" content="#0f4c3a" />
-<link rel="manifest" href="./manifest.json" />
-<title>ชุดสำรวจภาคสนาม 7/14 ปัจจัย (iOS &amp; Android)</title>
+
+<title>ชุดสำรวจภาคสนาม (มือถือ/แท็บเล็ต)</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: rgba(15,118,110,0.18); }
   html, body { margin: 0; padding: 0; background: #f3f6f5; color: #0f172a; font-family: "Noto Sans Thai", "Sarabun", -apple-system, BlinkMacSystemFont, "Leelawadee UI", "Tahoma", sans-serif; font-size: 16px; line-height: 1.48; }
@@ -233,11 +233,11 @@
         </div>
 
         <details class="card tools-acc" id="tools-sec-export">
-          <summary>📤 1. ส่งงานกลับไปเครื่อง PC</summary>
+          <summary>📤 1. ส่งงานกลับ PC / ส่งให้เจ้าของสาขา (ZIP)</summary>
           <div class="tools-acc-body">
-            <p class="muted" style="margin:0 0 8px;font-size:12px;">สร้างไฟล์ ZIP เพื่อส่งให้คอมพิวเตอร์หลัก (PC) ตรวจรับ — ข้อมูลและภาพในมือถือจะยังอยู่ครบ ไม่ถูกลบ</p>
-            <button type="button" class="btn btn-amber btn-sm" id="btn-export-top">📤 ส่งงานที่ทำใหม่ไปเครื่อง PC (ZIP)</button>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-export-all">📦 ส่งงานทั้งหมดไป PC อีกครั้ง (กรณีไฟล์เก่าหาย)</button>
+            <p class="muted" style="margin:0 0 8px;font-size:12px;">ใช้ได้ทั้งเจ้าของสาขาและผู้ช่วย — สร้างไฟล์ ZIP แล้วเลือกเซฟลงเครื่อง หรือกดแชร์ส่งทาง LINE / Google Drive ให้เจ้าของสาขาได้เลย (ข้อมูลและภาพในมือถือยังอยู่ครบ ไม่ถูกลบ)</p>
+            <button type="button" class="btn btn-amber btn-sm" id="btn-export-top">📤 ส่งงานที่ทำใหม่ (ZIP · เซฟเครื่อง / แชร์ LINE)</button>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-export-all">📦 ส่งงานทั้งหมดอีกครั้ง (กรณีไฟล์เก่าหาย)</button>
             <section id="photo-export-parts" class="card" hidden></section>
             <button type="button" class="btn btn-sec btn-sm" id="btn-load-pc-handoff" style="margin-top:8px;">✅ นำเข้าใบยืนยันจาก PC (ไม่บังคับ)</button>
             <input type="file" id="pc-handoff-input" accept=".json,application/json" hidden />
@@ -253,50 +253,65 @@
             <div id="gps-status" class="muted" style="margin:4px 0 8px;font-size:12px;">กดปุ่ม GPS เพื่อแสดงตำแหน่งคุณบนแผนที่และเรียงถนนใกล้ตัว</div>
             <button type="button" class="btn btn-sec btn-sm" id="btn-menu-pick-pack">📂 เลือกไฟล์ชุดงานใหม่ / อัปเดตชุดงาน</button>
             <div class="muted" style="font-size:11.5px;margin:3px 0 6px;">เลือกไฟล์ <code>field-pack-*.json</code> หรือ <code>sales-pack-*.json</code> จาก PC — สาขาเดิมเก็บงานเดิมไว้ สาขาใหม่จะล้างของเดิมหลังยืนยัน</div>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-menu-clear-mobile" style="color:#b91c1c;">🗑️ ล้างข้อมูลทั้งหมดในมือถือ เพื่อเริ่มงานใหม่</button>
             <button type="button" class="btn btn-sec btn-sm" id="btn-load-pack-toggle" hidden>เปิดหน้าต่างชุดงาน</button>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-load-team-progress" style="margin-top:8px;">👥 โหลดไฟล์ความคืบหน้าทีมจาก PC (กันเดินซ้ำ)</button>
-            <input type="file" id="team-progress-input" accept=".json,application/json" hidden />
-            <div id="team-progress-mobile-status" class="muted" style="margin-top:4px;"></div>
+            <div style="margin-top:10px;padding-top:8px;border-top:1px dashed #cbd5e1;">
+              <button type="button" class="btn btn-sec btn-sm" id="btn-menu-clear-mobile" style="color:#b91c1c;">🗑️ ล้างข้อมูลทั้งหมดในมือถือ เพื่อเริ่มงานใหม่</button>
+            </div>
           </div>
         </details>
 
         <details class="card tools-acc" id="team-online-details">
-          <summary>👥 3. ทีมสำรวจออนไลน์ (กรณีมีผู้ช่วย)</summary>
+          <summary>👥 3. ทีมสำรวจ (กรณีมีผู้ช่วย / ช่วยต่างสาขา)</summary>
           <div class="tools-acc-body">
-            <div class="muted" style="margin:0 0 6px;font-size:12px;">สำรวจคนเดียวไม่ต้องใช้ส่วนนี้ · ผู้รับผิดชอบสาขากดสร้างทีม แล้วส่งรหัสให้ผู้ช่วยแต่ละคนทาง LINE</div>
-            <label for="team-service-url">ที่อยู่บริการทีม</label>
-            <input id="team-service-url" type="url" value="https://road-survey-team.than2408.workers.dev" />
-            <label for="team-round">ชื่อหรือรหัสรอบงาน</label>
-            <input id="team-round" maxlength="80" placeholder="เช่น รอบสำรวจ 1 หรือรหัสจากชุดงาน" />
-            <button type="button" class="btn btn-sec" id="btn-team-create">สร้างทีมสำหรับสาขานี้</button>
-            <button type="button" class="btn btn-sec" id="btn-helper-switch-pack">🤝 สลับไปช่วยอีกสาขา (เก็บงานสาขาตัวเองไว้ไม่หาย)</button>
-            <input type="file" id="helper-pack-file-input" accept=".json,application/json" multiple hidden />
-            <div id="team-owner-panel" hidden style="margin-top:8px;padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;">
-              <strong style="font-size:13px;">🛡️ จัดการสมาชิกทีม (ผู้รับผิดชอบสาขา)</strong>
-              <div class="muted" style="margin:2px 0 6px;">ออกรหัสเฉพาะคนให้ผู้ช่วย เพื่อถอนหรือเปลี่ยนสิทธิ์รายคนได้โดยไม่กระทบเพื่อนคนอื่น</div>
-              <label for="team-member-label">ชื่อผู้ช่วยที่จะเชิญ</label>
-              <input id="team-member-label" maxlength="80" placeholder="เช่น นาย ข (ผู้ช่วยสำรวจ)" />
-              <label for="team-member-expiry">อายุรหัสเชิญ (ไม่บังคับ)</label>
-              <select id="team-member-expiry">
-                <option value="">ไม่มีกำหนดหมดอายุ</option>
-                <option value="24">24 ชั่วโมง</option>
-                <option value="168">7 วัน</option>
-                <option value="720">30 วัน</option>
-              </select>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
-                <button type="button" class="btn btn-sm" id="btn-team-invite-member">➕ สร้างรหัสเชิญผู้ช่วย</button>
-                <button type="button" class="btn btn-sec btn-sm" id="btn-team-refresh-members">🔄 โหลดรายชื่อสมาชิก</button>
+            <div class="muted" style="margin:0 0 8px;font-size:12px;">สำรวจคนเดียวไม่ต้องใช้ส่วนนี้ · แยกขั้นตอนสำหรับเจ้าของสาขาและผู้ช่วยไว้ด้านล่าง</div>
+
+            <div style="padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;margin-bottom:8px;">
+              <strong style="font-size:12.5px;color:#0f4c3a;">🏠 สำหรับเจ้าของสาขา (สร้างทีมและเชิญผู้ช่วย)</strong>
+              <label for="team-round" style="margin-top:6px;">ชื่อหรือรหัสรอบงาน</label>
+              <input id="team-round" maxlength="80" placeholder="เช่น รอบสำรวจ 1 หรือรหัสจากชุดงาน" />
+              <button type="button" class="btn btn-sec btn-sm" id="btn-team-create" style="margin-top:6px;">สร้างทีมสำหรับสาขานี้</button>
+              <div id="team-owner-panel" hidden style="margin-top:8px;padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;">
+                <strong style="font-size:13px;">🛡️ จัดการสมาชิกทีม (ผู้รับผิดชอบสาขา)</strong>
+                <div class="muted" style="margin:2px 0 6px;">ออกรหัสเฉพาะคนให้ผู้ช่วย เพื่อถอนหรือเปลี่ยนสิทธิ์รายคนได้โดยไม่กระทบเพื่อนคนอื่น</div>
+                <label for="team-member-label">ชื่อผู้ช่วยที่จะเชิญ</label>
+                <input id="team-member-label" maxlength="80" placeholder="เช่น นาย ข (ผู้ช่วยสำรวจ)" />
+                <label for="team-member-expiry">อายุรหัสเชิญ (ไม่บังคับ)</label>
+                <select id="team-member-expiry">
+                  <option value="">ไม่มีกำหนดหมดอายุ</option>
+                  <option value="24">24 ชั่วโมง</option>
+                  <option value="168">7 วัน</option>
+                  <option value="720">30 วัน</option>
+                </select>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+                  <button type="button" class="btn btn-sm" id="btn-team-invite-member">➕ สร้างรหัสเชิญผู้ช่วย</button>
+                  <button type="button" class="btn btn-sec btn-sm" id="btn-team-refresh-members">🔄 โหลดรายชื่อสมาชิก</button>
+                </div>
+                <div id="team-members-list" style="margin-top:8px;"></div>
               </div>
-              <div id="team-members-list" style="margin-top:8px;"></div>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-team-share" style="margin-top:6px;">📤 ส่งรหัสเข้าทีมให้เพื่อนทาง LINE</button>
             </div>
-            <label for="team-invite">รหัสเข้าทีม (วางรหัสที่เพื่อนส่งมา หรือคัดลอกส่งทาง LINE)</label>
-            <textarea id="team-invite" rows="3" autocomplete="off" spellcheck="false"></textarea>
-            <button type="button" class="btn btn-sec" id="btn-team-join">เข้าทีมจากรหัส</button>
-            <button type="button" class="btn btn-sec" id="btn-team-share">ส่งรหัสเข้าทีมให้เพื่อน</button>
-            <button type="button" class="btn btn-sec" id="btn-team-leave" hidden>ออกจากทีม / หยุดเชื่อมต่อ</button>
+
+            <div style="padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;margin-bottom:8px;">
+              <strong style="font-size:12.5px;color:#0369a1;">🤝 สำหรับผู้ช่วย (ไปช่วยสำรวจสาขาอื่น)</strong>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-helper-switch-pack" style="margin-top:6px;">🤝 สลับไปช่วยอีกสาขา (เก็บงานสาขาตัวเองไว้ไม่หาย)</button>
+              <input type="file" id="helper-pack-file-input" accept=".json,application/json" multiple hidden />
+              <label for="team-invite" style="margin-top:6px;">รหัสเข้าทีม (วางรหัสที่เจ้าของสาขาส่งมาทาง LINE)</label>
+              <textarea id="team-invite" rows="2" autocomplete="off" spellcheck="false"></textarea>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-team-join" style="margin-top:4px;">เข้าทีมจากรหัส</button>
+              <div class="muted" style="font-size:11.5px;margin-top:6px;">💡 สำรวจเสร็จแล้ว ให้เปิด <strong>หมวด 1 ด้านบน</strong> เพื่อสร้างไฟล์ ZIP เซฟลงเครื่องหรือแชร์ทาง LINE ส่งให้เจ้าของสาขา</div>
+            </div>
+
+            <button type="button" class="btn btn-sec btn-sm" id="btn-load-team-progress">👥 โหลดไฟล์ความคืบหน้าทีมจาก PC (กันเดินซ้ำ)</button>
+            <input type="file" id="team-progress-input" accept=".json,application/json" hidden />
+            <div id="team-progress-mobile-status" class="muted" style="margin-top:4px;"></div>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-team-leave" hidden style="margin-top:6px;">ออกจากทีม / หยุดเชื่อมต่อ</button>
             <div id="team-live-status" class="muted" role="status" aria-live="polite" style="margin-top:6px;"></div>
-            <button type="button" class="btn btn-sec" id="btn-team-reset-queue" hidden>ล้างรายการส่งสถานะทีมที่ค้าง</button>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-team-reset-queue" hidden>ล้างรายการส่งสถานะทีมที่ค้าง</button>
+            <details style="margin-top:8px;">
+              <summary style="font-size:11.5px;color:#475569;cursor:pointer;">⚙️ ตั้งค่าขั้นสูง (ที่อยู่เซิร์ฟเวอร์ทีม)</summary>
+              <label for="team-service-url" style="margin-top:4px;">ที่อยู่บริการทีม</label>
+              <input id="team-service-url" type="url" value="https://road-survey-team.than2408.workers.dev" />
+            </details>
           </div>
         </details>
 
@@ -320,7 +335,7 @@
         <details class="card tools-acc" id="tools-sec-backup">
           <summary>💾 5. สำรอง / กู้คืนไฟล์ในมือถือ (ออฟไลน์)</summary>
           <div class="tools-acc-body">
-            <div class="muted" style="font-size:12px;">เก็บงานและภาพทั้งหมดเป็นไฟล์ ZIP ไว้ในเครื่องหรือส่งเก็บใน LINE/Drive ไว้กู้คืนภายหลัง (ไม่ใช่ไฟล์ส่งให้ PC)</div>
+            <div class="muted" style="font-size:12px;"><strong>ใช้เก็บสำรองและกู้คืนเครื่องตัวเองเท่านั้น</strong> (กันมือถือหายหรือล้างข้อมูล) · หากต้องการส่งงานให้เจ้าของสาขา/PC ให้ใช้ <strong>หมวด 1 ด้านบน</strong></div>
             <div id="backup-status-text" class="muted" style="margin:4px 0 8px;">เก็บไว้นอกแอป กันเผลอล้างประวัติหรือมือถือเสีย</div>
             <div id="field-capacity-warning" class="warn-box" role="status" hidden></div>
             <div class="row" style="gap:6px;">
@@ -344,7 +359,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v216</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v217</div>
       </nav>
     </details>
     </div>
@@ -14072,8 +14087,8 @@
   refreshPhotoCounts(function () { if (pack) renderList(); });
 
   // Register Service Worker when served over HTTP/HTTPS (PWA offline shell)
-  if (true && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
-    try { navigator.serviceWorker.register("./sw.js"); } catch (e) {}
+  if (false && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
+    try { navigator.serviceWorker.register("/mobile-survey/sw.js"); } catch (e) {}
   }
 
   // Request persistent storage on supported browsers to reduce ITP/quota eviction risk

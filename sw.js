@@ -1,5 +1,5 @@
-const CACHE_NAME = 'road-mobile-survey-v216';
-const ASSETS = ["./","./index.html","./manifest.json"];
+const CACHE_NAME = 'road-mobile-survey-v217';
+const ASSETS = ["/mobile-survey","/mobile-survey/manifest.json"];
 const SHELL_URLS = new Set(ASSETS.map(function (asset) { return new URL(asset, self.location.href).href; }));
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE_NAME).then(function (c) { return c.addAll(ASSETS); }));
