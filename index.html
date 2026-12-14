@@ -364,7 +364,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v220</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v221</div>
       </nav>
     </details>
     </div>
@@ -1143,14 +1143,33 @@
     ringBoxCache.set(u, out);
     return out;
   }
+  // Optional map layers describe the active workspace, not stored survey results.
+  // An explicit empty array is authoritative; an omitted legacy layer is not.
+  function selectPackOverlay(primary, companion, key, fallback) {
+    if (primary && Array.isArray(primary[key])) return primary[key];
+    if (companion && Array.isArray(companion[key])) return companion[key];
+    return Array.isArray(fallback) ? fallback : [];
+  }
+  function stripPackOverlays(p) {
+    if (!p || (!Object.hasOwn(p, 'grid4000') && !Object.hasOwn(p, 'excludedUnits'))) return p;
+    var copy = Object.assign({}, p);
+    delete copy.grid4000;
+    delete copy.excludedUnits;
+    return copy;
+  }
+  function writeActiveOverlays(st, grid, excluded) {
+    if (Array.isArray(grid) && grid.length) st.put({ id: 'overlay:grid4000', data: grid });
+    else st.delete('overlay:grid4000');
+    if (Array.isArray(excluded) && excluded.length) st.put({ id: 'overlay:excludedUnits', data: excluded });
+    else st.delete('overlay:excludedUnits');
+  }
   function saveOverlaysToIdb(grid, excluded) {
     openPhotoDb().then(function (db) {
       if (!db || !db.objectStoreNames || !db.objectStoreNames.contains('exports')) return;
       try {
         var tx = db.transaction('exports', 'readwrite');
         var st = tx.objectStore('exports');
-        if (Array.isArray(grid) && grid.length) st.put({ id: 'overlay:grid4000', data: grid });
-        if (Array.isArray(excluded) && excluded.length) st.put({ id: 'overlay:excludedUnits', data: excluded });
+        writeActiveOverlays(st, grid, excluded);
       } catch (e) {}
     });
   }
@@ -1188,7 +1207,7 @@
       } catch (e) { cb(null, null, null, null); }
     });
   }
-  function loadOverlaysFromIdb() {
+  function loadOverlaysFromIdb(expectedPrimary, expectedCompanion) {
     openPhotoDb().then(function (db) {
       if (!db || !db.objectStoreNames || !db.objectStoreNames.contains('exports')) return;
       try {
@@ -1197,6 +1216,7 @@
         var r1 = st.get('overlay:grid4000');
         var r2 = st.get('overlay:excludedUnits');
         tx.oncomplete = function () {
+          if (pack !== expectedPrimary || companionPack !== expectedCompanion) return;
           var changed = false;
           if (!overlayGrid4000.length && r1 && r1.result && Array.isArray(r1.result.data)) { overlayGrid4000 = r1.result.data; changed = true; }
           if (!overlayExcludedUnits.length && r2 && r2.result && Array.isArray(r2.result.data)) { overlayExcludedUnits = r2.result.data; changed = true; }
@@ -6508,7 +6528,7 @@
     changes[PACK_STATE_KEY] = JSON.stringify(state);
     return changes;
   }
-  async function commitWorkspaceChange(state, primary, companion, preserveOtherScopes) {
+  async function commitWorkspaceChange(state, primary, companion, preserveOtherScopes, overlays) {
     workspaceChangeInFlight = true;
     localBackupBusy = true;
     try {
@@ -6534,6 +6554,7 @@
         var store = tx.objectStore('exports');
         if (!preserveOtherScopes) store.clear();
         else store.delete('current');
+        if (primary) writeActiveOverlays(store, overlays && overlays.grid, overlays && overlays.excluded);
         if (primary) resetExportLedgerInTransaction(tx, primary, companion);
         if (primary) store.put({ id: 'pack:primary', data: primary });
         if (companion) store.put({ id: 'pack:companion', data: companion });
@@ -6574,11 +6595,15 @@
     await mobilePhotos.restore();
     if (mobilePhotos.isBusy() || gdriveBusy) throw new Error('กรุณารอให้เก็บภาพหรือส่งไฟล์เสร็จก่อนนำเข้า JSON');
     setActiveJob('กำลังนำเข้าชุดงานใหม่ลงเครื่อง…');
-    await commitWorkspaceChange({ mode: 'manual', storage: 'idb', packId: primary.packId || '' }, primary, companion, Boolean(preserveOtherScopes));
+    var grid = selectPackOverlay(primary, companion, 'grid4000');
+    var excluded = selectPackOverlay(primary, companion, 'excludedUnits');
+    primary = stripPackOverlays(primary);
+    companion = stripPackOverlays(companion);
+    await commitWorkspaceChange({ mode: 'manual', storage: 'idb', packId: primary.packId || '' }, primary, companion, Boolean(preserveOtherScopes), {grid:grid, excluded:excluded});
     pack=null; companionPack=null; surveys={}; companionSurveyCache={}; companionUnitSet=new Set();
     mapUnitCache=null; ovPickedUnit=null; driveUnitIndex=null; currentUnit=null;
     gdriveFolderCache=Object.create(null); gdriveJsonFileCache=Object.create(null);
-    overlayGrid4000=[]; overlayExcludedUnits=[]; photoCountsByUnit={};
+    overlayGrid4000=grid; overlayExcludedUnits=excluded; photoCountsByUnit={};
     mobilePhotos.reset();
     mobileBackup.reset();
     setPack(primary, false, companion);
@@ -6678,8 +6703,10 @@
       if (!db) throw Error('เปิดที่เก็บข้อมูลชุดงานไม่ได้ ข้อมูลเดิมยังอยู่');
       var nextGrid = incoming.find(function(p) { return Array.isArray(p.grid4000); });
       var nextExcl = incoming.find(function(p) { return Array.isArray(p.excludedUnits); });
-      var grid = nextGrid ? nextGrid.grid4000 : overlayGrid4000;
-      var excl = nextExcl ? nextExcl.excludedUnits : overlayExcludedUnits;
+      var grid = nextGrid ? nextGrid.grid4000 : activeGrid4000();
+      var excl = nextExcl ? nextExcl.excludedUnits : activeExcludedUnits();
+      update.primary = stripPackOverlays(update.primary);
+      update.companion = stripPackOverlays(update.companion);
       var values = {};
       values[PACK_KEY] = null;
       values[COMPANION_KEY] = null;
@@ -6701,10 +6728,7 @@
             st.put({id:'pack:primary',data:update.primary});
             if (update.companion) st.put({id:'pack:companion',data:update.companion});
             else st.delete('pack:companion');
-            if (Array.isArray(grid) && grid.length) st.put({id:'overlay:grid4000',data:grid});
-            else st.delete('overlay:grid4000');
-            if (Array.isArray(excl) && excl.length) st.put({id:'overlay:excludedUnits',data:excl});
-            else st.delete('overlay:excludedUnits');
+            writeActiveOverlays(st, grid, excl);
             st.put({id:'pack-update:'+String(update.primary.packId || Date.now())+':'+String(update.companion && update.companion.packId || ''),
               updatedAt:new Date().toISOString(),previousPackIds:expectedIds,nextPackIds:[update.primary,update.companion].filter(Boolean).map(function(p){return p.packId;}),
               retained:update.retained,added:update.added,changedRefs:update.changedRefs});
@@ -6748,24 +6772,11 @@
     }
     if (saveToStorage) {
       // Offload large optional overlays (grid4000, excludedUnits) to IndexedDB so localStorage never hits 5MB quota
-      var pickBestOverlay = function (a, b, prev) {
-        var cands = [a, b, prev].filter(function (x) { return Array.isArray(x) && x.length > 0; });
-        if (!cands.length) return null;
-        cands.sort(function (x, y) { return y.length - x.length; });
-        return cands[0];
-      };
       var sameBranchPrev = pack && sameScope(pack, nextPack);
-      var nextGrid = pickBestOverlay(nextPack.grid4000, candidateCompanion && candidateCompanion.grid4000, sameBranchPrev ? overlayGrid4000 : null);
-      var nextExcl = pickBestOverlay(nextPack.excludedUnits, candidateCompanion && candidateCompanion.excludedUnits, sameBranchPrev ? overlayExcludedUnits : null);
-      var stripOverlays = function (p) {
-        if (!p || (!p.grid4000 && !p.excludedUnits)) return p;
-        var copy = Object.assign({}, p);
-        delete copy.grid4000;
-        delete copy.excludedUnits;
-        return copy;
-      };
-      var slimNext = stripOverlays(nextPack);
-      var slimComp = stripOverlays(candidateCompanion);
+      var nextGrid = selectPackOverlay(nextPack, candidateCompanion, 'grid4000', sameBranchPrev ? activeGrid4000() : null);
+      var nextExcl = selectPackOverlay(nextPack, candidateCompanion, 'excludedUnits', sameBranchPrev ? activeExcludedUnits() : null);
+      var slimNext = stripPackOverlays(nextPack);
+      var slimComp = stripPackOverlays(candidateCompanion);
       var hasIdb = typeof indexedDB !== 'undefined' && !!indexedDB;
       if (hasIdb) savePacksToIdb(slimNext, slimComp);
       var keys = [PACK_KEY, COMPANION_KEY, PACK_STATE_KEY];
@@ -6785,13 +6796,15 @@
         try { localStorage.removeItem(COMPANION_KEY); } catch(ignore) {}
         try { localStorage.setItem(PACK_STATE_KEY, JSON.stringify({mode:'manual',packId:nextPack.packId || '',storage:'idb'})); } catch(ignore) {}
       }
-      if (nextGrid) overlayGrid4000 = nextGrid;
-      if (nextExcl) overlayExcludedUnits = nextExcl;
-      if (nextGrid || nextExcl) saveOverlaysToIdb(nextGrid, nextExcl);
+      overlayGrid4000 = nextGrid;
+      overlayExcludedUnits = nextExcl;
+      saveOverlaysToIdb(nextGrid, nextExcl);
+      nextPack = slimNext;
+      candidateCompanion = slimComp;
     } else {
       if (Array.isArray(nextPack.grid4000) && nextPack.grid4000.length) overlayGrid4000 = nextPack.grid4000;
       if (Array.isArray(nextPack.excludedUnits) && nextPack.excludedUnits.length) overlayExcludedUnits = nextPack.excludedUnits;
-      if (!overlayGrid4000.length || !overlayExcludedUnits.length) loadOverlaysFromIdb();
+      if (!overlayGrid4000.length || !overlayExcludedUnits.length) loadOverlaysFromIdb(nextPack, candidateCompanion);
     }
     invalidateHandoff();
     pack = nextPack;
