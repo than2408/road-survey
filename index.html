@@ -231,7 +231,7 @@
       <nav class="mobile-tools-panel" aria-label="เครื่องมือสำรวจ">
         <h2>เมนูใช้งาน</h2>
         <div class="card" style="margin-top:0;margin-bottom:8px;">
-          <label for="in-reviewer" style="margin-top:0;">👤 ชื่อผู้สำรวจ (จะติดไปกับงานและภาพถ่าย)</label>
+          <label for="in-reviewer" style="margin-top:0;">👤 ชื่อของคุณ (ใช้กับผลสำรวจ ภาพ และทีม)</label>
           <input id="in-reviewer" placeholder="เช่น นายสมชาย" />
         </div>
 
@@ -264,19 +264,23 @@
         </details>
 
         <details class="card tools-acc" id="team-online-details">
-          <summary>👥 3. ทีมสำรวจ (กรณีมีผู้ช่วย / ช่วยต่างสาขา)</summary>
+          <summary>👥 3. ทีมสำรวจ (ใช้เมื่อมีผู้ช่วย)</summary>
           <div class="tools-acc-body">
-            <div class="muted" style="margin:0 0 8px;font-size:12px;">สำรวจคนเดียวไม่ต้องใช้ส่วนนี้ · แยกขั้นตอนสำหรับเจ้าของสาขาและผู้ช่วยไว้ด้านล่าง</div>
+            <div class="muted" style="margin:0 0 8px;font-size:12px;">สำรวจคนเดียวข้ามส่วนนี้ได้ · ถ้ามีผู้ช่วย ให้โหลดชุดงานสาขาก่อน แล้วกรอกชื่อของคุณ เจ้าของสาขาใช้กรอบแรก ผู้ช่วยใช้กรอบถัดไป</div>
+            <label for="team-person-name">ชื่อของคุณ (ช่องเดียวกับชื่อด้านบน แก้ที่ใดก็ได้)</label>
+            <input id="team-person-name" maxlength="80" placeholder="เช่น นายสมชาย" autocomplete="name" />
 
             <div style="padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;margin-bottom:8px;">
               <strong style="font-size:12.5px;color:#0f4c3a;">🏠 สำหรับเจ้าของสาขา (สร้างทีมและเชิญผู้ช่วย)</strong>
-              <label for="team-round" style="margin-top:6px;">ชื่อหรือรหัสรอบงาน</label>
-              <input id="team-round" maxlength="80" placeholder="เช่น รอบสำรวจ 1 หรือรหัสจากชุดงาน" />
+              <div class="muted" style="margin-top:6px;font-size:12px;">1. กดสร้างทีมออนไลน์ · 2. ใส่ชื่อผู้ช่วยและสร้างรหัสเชิญ · 3. ส่งรหัสเชิญและไฟล์ชุดงานให้ผู้ช่วยแยกกัน</div>
+              <label for="team-round" style="margin-top:6px;">รอบงาน (ปกติใช้ 1)</label>
+              <input id="team-round" maxlength="80" value="1" aria-describedby="team-round-help" />
+              <div id="team-round-help" class="muted" style="font-size:11.5px;margin-top:3px;">ถ้าไฟล์ชุดงานมีรหัสรอบ ระบบจะใช้รหัสนั้นเอง ไม่ต้องแก้ช่องนี้ในการใช้งานทั่วไป</div>
               <button type="button" class="btn btn-sec btn-sm" id="btn-team-create" style="margin-top:6px;">สร้างทีมสำหรับสาขานี้</button>
               <div id="team-owner-panel" hidden style="margin-top:8px;padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;">
                 <strong style="font-size:13px;">🛡️ จัดการสมาชิกทีม (ผู้รับผิดชอบสาขา)</strong>
                 <div class="muted" style="margin:2px 0 6px;">ออกรหัสเฉพาะคนให้ผู้ช่วย เพื่อถอนหรือเปลี่ยนสิทธิ์รายคนได้โดยไม่กระทบเพื่อนคนอื่น</div>
-                <label for="team-member-label">ชื่อผู้ช่วยที่จะเชิญ</label>
+                <label for="team-member-label">ชื่อผู้ช่วยที่จะเชิญ (หนึ่งคนต่อหนึ่งรหัส)</label>
                 <input id="team-member-label" maxlength="80" placeholder="เช่น นาย ข (ผู้ช่วยสำรวจ)" />
                 <label for="team-member-expiry">อายุรหัสเชิญ (ไม่บังคับ)</label>
                 <select id="team-member-expiry">
@@ -291,14 +295,15 @@
                 </div>
                 <div id="team-members-list" style="margin-top:8px;"></div>
               </div>
-              <button type="button" class="btn btn-sec btn-sm" id="btn-team-share" style="margin-top:6px;">📤 ส่งรหัสเข้าทีมให้เพื่อนทาง LINE</button>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-team-share" style="margin-top:6px;">📤 ส่งรหัสเชิญผู้ช่วยทาง LINE</button>
             </div>
 
             <div style="padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;margin-bottom:8px;">
               <strong style="font-size:12.5px;color:#0369a1;">🤝 สำหรับผู้ช่วย (ไปช่วยสำรวจสาขาอื่น)</strong>
+              <div class="muted" style="margin-top:6px;font-size:12px;">1. รับไฟล์ชุดงานและรหัสเชิญจากเจ้าของสาขา · 2. โหลดชุดงานสาขานั้น · 3. วางรหัสเชิญแล้วกดเข้าทีม</div>
               <button type="button" class="btn btn-sec btn-sm" id="btn-helper-switch-pack" style="margin-top:6px;">🤝 สลับไปช่วยอีกสาขา (เก็บงานสาขาตัวเองไว้ไม่หาย)</button>
               <input type="file" id="helper-pack-file-input" accept=".json,application/json" multiple hidden />
-              <label for="team-invite" style="margin-top:6px;">รหัสเข้าทีม (วางรหัสที่เจ้าของสาขาส่งมาทาง LINE)</label>
+              <label for="team-invite" style="margin-top:6px;">รหัสเชิญจากเจ้าของสาขา (วางข้อความที่ได้รับทาง LINE)</label>
               <textarea id="team-invite" rows="2" autocomplete="off" spellcheck="false"></textarea>
               <button type="button" class="btn btn-sec btn-sm" id="btn-team-join" style="margin-top:4px;">เข้าทีมจากรหัส</button>
               <div class="muted" style="font-size:11.5px;margin-top:6px;">💡 สำรวจเสร็จแล้ว ให้เปิด <strong>หมวด 1 ด้านบน</strong> เพื่อสร้างไฟล์ ZIP เซฟลงเครื่องหรือแชร์ทาง LINE ส่งให้เจ้าของสาขา</div>
@@ -364,7 +369,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v221</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v222</div>
       </nav>
     </details>
     </div>
@@ -5507,7 +5512,7 @@
       throw Error('รหัสรอบสำรวจของทีมไม่ตรงกับชุดงานที่เปิดอยู่ กรุณาใช้ชุดงานและทีมของรอบเดียวกัน');
     }
     var revName = ($('in-reviewer').value || '').trim();
-    if (!revName) throw Error('กรุณาระบุชื่อผู้สำรวจก่อนเข้าทีม');
+    if (!revName) throw Error('กรุณากรอกชื่อของคุณในเมนูทีมก่อนสร้างหรือเข้าทีม');
     if (revName.length > 80) throw Error('ชื่อผู้สำรวจต้องไม่เกิน 80 ตัวอักษร');
     if (data.version === 2) {
       if (!/^[a-f0-9]{64}$/.test(data.room || '') || !/^[a-zA-Z0-9._-]{3,64}$/.test(data.memberId || '') || !/^[a-f0-9]{64}$/.test(data.token || '')) {
@@ -12816,6 +12821,7 @@
     try { $('in-reviewer').value = localStorage.getItem(REVIEWER_KEY) || ''; } catch (e) {}
     var persistReviewer = function () {
       var v = ($('in-reviewer').value || '').trim();
+      if ($('team-person-name')) $('team-person-name').value = $('in-reviewer').value;
       try { if (v) localStorage.setItem(REVIEWER_KEY, v); else localStorage.removeItem(REVIEWER_KEY); } catch (e) {}
       if (v && $('reviewer-prompt-card')) $('reviewer-prompt-card').hidden = true;
     };
@@ -12825,10 +12831,29 @@
       if (teamConfig && teamClient) teamClient.resume();
     });
   }
+  if ($('team-person-name') && $('in-reviewer')) {
+    $('team-person-name').value = $('in-reviewer').value;
+    $('team-person-name').addEventListener('input', function () {
+      $('in-reviewer').value = $('team-person-name').value;
+      $('in-reviewer').dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    $('team-person-name').addEventListener('change', function () {
+      $('in-reviewer').dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+  if ($('team-online-details')) $('team-online-details').addEventListener('toggle', function () {
+    if (!$('team-online-details').open) return;
+    if ($('team-person-name') && $('in-reviewer')) $('team-person-name').value = $('in-reviewer').value;
+    if ($('team-round')) {
+      if (pack && pack.surveyRoundId) $('team-round').value = String(pack.surveyRoundId);
+      else if (!$('team-round').value.trim()) $('team-round').value = '1';
+    }
+  });
   if ($('btn-reviewer-confirm')) $('btn-reviewer-confirm').onclick = function () {
     var v = ($('in-reviewer-prompt') ? $('in-reviewer-prompt').value : '').trim();
     if (!v) { alert('กรุณากรอกชื่อผู้สำรวจก่อนกดยืนยัน'); if ($('in-reviewer-prompt')) $('in-reviewer-prompt').focus(); return; }
     if ($('in-reviewer')) $('in-reviewer').value = v;
+    if ($('team-person-name')) $('team-person-name').value = v;
     try { localStorage.setItem(REVIEWER_KEY, v); } catch (e) {}
     if ($('reviewer-prompt-card')) $('reviewer-prompt-card').hidden = true;
   };
@@ -14558,7 +14583,7 @@
       var room = randomHexBytes(32);
       var ownerMemberId = 'own_' + randomHexBytes(8);
       var ownerToken = randomHexBytes(32);
-      var inputRound = ($('team-round').value || '').trim();
+      var inputRound = ($('team-round').value || '').trim() || '1';
       var effectiveRound = (pack && pack.surveyRoundId) ? String(pack.surveyRoundId) : inputRound;
       if (effectiveRound && $('team-round')) $('team-round').value = effectiveRound;
       var next = await validateTeamConfig({
@@ -14596,7 +14621,7 @@
       $('team-invite').value = 'roadteam2.' + btoa(unescape(encodeURIComponent(JSON.stringify(inviteObj))));
       $('team-member-label').value = '';
       await refreshTeamMembersList();
-      alert('สร้างรหัสเชิญเฉพาะของ ' + label + ' แล้ว กด “ส่งรหัสเข้าทีมให้เพื่อน” หรือคัดลอกส่งทาง LINE ได้เลย');
+      alert('สร้างรหัสเชิญเฉพาะของ ' + label + ' แล้ว กด “ส่งรหัสเชิญผู้ช่วยทาง LINE” หรือคัดลอกส่งทาง LINE ได้เลย');
     } catch (e) { alert('สร้างรหัสเชิญไม่สำเร็จ: ' + e.message); }
   };
   if ($('btn-team-refresh-members')) $('btn-team-refresh-members').onclick = function () { refreshTeamMembersList(); };
