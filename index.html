@@ -113,7 +113,7 @@
   #overview-map-card { padding: 8px; }
   #overview-map, #mini-map { height: clamp(280px, 58vh, 620px); height: clamp(280px, 58svh, 620px); }
   .map-layer-controls { margin-top: 6px; }
-  .legend-sale-tag { position: relative; display: inline-block; width: 13px; height: 9px; flex: 0 0 auto; background: #6d28d9; clip-path: polygon(0 0, 68% 0, 100% 50%, 68% 100%, 0 100%); }
+  .legend-sale-tag { position: relative; display: inline-block; width: 13px; height: 9px; flex: 0 0 auto; background: #be185d; clip-path: polygon(0 0, 68% 0, 100% 50%, 68% 100%, 0 100%); }
   .legend-sale-tag::after { content: ''; position: absolute; width: 2.5px; height: 2.5px; border-radius: 50%; background: #fff; top: 3px; right: 3.5px; }
   .map-layer-controls .btn { margin-left: auto; }
   .map-layer-actions { flex: 1 0 100%; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0 1px; margin-top: 2px; border-top: 1px solid #e2eae6; }
@@ -278,7 +278,7 @@
             <label for="team-person-name">ชื่อของคุณ (ใช้แสดงให้เพื่อนในทีมเห็น)</label>
             <input id="team-person-name" maxlength="80" placeholder="เช่น นายสมชาย" autocomplete="name" />
 
-            <div style="padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;margin-bottom:8px;">
+            <div style="padding:10px;border:1px solid #cbd5e1;border-left:4px solid #0f766e;border-radius:10px;background:#f8fafc;margin-bottom:10px;">
               <strong style="font-size:12.5px;color:#0f4c3a;">🏠 1) สำหรับเจ้าของสาขา (สร้างทีมและเชิญผู้ช่วย)</strong>
               <div class="muted" style="margin-top:4px;font-size:12px;">ขั้นที่ 1 กดสร้างทีม → ขั้นที่ 2 พิมพ์ชื่อผู้ช่วยแล้วกดสร้างรหัสเชิญ → ขั้นที่ 3 กดคัดลอกหรือส่งทาง LINE พร้อมไฟล์ชุดงาน</div>
               <label for="team-round" style="margin-top:6px;">รหัสรอบงาน (เว้นว่างได้ ระบบตั้งให้เอง)</label>
@@ -315,7 +315,7 @@
               <button type="button" class="btn btn-sec btn-sm" id="btn-team-share" style="margin-top:6px;">📤 ส่งรหัสเชิญผู้ช่วยทาง LINE</button>
             </div>
 
-            <div style="padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;margin-bottom:8px;">
+            <div style="padding:10px;border:1px solid #cbd5e1;border-left:4px solid #0369a1;border-radius:10px;background:#f8fafc;margin-bottom:10px;">
               <strong style="font-size:12.5px;color:#0369a1;">🤝 2) สำหรับผู้ช่วย (ไปช่วยสำรวจสาขาอื่น)</strong>
               <div class="muted" style="margin-top:4px;font-size:12px;">ขั้นที่ 1 โหลดชุดงานของสาขาที่จะไปช่วย → ขั้นที่ 2 วางรหัสเชิญ (ขึ้นต้น roadteam2.) → ขั้นที่ 3 กดปุ่มเข้าทีมด้านล่าง</div>
               <button type="button" class="btn btn-sec btn-sm" id="btn-helper-switch-pack" style="margin-top:6px;">🤝 สลับไปช่วยอีกสาขา (เก็บงานสาขาตัวเองไว้ไม่หาย)</button>
@@ -384,7 +384,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v225</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v226</div>
       </nav>
     </details>
     </div>
@@ -472,16 +472,16 @@
       </div>
       <fieldset class="map-layer-controls">
         <legend>แสดงชั้นข้อมูล</legend>
-        <label><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
-        <label id="layer-villages-wrap" hidden><input type="checkbox" id="layer-villages" checked> <span style="display:inline-block;width:10px;border-top:3px solid #a855f7;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
-        <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #ef4444;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
-        <label><input type="checkbox" id="layer-disc-sales"> <span class="legend-sale-tag" aria-hidden="true"></span> แปลงขาย</label>
-        <label><input type="checkbox" id="layer-disc-roads"> <span style="display:inline-block;width:10px;border-top:3px solid #d946ef;vertical-align:middle" aria-hidden="true"></span> ถนนใหม่</label>
-        <label id="layer-grid-wrap" hidden><input type="checkbox" id="layer-grid" checked> <span style="display:inline-block;width:10px;border-top:1.5px solid #94a3b8;vertical-align:middle" aria-hidden="true"></span> ระวาง</label>
-        <label id="layer-ex-a-wrap" hidden><input type="checkbox" id="layer-ex-a"> <span style="display:inline-block;width:11px;border-top:2px dashed #fb923c;vertical-align:middle" aria-hidden="true"></span> ซอยทาง</label>
-        <label id="layer-ex-w-wrap" hidden><input type="checkbox" id="layer-ex-w"> <span style="display:inline-block;width:11px;border-top:2px dashed #38bdf8;vertical-align:middle" aria-hidden="true"></span> แหล่งน้ำ</label>
-        <label id="layer-ex-o-wrap" hidden><input type="checkbox" id="layer-ex-o"> <span style="display:inline-block;width:11px;border-top:2px dashed #94a3b8;vertical-align:middle" aria-hidden="true"></span> ยกเว้นอื่น</label>
-        <label><input type="checkbox" id="layer-gps" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff;box-shadow:0 0 0 1px #94a3b8;vertical-align:middle" aria-hidden="true"></span> GPS ฉัน</label>
+        <label><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
+        <label id="layer-villages-wrap" hidden><input type="checkbox" id="layer-villages" checked> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:3px solid #a855f7;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
+        <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:3px solid #ef4444;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
+        <label><input type="checkbox" id="layer-disc-sales"> <span class="legend-sale-tag" style="flex-shrink:0;" aria-hidden="true"></span> แปลงขาย</label>
+        <label><input type="checkbox" id="layer-disc-roads"> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:3px solid #d946ef;vertical-align:middle" aria-hidden="true"></span> ถนนใหม่</label>
+        <label id="layer-grid-wrap" hidden><input type="checkbox" id="layer-grid" checked> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:1.5px solid #94a3b8;vertical-align:middle" aria-hidden="true"></span> ระวาง</label>
+        <label id="layer-ex-a-wrap" hidden><input type="checkbox" id="layer-ex-a"> <span style="display:inline-block;flex-shrink:0;width:11px;border-top:2px dashed #fb923c;vertical-align:middle" aria-hidden="true"></span> ซอยทาง</label>
+        <label id="layer-ex-w-wrap" hidden><input type="checkbox" id="layer-ex-w"> <span style="display:inline-block;flex-shrink:0;width:11px;border-top:2px dashed #38bdf8;vertical-align:middle" aria-hidden="true"></span> แหล่งน้ำ</label>
+        <label id="layer-ex-o-wrap" hidden><input type="checkbox" id="layer-ex-o"> <span style="display:inline-block;flex-shrink:0;width:11px;border-top:2px dashed #94a3b8;vertical-align:middle" aria-hidden="true"></span> ยกเว้นอื่น</label>
+        <label><input type="checkbox" id="layer-gps" checked> <span style="display:inline-block;flex-shrink:0;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff;box-shadow:0 0 0 1px #94a3b8;vertical-align:middle" aria-hidden="true"></span> GPS ฉัน</label>
         <div class="map-layer-actions">
           <button type="button" class="btn btn-sec btn-sm" id="btn-app-refresh" aria-label="รีเฟรชหน้าเว็บ" title="รีเฟรชหน้าเว็บ">🔄</button>
           <button type="button" class="btn btn-sm" id="switch-survey-kind">สลับรายการ</button>
