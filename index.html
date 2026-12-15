@@ -275,7 +275,7 @@
               <button type="button" class="btn btn-sec btn-sm" id="btn-team-reset-queue" hidden style="margin-top:6px;">ล้างรายการส่งสถานะทีมที่ค้าง</button>
             </div>
             <div class="muted" style="margin:0 0 8px;font-size:12px;">สำรวจคนเดียวข้ามส่วนนี้ได้ · ถ้ามีผู้ช่วย ให้โหลดชุดงานสาขาก่อน กรอกชื่อของคุณ แล้วเลือกบทบาทด้านล่าง</div>
-            <label for="team-person-name">ชื่อของคุณ (ใช้แสดงให้เพื่อนในทีมเห็น)</label>
+            <label for="team-person-name">ชื่อแสดงในทีม (เชื่อมกับชื่อด้านบนอัตโนมัติ)</label>
             <input id="team-person-name" maxlength="80" placeholder="เช่น นายสมชาย" autocomplete="name" />
 
             <div style="padding:10px;border:1px solid #cbd5e1;border-left:4px solid #0f766e;border-radius:10px;background:#f8fafc;margin-bottom:10px;">
@@ -384,7 +384,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v226</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v228</div>
       </nav>
     </details>
     </div>
@@ -496,8 +496,8 @@
         <span><i class="lg-dot" style="background:#a3e635;"></i>ร่าง</span>
         <span><i class="lg-dot" style="background:#22c55e;"></i>เสร็จครบ</span>
       </div>
-      <details style="margin:4px 0 6px;">
-        <summary class="muted" style="cursor:pointer;font-size:12px;font-weight:600;padding:4px 2px;">🎨 ดูสีสถานะอื่นทั้งหมด (ความคืบหน้า / ทีม / ส่ง PC / GPS)</summary>
+      <details style="margin:4px 0 4px;">
+        <summary class="muted" style="cursor:pointer;font-size:12px;font-weight:600;padding:4px 2px;">🎨 ดูสีสถานะอื่นทั้งหมด &amp; วิธีใช้แผนที่</summary>
         <div class="map-legend" style="margin-top:4px;flex-direction:column;align-items:flex-start;gap:5px;">
           <div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;">
             <strong style="font-size:11px;color:#334155;">งานของฉัน:</strong>
@@ -517,10 +517,9 @@
             <span><i class="lg-dot" style="background:#1e293b;"></i>PC รับชุดนี้แล้ว</span>
             <span><i class="lg-dot" style="background:#2563eb;border-color:#fff;"></i>ตำแหน่งคุณ (GPS)</span>
           </div>
+          <div class="muted" style="font-size:11px;padding-top:4px;border-top:1px dashed #cbd5e1;width:100%;">เคาะ 2 ครั้งซูมเข้า · เคาะ 3 ครั้งซูมออก · หุบ/กางนิ้วได้ · แนวหน่วยและ GPS ใช้ออฟไลน์ได้ (ภาพดาวเทียมใช้เน็ต)</div>
         </div>
       </details>
-      <p class="muted">เคาะ 2 ครั้งซูมเข้า · เคาะ 3 ครั้งซูมออก · ใช้ปุ่ม +/− หรือหุบ/กางนิ้วได้ด้วย · ปุ่มตามตำแหน่งฉันเปิด/ปิดการตาม GPS</p>
-      <p class="muted">แนวหน่วยและ GPS ใช้ออฟไลน์ได้ ภาพดาวเทียมและแผนที่ถนนต้องใช้อินเทอร์เน็ต</p>
       <details id="disc-drawer" style="margin-top:8px;border-top:1px solid #e2e8f0;padding-top:6px;">
         <summary style="cursor:pointer;font-size:12.5px;color:#475569;font-weight:600;padding:4px 2px;">➕ พบใหม่หน้างาน (แปลงประกาศขาย / หมู่บ้านใหม่ / ถนนตัดใหม่) · <span id="disc-count-badge">0</span> รายการ</summary>
         <div class="row" id="disc-quick-bar" style="gap:6px;margin:6px 0;">
@@ -551,13 +550,13 @@
       </div>
       <div class="filter-tabs" id="filter-tabs">
         <button type="button" class="tab-btn" data-tab="all">ทั้งหมด</button>
-        <button type="button" class="tab-btn" data-tab="todo">ยังไม่สำรวจ</button>
-        <button type="button" class="tab-btn" data-tab="photo">เฉพาะภาพ</button>
-        <button type="button" class="tab-btn" data-tab="draft">ร่าง</button>
-        <button type="button" class="tab-btn" data-tab="ready">เสร็จหน้างาน</button>
-        <button type="button" class="tab-btn" data-tab="exported">ส่งออกแล้ว</button>
-        <button type="button" class="tab-btn" data-tab="received">PC รับแล้ว</button>
-        <button type="button" class="tab-btn" data-tab="changed">รอส่งใหม่</button>
+        <button type="button" class="tab-btn" data-tab="todo"><i class="lg-dot" style="background:#facc15;margin-right:4px;vertical-align:middle;"></i>ยังไม่สำรวจ</button>
+        <button type="button" class="tab-btn" data-tab="photo"><i class="lg-dot" style="background:#06b6d4;margin-right:4px;vertical-align:middle;"></i>เฉพาะภาพ</button>
+        <button type="button" class="tab-btn" data-tab="draft"><i class="lg-dot" style="background:#a3e635;margin-right:4px;vertical-align:middle;"></i>ร่าง</button>
+        <button type="button" class="tab-btn" data-tab="ready"><i class="lg-dot" style="background:#22c55e;margin-right:4px;vertical-align:middle;"></i>เสร็จหน้างาน</button>
+        <button type="button" class="tab-btn" data-tab="exported"><i class="lg-dot" style="background:#4338ca;margin-right:4px;vertical-align:middle;"></i>ส่งออกแล้ว</button>
+        <button type="button" class="tab-btn" data-tab="received"><i class="lg-dot" style="background:#1e293b;margin-right:4px;vertical-align:middle;"></i>PC รับแล้ว</button>
+        <button type="button" class="tab-btn" data-tab="changed"><i class="lg-dot" style="background:#991b1b;margin-right:4px;vertical-align:middle;"></i>รอส่งใหม่</button>
       </div>
       <div class="muted" id="progress-text" style="margin-top:8px;"></div>
     </div>
@@ -696,7 +695,7 @@
         <option value="ชนบทและเกษตรกรรม">ชนบทและเกษตรกรรม (2 คะแนน)</option>
         <option value="อื่นๆ">อื่นๆ (1 คะแนน)</option>
       </select>
-      <p class="muted">เลือกค่าข้อ 6 จากรายการได้เลย ไม่ต้องกรอกหลักฐานในมือถือ ระบบรับค่าที่เลือกพร้อมภาพเข้าฐานได้</p>
+      <p class="muted">เลือกกลุ่มสีผังเมืองจากรายการ (หากไม่ทราบเว้นว่างได้)</p>
 
       <div class="f5-ref-box" style="margin-top:10px;border-color:#cbd5e1;background:#f8fafc;">
         <div class="f5-ref-head" style="color:#0f4c3a;margin-bottom:2px;">ข้อ 7 · สิ่งอำนวยความสะดวก (POI 2 กม.)</div>
@@ -808,10 +807,12 @@
         <div class="row" style="margin-bottom:4px;">
           <strong style="font-size:13.5px;color:#0f4c3a;">📷 ภาพถ่ายประกอบหน่วยที่ดิน (ถ่ายได้หลายภาพ · ตั้งชื่อตามหน่วยอัตโนมัติ)</strong>
         </div>
-        <div class="row">
-          <label class="btn btn-sm" for="in-photo-cam" style="margin:0;color:#fff;cursor:pointer;">📷 ถ่ายภาพจากกล้อง</label>
-          <label class="btn btn-sec btn-sm" for="in-photo-gal" style="margin:0;color:#0f4c3a;cursor:pointer;">🖼️ เลือกจากคลังภาพ</label>
-          <button type="button" class="btn btn-sec btn-sm" id="btn-open-aerial-2" style="margin:0;">🛰️ แคปทางอากาศ</button>
+        <div style="display:grid;gap:6px;">
+          <label class="btn btn-sm" for="in-photo-cam" style="margin:0;color:#fff;cursor:pointer;width:100%;">📷 ถ่ายภาพจากกล้อง</label>
+          <div class="row" style="gap:6px;">
+            <label class="btn btn-sec btn-sm" for="in-photo-gal" style="margin:0;color:#0f4c3a;cursor:pointer;">🖼️ เลือกจากคลังภาพ</label>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-open-aerial-2" style="margin:0;">🛰️ แคปทางอากาศ</button>
+          </div>
         </div>
         <label style="margin:6px 0 0;display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:#334155;">
           <input type="checkbox" id="photo-save-dl" style="width:18px;height:18px;margin:0;" /> 💾 เซฟสำเนาภาพลง Downloads เพิ่มด้วย (ZIP สำรองรวมภาพเสมอ)
@@ -1690,7 +1691,13 @@
       descriptors.push({name,offset,n,sum,len});
       expectedOffset = offset+30+len+n; p += 46+len+extra+comment;
     }
-    if (p !== size || expectedOffset !== start || !seen.has('survey.json')) throw Error('ZIP มีข้อมูลไม่ครบ');
+    if (p !== size || expectedOffset !== start) throw Error('ZIP มีข้อมูลไม่ครบ');
+    if (!seen.has('survey.json')) {
+      if (seen.has('backup.json') || seen.has('backup-manifest.json') || [...seen].some(k => /^backup[-_.]/.test(k))) {
+        throw Error('ไฟล์ ZIP นี้เป็น “ไฟล์สำรองประวัติสำหรับกู้คืนมือถือ” ไม่ใช่ไฟล์ส่งผลสำรวจเข้า PC · กรุณาเปิดมือถือไปที่หมวด 1 แล้วกดปุ่มส่งผลสำรวจให้ PC (ZIP) แทน');
+      }
+      throw Error('ZIP มีข้อมูลไม่ครบ');
+    }
     // WebKit file-backed Blob reads have a high IPC cost per local header.
     // Validate every header in bounded batches; never materialize whole ZIPs.
     for(let i=0;i<descriptors.length;i+=32){
@@ -5526,7 +5533,9 @@
       var statusId = teamConfig.role === 'owner' ? 'team-create-status' : 'team-join-status';
       if ($(statusId)) $(statusId).textContent = message;
     }
-    if ($('btn-team-reset-queue')) $('btn-team-reset-queue').hidden = !(teamClient && teamClient.canResetQueue());
+    var canResetQueue = Boolean(teamClient && teamClient.canResetQueue());
+    if ($('btn-team-reset-queue')) $('btn-team-reset-queue').hidden = !canResetQueue;
+    if (canResetQueue && $('team-online-details')) $('team-online-details').open = true;
     vectorCacheRev++;
     renderTeamUnit();
     if (teamRenderTimer) return;
