@@ -32,11 +32,11 @@
   input[type="checkbox"] { width: 18px; height: 18px; min-height: 18px; padding: 0; margin: 0; flex: 0 0 18px; accent-color: #0f766e; }
   .map-layer-controls { display: flex; flex-wrap: wrap; align-items: stretch; gap: 5px; min-width: 0; margin: 0; padding: 6px 8px; border: 1px solid #d7e4de; border-radius: 10px; background: #f8faf9; }
   .map-layer-controls legend { font-size: 11px; font-weight: 700; color: #475569; padding: 0 5px; }
-  .map-layer-controls label { display: inline-flex; align-items: center; gap: 4px; flex: 1 1 clamp(92px, 30%, 140px); min-height: 30px; min-width: 0; margin: 0; padding: 4px 7px; border-radius: 7px; border: 1px solid #d2e0da; background: #fff; font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .map-layer-controls label { display: inline-flex; align-items: center; gap: 4px; flex: 0 1 auto; min-height: 30px; min-width: 0; margin: 0; padding: 4px 8px; border-radius: 7px; border: 1px solid #d2e0da; background: #fff; font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
   .map-layer-controls label input[type="checkbox"] { width: 14px; height: 14px; min-height: 14px; flex: 0 0 14px; }
   .map-layer-controls label:has(input:checked) { background: #e6f6f3; border-color: #0f766e; color: #0f4c3a; font-weight: 700; }
   .map-layer-controls .btn { align-self: center; min-height: 34px; padding: 4px 10px; font-size: 12px; border-radius: 8px; }
-  @media (max-width: 340px) { .map-layer-controls label { flex-basis: 45%; } }
+  @media (max-width: 340px) { .map-layer-controls label { flex: 1 1 44%; } }
   label { display: block; font-size: 13px; font-weight: 700; color: #1e3a34; margin: 10px 0 4px; }
   .muted { font-size: 12.5px; color: #526761; margin: 4px 0; }
   .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
@@ -57,7 +57,7 @@
   .list-kind-tabs { display: flex; gap: 4px; margin-bottom: 10px; padding: 4px; border-radius: 13px; background: #eaf1ee; }
   .list-kind-tabs .tab-btn { flex: 1; text-align: center; min-height: 44px; padding: 6px 8px; font-size: 13px; border-radius: 10px; border: 0; background: transparent; color: #335048; }
   .list-kind-tabs .tab-btn.active { background: #0f5f4e; color: #fff; box-shadow: 0 2px 6px rgba(15,95,78,0.24); }
-  .tab-btn { flex: 0 0 auto; min-height: 44px; padding: 7px 13px; border-radius: 999px; border: 1px solid #d1dfd9; background: #f8faf9; color: #334155; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: background .15s ease, color .15s ease; }
+  .tab-btn { flex: 0 0 auto; min-height: 44px; padding: 6px 10px; border-radius: 999px; border: 1px solid #d1dfd9; background: #f8faf9; color: #334155; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: background .15s ease, color .15s ease; }
   .tab-btn.active { background: #0f5f4e; color: #fff; border-color: #0f5f4e; }
   .mini-map-wrap { position: relative; border: 1px solid #cbd5e1; border-radius: 13px; overflow: hidden; background: #1e293b; margin-bottom: 10px; box-shadow: inset 0 0 0 1px rgba(15,23,42,0.08); }
   #overview-map { display: block; width: 100%; height: 320px; touch-action: none; }
@@ -117,7 +117,7 @@
   .legend-sale-tag::after { content: ''; position: absolute; width: 2.5px; height: 2.5px; border-radius: 50%; background: #fff; top: 3px; right: 3.5px; }
   .map-layer-controls .btn { margin-left: auto; }
   .map-layer-actions { flex: 1 0 100%; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0 1px; margin-top: 2px; border-top: 1px solid #e2eae6; }
-  .map-layer-controls #btn-app-refresh { margin-left: 0; flex: 0 0 auto; min-height: 44px; min-width: 44px; padding: 4px 10px; font-size: 14px; line-height: 1; border-radius: 8px; }
+  .map-layer-controls #btn-app-refresh { margin-left: 0; flex: 0 0 auto; min-height: 44px; min-width: 44px; padding: 6px 10px; font-size: 12px; line-height: 1.1; border-radius: 8px; white-space: nowrap; }
   #switch-survey-kind { margin-left: auto; flex: 0 0 auto; white-space: nowrap; min-height: 44px; padding: 6px 12px; font-size: 12px; border-radius: 8px; }
   .aerial-modal { position: fixed; inset: 0; z-index: 200; background: #0f172a; touch-action: none; }
   #aerial-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
@@ -384,7 +384,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v230</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v231</div>
       </nav>
     </details>
     </div>
@@ -483,7 +483,7 @@
         <label id="layer-ex-o-wrap" hidden><input type="checkbox" id="layer-ex-o"> <span style="display:inline-block;flex-shrink:0;width:11px;border-top:2px dashed #94a3b8;vertical-align:middle" aria-hidden="true"></span> ยกเว้นอื่น</label>
         <label><input type="checkbox" id="layer-gps" checked> <span style="display:inline-block;flex-shrink:0;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff;box-shadow:0 0 0 1px #94a3b8;vertical-align:middle" aria-hidden="true"></span> GPS ฉัน</label>
         <div class="map-layer-actions">
-          <button type="button" class="btn btn-sec btn-sm" id="btn-app-refresh" aria-label="รีเฟรชหน้าเว็บ" title="รีเฟรชหน้าเว็บ">🔄</button>
+          <button type="button" class="btn btn-sec btn-sm" id="btn-app-refresh" aria-label="รีเฟรชหน้าเว็บ" title="รีเฟรชหน้าเว็บ">🔄 รีเฟรช</button>
           <button type="button" class="btn btn-sm" id="switch-survey-kind">สลับรายการ</button>
         </div>
       </fieldset>
@@ -494,7 +494,7 @@
         <span><i class="lg-dot" style="background:#ef4444;"></i>แปลงยังไม่เริ่ม</span>
         <span><i class="lg-dot" style="background:#a855f7;"></i>หมู่บ้าน</span>
         <span><i class="lg-dot" style="background:#a3e635;"></i>ร่าง</span>
-        <span><i class="lg-dot" style="background:#3b82f6;border-style:dashed;border-color:#fff;"></i>PC กรอกเบื้องต้น</span>
+        <span><i style="display:inline-block;width:14px;height:0;border-top:3px dashed #3b82f6;vertical-align:middle;" aria-hidden="true"></i>PC กรอกเบื้องต้น</span>
         <span><i class="lg-dot" style="background:#22c55e;"></i>เสร็จครบ</span>
       </div>
       <details style="margin:4px 0 4px;">
@@ -7194,10 +7194,10 @@
         : { stroke: '#0d9488', fill: 'rgba(13,148,136,.30)' });
     } else if (p.kind === 'todo' && !hState && u && u.pcf && u.pcf.count > 0) {
       p = Object.assign({}, p, u.pcf.mode === 'field_and_pc'
-        ? { stroke: '#1e293b', fill: 'rgba(30,41,59,.50)' }
+        ? { stroke: '#1e293b', fill: 'rgba(30,41,59,.50)', lightHalo: true }
         : { stroke: '#3b82f6', fill: 'rgba(59,130,246,.28)', dashed: true });
     }
-    if(hState==='received')p=Object.assign({},p,{stroke:'#1e293b',fill:'rgba(30,41,59,.55)'});
+    if(hState==='received')p=Object.assign({},p,{stroke:'#1e293b',fill:'rgba(30,41,59,.55)',lightHalo:true});
     else if(hState==='exported')p=Object.assign({},p,{stroke:'#4338ca',fill:'rgba(67,56,202,.40)'});
     else if(hState==='changed')p=Object.assign({},p,{stroke:'#991b1b',fill:'rgba(153,27,27,.38)'});
     progressCache.set(u,{saved:saved,photos:photos,tState:tState,hState:hState,pcfKey:pcfKey,progress:p});return p;
@@ -7369,13 +7369,13 @@
           if (!rBoxes.length) continue;
           var savedMapSurvey = (companionUnitSet.has(u)) ? companionSurveys[u.id] : surveys[u.id];
           var progress = cachedUnitProgress(u, savedMapSurvey, photoCountsByUnit[u.id] || 0);
-          var bKey = progress.fill + '|' + progress.stroke + (progress.dashed ? '|d' : '');
+          var bKey = progress.fill + '|' + progress.stroke + (progress.dashed ? '|d' : '') + (progress.lightHalo ? '|lh' : '');
           var bucket = buckets[bKey];
           for (var ri = 0; ri < rBoxes.length; ri++) {
             var rb = rBoxes[ri];
             if (rb.maxX < vMinX || rb.minX > vMaxX || rb.maxY < vMinY || rb.minY > vMaxY) continue;
             if (!bucket) {
-              bucket = { fill: progress.fill, stroke: progress.stroke, dashed: Boolean(progress.dashed), rings: [] };
+              bucket = { fill: progress.fill, stroke: progress.stroke, dashed: Boolean(progress.dashed), lightHalo: Boolean(progress.lightHalo), rings: [] };
               buckets[bKey] = bucket;
               bucketOrder.push(bucket);
             }
@@ -7413,9 +7413,9 @@
           }
           vCtx.fillStyle = b.fill;
           vCtx.fill('evenodd');
-          if (drawHalo || b.dashed) {
-            vCtx.lineWidth = b.dashed ? 3.8 : 3.5;
-            vCtx.strokeStyle = b.dashed ? 'rgba(255, 255, 255, 0.88)' : 'rgba(15, 23, 42, 0.72)';
+          if (drawHalo || b.dashed || b.lightHalo) {
+            vCtx.lineWidth = (b.dashed || b.lightHalo) ? 3.8 : 3.5;
+            vCtx.strokeStyle = b.dashed ? 'rgba(255, 255, 255, 0.88)' : (b.lightHalo ? 'rgba(241, 245, 249, 0.92)' : 'rgba(15, 23, 42, 0.72)');
             vCtx.stroke();
           }
           if (b.dashed) vCtx.setLineDash([7, 5]);
@@ -7965,7 +7965,7 @@
       if (src.f4 != null) $('in-f4').value = src.f4;
       if (src.f5 != null) $('in-f5').value = src.f5;
       if (src.f6) $('in-f6').value = normPcfVal('f6', src.f6);
-      if (src.f7) $('in-f7').value = normPcfVal('f7', src.f7);
+      // Never populate hidden #in-f7 from PC pre-fill (Factor 7 is PC-only on mobile)
     };
     var usePcPrefill = Boolean(!saved && pcf && pcf.mode === 'pc_only');
     $('in-f1').value = (saved && saved.f1) || (usePcPrefill && normPcfVal('f1', pcf.f1)) || '';
@@ -7974,7 +7974,7 @@
     $('in-f4').value = saved && saved.f4 != null ? saved.f4 : (usePcPrefill && pcf.f4 != null ? pcf.f4 : '');
     $('in-f5').value = saved && saved.f5 != null ? saved.f5 : (usePcPrefill && pcf.f5 != null ? pcf.f5 : '');
     $('in-f6').value = (saved && saved.f6) || (usePcPrefill && normPcfVal('f6', pcf.f6)) || '';
-    $('in-f7').value = (saved && saved.f7) || (usePcPrefill && normPcfVal('f7', pcf.f7)) || '';
+    $('in-f7').value = (saved && saved.f7) || '';
     var pcfBanner = $('f-pc-prefill-banner');
     if (pcfBanner) {
       if (pcf) {
