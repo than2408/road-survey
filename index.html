@@ -384,7 +384,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v228</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v229</div>
       </nav>
     </details>
     </div>
@@ -494,6 +494,7 @@
         <span><i class="lg-dot" style="background:#ef4444;"></i>แปลงยังไม่เริ่ม</span>
         <span><i class="lg-dot" style="background:#a855f7;"></i>หมู่บ้าน</span>
         <span><i class="lg-dot" style="background:#a3e635;"></i>ร่าง</span>
+        <span><i class="lg-dot" style="background:#3b82f6;border-style:dashed;border-color:#fff;"></i>PC กรอกเบื้องต้น</span>
         <span><i class="lg-dot" style="background:#22c55e;"></i>เสร็จครบ</span>
       </div>
       <details style="margin:4px 0 4px;">
@@ -551,6 +552,7 @@
       <div class="filter-tabs" id="filter-tabs">
         <button type="button" class="tab-btn" data-tab="all">ทั้งหมด</button>
         <button type="button" class="tab-btn" data-tab="todo"><i class="lg-dot" style="background:#facc15;margin-right:4px;vertical-align:middle;"></i>ยังไม่สำรวจ</button>
+        <button type="button" class="tab-btn" data-tab="pc_prefill"><i class="lg-dot" style="background:#3b82f6;margin-right:4px;vertical-align:middle;"></i>PC กรอกเบื้องต้น</button>
         <button type="button" class="tab-btn" data-tab="photo"><i class="lg-dot" style="background:#06b6d4;margin-right:4px;vertical-align:middle;"></i>เฉพาะภาพ</button>
         <button type="button" class="tab-btn" data-tab="draft"><i class="lg-dot" style="background:#a3e635;margin-right:4px;vertical-align:middle;"></i>ร่าง</button>
         <button type="button" class="tab-btn" data-tab="ready"><i class="lg-dot" style="background:#22c55e;margin-right:4px;vertical-align:middle;"></i>เสร็จหน้างาน</button>
@@ -630,6 +632,7 @@
       </div>
 
       <div id="road-factors-block">
+      <div id="f-pc-prefill-banner" hidden style="margin:0 0 10px;padding:9px 11px;border-radius:10px;border:1px solid #93c5fd;background:#eff6ff;color:#1e3a8a;font-size:12.5px;line-height:1.45;"></div>
       <div class="grid-2">
         <div>
           <label for="in-f1">ข้อ 1 · ประเภทหน่วยที่ดิน</label>
@@ -6979,7 +6982,8 @@
       if (status === 'ready') doneCount++;
       if (status === 'draft') draftCount++;
       var cnt = effectiveCount(u);
-      if (currentTab !== 'none' && currentTab !== 'all' && currentTab !== status && !(currentTab==='exported' && handoff==='exported') && !(currentTab==='changed' && handoff==='changed') && !(currentTab==='received' && handoff==='received')) continue;
+      var isPcPrefill = Boolean(u.pcf && u.pcf.count > 0 && u.pcf.mode === 'pc_only' && status === 'todo' && !handoff);
+      if (currentTab !== 'none' && currentTab !== 'all' && currentTab !== status && !(currentTab === 'pc_prefill' && isPcPrefill) && !(currentTab==='exported' && handoff==='exported') && !(currentTab==='changed' && handoff==='changed') && !(currentTab==='received' && handoff==='received')) continue;
       if (q) {
         var hay = (u.code + ' ' + u.name + ' ' + u.id + (u.village && u.village.sourceRef ? ' ' + u.village.sourceRef : '')).toLowerCase();
         if (hay.indexOf(q) === -1) continue;
@@ -7042,11 +7046,22 @@
           ? ('หมู่บ้านจัดสรร (BLOCK_FIX · 14 ปัจจัย) · ถนนภายใน ' + (u2.village.internalRoads || 0) + ' · รอตรวจ ' + (u2.village.pendingRoads || 0))
           : ('แนวเขตรุ่น ' + u2.gv));
       var teamVisual = item.status === 'todo' ? teamVisualState(u2) : '';
-      var cardBorder = teamVisual === 'team_pc_hint' ? '#a16207' : (teamVisual === 'team_done' ? '#0d9488' : (teamVisual === 'team_working' ? '#14b8a6' : item.progress.stroke));
-      var cardBgStyle = teamVisual === 'team_done' ? ';background:#f1f5f9' : (teamVisual === 'team_working' ? ';background:#f0fdfa' : '');
+      var pcfInfo = (!salesMode && !isVillageUnit(u2) && u2.pcf && u2.pcf.count > 0) ? u2.pcf : null;
+      var pcfHtml = pcfInfo
+        ? (pcfInfo.mode === 'field_and_pc'
+          ? '<span class="pill" style="background:#e2e8f0;color:#1e293b;">✓ PC อัปเดตแล้ว ' + pcfInfo.count + '/7</span> '
+          : '<span class="pill" style="background:#dbeafe;color:#1d4ed8;">🖥️ PC กรอกเบื้องต้น ' + pcfInfo.count + '/7</span> ')
+        : '';
+      var cardBorder = teamVisual === 'team_pc_hint' ? '#a16207'
+        : (teamVisual === 'team_done' ? '#0d9488'
+        : (teamVisual === 'team_working' ? '#14b8a6'
+        : (item.status === 'todo' && !item.handoff && pcfInfo ? (pcfInfo.mode === 'field_and_pc' ? '#1e293b' : '#3b82f6') : item.progress.stroke)));
+      var cardBgStyle = teamVisual === 'team_done' ? ';background:#f1f5f9'
+        : (teamVisual === 'team_working' ? ';background:#f0fdfa'
+        : (item.status === 'todo' && !item.handoff && pcfInfo && pcfInfo.mode === 'pc_only' ? ';background:#eff6ff' : ''));
       html.push(
         '<button type="button" class="unit-item ' + cls + '" style="border-left-color:' + cardBorder + cardBgStyle + '" data-uid="' + esc(u2.id) + '">' +
-        '<div class="unit-item-top"><span class="unit-code">' + esc(u2.code || (isVillageUnit(u2) ? ('BLOCK_FIX #' + (u2.village.sourceFid || '')) : u2.id)) + '</span><span>' + distHtml + phHtml + teamHtml + mobHtml + (item.handoff?'<span class="pill" style="background:#ede9fe;color:#4c1d95">'+esc(handoffLabel(item.handoff))+'</span> ':'') + '<span class="pill ' + pillCls + '" style="background:' + item.progress.fill + ';color:#0f172a">' + pillTxt + '</span></span></div>' +
+        '<div class="unit-item-top"><span class="unit-code">' + esc(u2.code || (isVillageUnit(u2) ? ('BLOCK_FIX #' + (u2.village.sourceFid || '')) : u2.id)) + '</span><span>' + distHtml + phHtml + pcfHtml + teamHtml + mobHtml + (item.handoff?'<span class="pill" style="background:#ede9fe;color:#4c1d95">'+esc(handoffLabel(item.handoff))+'</span> ':'') + '<span class="pill ' + pillCls + '" style="background:' + item.progress.fill + ';color:#0f172a">' + pillTxt + '</span></span></div>' +
         '<div class="unit-name">' + esc(unitDisplayName(u2, salesMode ? 'แปลงข้อมูลซื้อขาย' : (isVillageUnit(u2) ? 'หมู่บ้านจัดสรร' : 'ไม่ระบุชื่อถนน'))) + '</div>' +
         '<div class="unit-meta">' + esc(metaLine) + '</div>' +
         '</button>'
@@ -7163,19 +7178,23 @@
     projectedGeometryCache.set(u,rings);return rings;
   }
   function cachedUnitProgress(u,saved,photos) {
-    var tState = teamVisualState(u), hState=handoffState(u);
-    var c=progressCache.get(u);if(c && c.saved===saved && c.photos===photos && c.tState===tState && c.hState===hState)return c.progress;
+    var tState = teamVisualState(u), hState=handoffState(u), pcfKey = (u && u.pcf && u.pcf.count > 0) ? (u.pcf.mode + ':' + u.pcf.count) : '';
+    var c=progressCache.get(u);if(c && c.saved===saved && c.photos===photos && c.tState===tState && c.hState===hState && c.pcfKey===pcfKey)return c.progress;
     var p=unitProgress(u,saved,photos);
     if (p.kind === 'todo' && tState) {
       p = Object.assign({}, p, tState === 'team_done'
         ? { stroke: '#94a3b8', fill: 'rgba(100,116,139,.42)' }
         : tState === 'team_pc_hint' ? { stroke: '#a16207', fill: 'rgba(161,98,7,.30)' }
         : { stroke: '#0d9488', fill: 'rgba(13,148,136,.30)' });
+    } else if (p.kind === 'todo' && !hState && u && u.pcf && u.pcf.count > 0) {
+      p = Object.assign({}, p, u.pcf.mode === 'field_and_pc'
+        ? { stroke: '#1e293b', fill: 'rgba(30,41,59,.50)' }
+        : { stroke: '#3b82f6', fill: 'rgba(59,130,246,.28)', dashed: true });
     }
     if(hState==='received')p=Object.assign({},p,{stroke:'#1e293b',fill:'rgba(30,41,59,.55)'});
     else if(hState==='exported')p=Object.assign({},p,{stroke:'#4338ca',fill:'rgba(67,56,202,.40)'});
     else if(hState==='changed')p=Object.assign({},p,{stroke:'#991b1b',fill:'rgba(153,27,27,.38)'});
-    progressCache.set(u,{saved:saved,photos:photos,tState:tState,hState:hState,progress:p});return p;
+    progressCache.set(u,{saved:saved,photos:photos,tState:tState,hState:hState,pcfKey:pcfKey,progress:p});return p;
   }
   function renderMercatorMap(canvas, view, highlightUnit, redrawFn) {
     if(!canvas)return;
@@ -7344,13 +7363,13 @@
           if (!rBoxes.length) continue;
           var savedMapSurvey = (companionUnitSet.has(u)) ? companionSurveys[u.id] : surveys[u.id];
           var progress = cachedUnitProgress(u, savedMapSurvey, photoCountsByUnit[u.id] || 0);
-          var bKey = progress.fill + '|' + progress.stroke;
+          var bKey = progress.fill + '|' + progress.stroke + (progress.dashed ? '|d' : '');
           var bucket = buckets[bKey];
           for (var ri = 0; ri < rBoxes.length; ri++) {
             var rb = rBoxes[ri];
             if (rb.maxX < vMinX || rb.minX > vMaxX || rb.maxY < vMinY || rb.minY > vMaxY) continue;
             if (!bucket) {
-              bucket = { fill: progress.fill, stroke: progress.stroke, rings: [] };
+              bucket = { fill: progress.fill, stroke: progress.stroke, dashed: Boolean(progress.dashed), rings: [] };
               buckets[bKey] = bucket;
               bucketOrder.push(bucket);
             }
@@ -7388,14 +7407,16 @@
           }
           vCtx.fillStyle = b.fill;
           vCtx.fill('evenodd');
-          if (drawHalo) {
-            vCtx.lineWidth = 3.5;
-            vCtx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+          if (drawHalo || b.dashed) {
+            vCtx.lineWidth = b.dashed ? 3.8 : 3.5;
+            vCtx.strokeStyle = b.dashed ? 'rgba(255, 255, 255, 0.88)' : 'rgba(15, 23, 42, 0.72)';
             vCtx.stroke();
           }
-          vCtx.lineWidth = drawHalo ? 2 : 1.6;
+          if (b.dashed) vCtx.setLineDash([7, 5]);
+          vCtx.lineWidth = b.dashed ? 2.2 : (drawHalo ? 2 : 1.6);
           vCtx.strokeStyle = b.stroke;
           vCtx.stroke();
+          if (b.dashed) vCtx.setLineDash([]);
         }
       }
 
@@ -7913,13 +7934,66 @@
     if ($('in-sales-land-cond')) $('in-sales-land-cond').value = (saved && saved.landCondition) || '';
     if ($('in-sales-constr-status')) $('in-sales-constr-status').value = (saved && saved.constrStatus) || '';
     if ($('in-sales-market-price')) $('in-sales-market-price').value = (saved && saved.marketPricePWah != null) ? saved.marketPricePWah : '';
-    $('in-f1').value = (saved && saved.f1) || '';
-    $('in-f2').value = (saved && saved.f2) || '';
-    $('in-f3').value = (saved && saved.f3) || '';
-    $('in-f4').value = saved && saved.f4 != null ? saved.f4 : '';
-    $('in-f5').value = saved && saved.f5 != null ? saved.f5 : '';
-    $('in-f6').value = (saved && saved.f6) || '';
-    $('in-f7').value = (saved && saved.f7) || '';
+    var pcf = (!salesMode && !isVillageUnit(u) && u.pcf && u.pcf.count > 0) ? u.pcf : null;
+    var applyPcFactors = function (src) {
+      if (!src) return;
+      if (src.f1) $('in-f1').value = src.f1;
+      if (src.f2) $('in-f2').value = src.f2;
+      if (src.f3) $('in-f3').value = src.f3;
+      if (src.f4 != null) $('in-f4').value = src.f4;
+      if (src.f5 != null) $('in-f5').value = src.f5;
+      if (src.f6) $('in-f6').value = src.f6;
+      if (src.f7) $('in-f7').value = src.f7;
+    };
+    var usePcPrefill = Boolean(!saved && pcf && pcf.mode === 'pc_only');
+    $('in-f1').value = (saved && saved.f1) || (usePcPrefill && pcf.f1) || '';
+    $('in-f2').value = (saved && saved.f2) || (usePcPrefill && pcf.f2) || '';
+    $('in-f3').value = (saved && saved.f3) || (usePcPrefill && pcf.f3) || '';
+    $('in-f4').value = saved && saved.f4 != null ? saved.f4 : (usePcPrefill && pcf.f4 != null ? pcf.f4 : '');
+    $('in-f5').value = saved && saved.f5 != null ? saved.f5 : (usePcPrefill && pcf.f5 != null ? pcf.f5 : '');
+    $('in-f6').value = (saved && saved.f6) || (usePcPrefill && pcf.f6) || '';
+    $('in-f7').value = (saved && saved.f7) || (usePcPrefill && pcf.f7) || '';
+    var pcfBanner = $('f-pc-prefill-banner');
+    if (pcfBanner) {
+      if (pcf) {
+        var pcfLines = [];
+        if (pcf.f1) pcfLines.push('ข้อ 1: ' + pcf.f1);
+        if (pcf.f2) pcfLines.push('ข้อ 2: ' + pcf.f2);
+        if (pcf.f3) pcfLines.push('ข้อ 3: ' + pcf.f3);
+        if (pcf.f4 != null) pcfLines.push('ข้อ 4: ' + pcf.f4 + ' ม.');
+        if (pcf.f5 != null) pcfLines.push('ข้อ 5: ' + pcf.f5 + ' ม.');
+        if (pcf.f6) pcfLines.push('ข้อ 6: ' + pcf.f6);
+        if (pcf.f7) pcfLines.push('ข้อ 7: ' + pcf.f7);
+        var who = pcf.reviewer ? (' · โดย ' + pcf.reviewer) : '';
+        if (usePcPrefill) {
+          pcfBanner.style.background = '#eff6ff';
+          pcfBanner.style.borderColor = '#93c5fd';
+          pcfBanner.style.color = '#1e3a8a';
+          pcfBanner.innerHTML = '<strong>🖥️ ค่าเบื้องต้นจาก PC (' + pcf.count + '/7 ข้อ' + esc(who) + ')</strong><br>' +
+            'เติมค่าตั้งต้นให้แล้วเพื่อตรวจเช็กหน้างาน · แก้ไขตามสภาพจริงและถ่ายภาพแล้วกด “บันทึก” (ถ้ายังไม่กดบันทึกจะไม่ส่งกลับ PC ซ้ำ)';
+        } else {
+          pcfBanner.style.background = '#f1f5f9';
+          pcfBanner.style.borderColor = '#94a3b8';
+          pcfBanner.style.color = '#0f172a';
+          pcfBanner.innerHTML = '<strong>' + (pcf.mode === 'field_and_pc' ? '✓ ข้อมูลล่าสุดบน PC หลังรับงานแล้ว' : '🖥️ มีค่าอ้างอิงจาก PC') + ' (' + pcf.count + '/7 ข้อ' + esc(who) + ')</strong><br>' +
+            '<span style="font-size:12px;">' + esc(pcfLines.join(' · ')) + '</span>' +
+            '<div style="margin-top:6px;"><button type="button" class="btn btn-sec btn-sm" id="btn-apply-pc-factors" style="min-height:36px;">🔄 ดึงค่าล่าสุดจาก PC มาใส่ในฟอร์ม</button></div>';
+          var applyBtn = $('btn-apply-pc-factors');
+          if (applyBtn) {
+            applyBtn.onclick = function () {
+              applyPcFactors(pcf);
+              updateScoresAndSanity();
+              updateFormProgress(u);
+              scheduleDraftSave();
+            };
+          }
+        }
+        pcfBanner.hidden = false;
+      } else {
+        pcfBanner.hidden = true;
+        pcfBanner.innerHTML = '';
+      }
+    }
     var savedVf = (saved && saved.villageFactors && typeof saved.villageFactors === 'object') ? saved.villageFactors : {};
     for (var vi = 0; vi < VILLAGE_FACTOR_KEYS.length; vi++) {
       var vk = VILLAGE_FACTOR_KEYS[vi];
