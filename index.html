@@ -405,7 +405,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v234</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v235</div>
       </nav>
     </details>
     </div>
@@ -8119,7 +8119,13 @@
       // Never populate hidden #in-f7 from PC pre-fill (Factor 7 is PC-only on mobile)
     };
     var usePcPrefill = Boolean(!saved && pcf && pcf.mode === 'pc_only');
-    $('in-f1').value = (saved && saved.f1) || (usePcPrefill && normPcfVal('f1', pcf.f1)) || '';
+    var defaultF1ByName = function (name) {
+      var t = String(name || '').trim();
+      if (t.indexOf('ทางหลวงแผ่นดิน') === 0) return 'ถนนหลัก';
+      if (t.indexOf('ทางหลวงชนบท') === 0) return 'ถนนรอง';
+      return '';
+    };
+    $('in-f1').value = (saved && saved.f1) || (usePcPrefill && normPcfVal('f1', pcf.f1)) || (!salesMode && !villageMode ? defaultF1ByName(u && u.name) : '') || '';
     $('in-f2').value = (saved && saved.f2) || (usePcPrefill && normPcfVal('f2', pcf.f2)) || '';
     $('in-f3').value = (saved && saved.f3) || (usePcPrefill && normPcfVal('f3', pcf.f3)) || '';
     $('in-f4').value = saved && saved.f4 != null ? saved.f4 : (usePcPrefill && pcf.f4 != null ? pcf.f4 : '');
