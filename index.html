@@ -384,7 +384,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v224</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v225</div>
       </nav>
     </details>
     </div>
@@ -5544,7 +5544,8 @@
     teamClient.configure(next);
     if (next) {
       $('team-service-url').value = next.endpoint;
-      $('team-round').value = next.round && !String(next.round).startsWith('auto-') ? next.round : '';
+      var autoPackRound = pack && pack.surveyRoundId ? String(pack.surveyRoundId) : '';
+      $('team-round').value = (next.round && !String(next.round).startsWith('auto-') && String(next.round) !== autoPackRound) ? next.round : '';
       if (next.version !== 2) $('team-invite').value = 'roadteam1.' + btoa(JSON.stringify(next));
       else if (next.role === 'owner' && $('team-invite').value.indexOf('roadteam2.') !== 0) $('team-invite').value = '';
     }
@@ -12900,9 +12901,6 @@
   if ($('team-online-details')) $('team-online-details').addEventListener('toggle', function () {
     if (!$('team-online-details').open) return;
     if ($('team-person-name') && $('in-reviewer')) $('team-person-name').value = $('in-reviewer').value;
-    if ($('team-round')) {
-      if (pack && pack.surveyRoundId) $('team-round').value = String(pack.surveyRoundId);
-    }
   });
   if ($('btn-reviewer-confirm')) $('btn-reviewer-confirm').onclick = function () {
     var v = ($('in-reviewer-prompt') ? $('in-reviewer-prompt').value : '').trim();
