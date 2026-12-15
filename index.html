@@ -405,7 +405,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v232</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v233</div>
       </nav>
     </details>
     </div>
@@ -1851,7 +1851,7 @@
     if(busy||localBackupBusy||workspaceChangeInFlight)throw Error('กรุณารอให้งานปัจจุบันเสร็จก่อน');
     var primary=pack, secondary=companionPack, device=getDeviceId();
     if(!primary||!data||data.format!=='road-pc-handoff-v1'||String(data.branch)!==String(primary.branch)||!Array.isArray(data.bundles)||data.bundles.length>10000)throw Error('ไม่ใช่ใบรับ PC ของสาขาปัจจุบัน');
-    var matched=0, skipped=0, pending=new Map(), epochs=new Map();
+    var matched=0, skipped=0, pending=new Map(), epochs=new Map(), matchedRounds=[];
     for(var b of data.bundles){
       if(!b||!Array.isArray(b.scope)||b.scope.length!==8||!Array.isArray(b.hashes)||!b.hashes.length||b.hashes.length>10000||!(/^[a-zA-Z0-9-]{8,80}$/).test(b.bundleId||''))throw Error('รูปแบบใบรับ PC ไม่ถูกต้อง');
       var p=[primary,secondary].find(function(x){return x&&String(x.province)===b.scope[0]&&String(x.branch)===b.scope[1]&&(x.packType||'road_units')===b.scope[2]&&String(x.packId||'')===b.scope[3]&&device===b.scope[4];});
@@ -1868,7 +1868,7 @@
       Object.keys(saved.ledgerDelta.units||{}).forEach(function(uid){
         var prev=rows[uid];if(!prev||prev.revision<saved.sourceRevision)rows[uid]={fingerprint:saved.ledgerDelta.units[uid],revision:saved.sourceRevision,bundleId:b.bundleId};
       });
-      pending.set(key,group);matched++;
+      pending.set(key,group);matchedRounds.push(saved);matched++;
     }
     if(pack!==primary||companionPack!==secondary||device!==getDeviceId()||workspaceChangeInFlight)throw Error('ชุดงานเปลี่ยนระหว่างอ่านใบรับ PC');
     if(!matched)return {matched:0,skipped:skipped};
@@ -1885,6 +1885,11 @@
       };})(key,group);}
       tx.oncomplete=resolve;tx.onerror=tx.onabort=function(){reject(tx.error||Error('บันทึกใบรับ PC ไม่สำเร็จ'));};
     });
+    for(var mr of matchedRounds){
+      if(mr && mr.ledgerDelta && typeof commitExportLedger==='function'){
+        try{await commitExportLedger(mr.ledgerDelta, mr.exportedAt || mr.createdAt || new Date().toISOString(), mr.exportId || '');}catch(e){}
+      }
+    }
     return {matched:matched,skipped:skipped};
   }
   async function capacity(required=0){
@@ -2643,8 +2648,8 @@
     }
     plan.parts.forEach(function(p,i){var b=document.createElement('button');b.type='button';b.className='btn btn-sec btn-sm export-part-btn';b.textContent=partButtonLabel(plan,i);b.onclick=function(){downloadPart(i,b);};partButtons[i]=b;box.appendChild(b);});
     var checkFiles=document.createElement('input');checkFiles.type='file';checkFiles.accept='.zip,application/zip,application/x-zip-compressed,application/octet-stream';checkFiles.multiple=true;checkFiles.hidden=true;
-    var checkButton=document.createElement('button');checkButton.type='button';checkButton.className='btn btn-sec btn-sm export-part-btn';
-    checkButton.textContent=plan.verifiedLocal?'✓ ZIP ในเครื่องตรวจครบแล้ว':'🔎 ตรวจ ZIP ที่บันทึกไว้ครบทุกชุด';
+    var checkButton=document.createElement('button');checkButton.type='button';checkButton.id='btn-verify-saved-pc-zip';checkButton.className=plan.verifiedLocal?'btn btn-sec btn-sm export-part-btn':'btn btn-sec btn-sm export-part-btn';
+    checkButton.textContent=plan.verifiedLocal?'✓ ZIP ในเครื่องตรวจครบแล้ว (รอบหน้าส่งเฉพาะงานใหม่)':'🔎 ตรวจ ZIP ที่บันทึกไว้ครบทุกชุด (ให้รอบหน้าส่งเฉพาะงานใหม่)';
     checkButton.onclick=function(){checkFiles.click();};
     checkFiles.onchange=async function(){
       if(!checkFiles.files || !checkFiles.files.length || busy || localBackupBusy)return;
@@ -2658,7 +2663,10 @@
         if(plan!==checking)throw Error('แผนส่งออกเปลี่ยนระหว่างตรวจ กรุณาเลือก ZIP ใหม่');
         await updatePlanProgress(checking,{verifiedLocal:true,pcManifestHashes:checkedHashes});
         await markPlanComplete(checking);
-        checkButton.textContent='✓ ZIP ในเครื่องตรวจครบแล้ว';
+        checkButton.className='btn btn-sec btn-sm export-part-btn';
+        checkButton.textContent='✓ ZIP ในเครื่องตรวจครบแล้ว (รอบหน้าส่งเฉพาะงานใหม่)';
+        var wEl=$('photo-export-download-warning');
+        if(wEl) wEl.textContent='✓ ตรวจ ZIP ในเครื่องครบทุกชุดแล้ว ส่งไฟล์เข้า LINE ได้เลย และรอบหน้าจะส่งเฉพาะงานที่ทำใหม่/แก้ไขเพิ่มเหมือน Google Drive';
         refreshPlanSummary(checking);
       }catch(e){checkButton.textContent='🔎 ลองตรวจ ZIP ที่บันทึกไว้อีกครั้ง';alert('ยังยืนยัน ZIP สำหรับ PC ไม่ได้: '+e.message);}
       finally{checkFiles.value='';checkButton.disabled=false;busy=false;}
@@ -2909,13 +2917,23 @@
       archiveLink=a;
       // Separate explicit tap preserves the iOS download gesture after async work.
       var downloadPlan=plan;
+      var partDigest=partManifestDigests.get(blob);
       var markPartDone=function(){
-        updatePlanProgress(downloadPlan,{requested:{[i]:true}}).then(function(){refreshPartButton(downloadPlan,i);}).catch(function(){alert('บันทึกสถานะไม่สำเร็จ ดาวน์โหลดซ้ำได้');});
+        var patch={requested:{[i]:true}};
+        if(partDigest) patch.pcManifestHashes={[i]:partDigest};
+        updatePlanProgress(downloadPlan,patch).then(function(){
+          refreshPartButton(downloadPlan,i);
+          var verifyBtn=$('btn-verify-saved-pc-zip');
+          if(verifyBtn && !downloadPlan.verifiedLocal){
+            verifyBtn.className='btn btn-amber btn-sm export-part-btn';
+            verifyBtn.textContent='🔎 ขั้นถัดไป: ตรวจ ZIP ที่บันทึกไว้ (ให้รอบหน้าส่งเฉพาะงานใหม่)';
+          }
+        }).catch(function(){alert('บันทึกสถานะไม่สำเร็จ ดาวน์โหลดซ้ำได้');});
       };
       a.onclick=function(){
         markPartDone();
         var warning=$('photo-export-download-warning');
-        if(warning) warning.textContent='หากกดยกเลิกการบันทึกไฟล์ ให้เลือก “ส่งออกทั้งหมด” เพื่อส่งซ้ำได้';
+        if(warning) warning.textContent='✅ บันทึก ZIP แล้ว — แตะปุ่มสีส้ม “🔎 ขั้นถัดไป: ตรวจ ZIP ที่บันทึกไว้” ด้านล่างเพื่อให้รอบหน้าส่งเฉพาะงานที่ทำใหม่ (หากกดยกเลิกการบันทึกไฟล์ ให้เลือก “ส่งออกทั้งหมด” เพื่อส่งซ้ำได้ หรือนำเข้าใบรับ pc-handoff-*.json จาก PC ภายหลัง)';
       };
       button.after(a);
       var shareBtn = null;
