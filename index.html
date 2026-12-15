@@ -405,7 +405,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v233</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v234</div>
       </nav>
     </details>
     </div>
@@ -1519,7 +1519,7 @@
     if (!companionPack) return false;
     if (!flushAutoSave()) { alert('ยังบันทึกฟอร์มปัจจุบันไม่สำเร็จ กรุณาตรวจข้อมูลก่อนสลับงาน'); return false; }
     if (pendingSurveyJobs > 0) { alert('กำลังบันทึกข้อมูลลงเครื่อง กรุณาสลับชุดงานอีกครั้งเมื่อบันทึกเสร็จ'); return false; }
-    if (mobilePhotos.isBusy()) { alert('กรุณารอให้เก็บภาพหรือเตรียมชุดส่งออกเสร็จก่อนสลับงาน'); return false; }
+    if (mobilePhotos.isBusy() || localBackupBusy || gdriveBusy || packImportBusy || exportPlanning) { alert('กรุณารอให้เก็บภาพ ส่งออก สำรองข้อมูล หรือนำเข้าชุดงานเสร็จก่อนสลับงาน'); return false; }
     var swapScopeKey = currentScopeKey(pack);
     if (!scopeUsesIdb(swapScopeKey)) {
       try { readPackSurveys(pack); readPackSurveys(companionPack); }
@@ -1561,6 +1561,7 @@
     var villageSuffix = !isSalesPack() && packVillages(pack).length ? (' + หมู่บ้าน ' + packVillages(pack).length + ' แห่ง') : '';
     $('head-sub').textContent = (pack.scopeLabel || ('จังหวัด ' + (pack.province || '-') + ' · สาขา ' + (pack.branch || '-'))) + ' · ' + pack.units.length + ' ' + unitLabel + villageSuffix + ' · ' + (pack.schemaVersion >= 2 ? 'ชุด ' + pack.packId.slice(0, 8) : 'ชุดเก่า: ตรวจแนวเขตก่อนใช้');
     $('joint-pack-status').textContent = 'มีหน่วยและแปลงพร้อมกัน · รายการ/ส่งออกปัจจุบัน: ' + unitLabel + ' · ส่งออกแยกตามประเภทงาน';
+    if ($('photo-export-parts')) $('photo-export-parts').hidden = true;
     updateKindTabsUi();
     return true;
   }
@@ -6779,7 +6780,7 @@
         if (!preserveOtherScopes) store.clear();
         else store.delete('current');
         if (primary) writeActiveOverlays(store, overlays && overlays.grid, overlays && overlays.excluded);
-        if (primary) resetExportLedgerInTransaction(tx, primary, companion);
+        if (primary && !preserveOtherScopes) resetExportLedgerInTransaction(tx, primary, companion);
         if (primary) store.put({ id: 'pack:primary', data: primary });
         if (companion) store.put({ id: 'pack:companion', data: companion });
         else if (preserveOtherScopes) store.delete('pack:companion');
@@ -8911,6 +8912,25 @@
       var discIds = Object.keys(discMap);
       var salesOnlyDiscCount = !includeDiscoveries && isSalesPack() && !companionPack ? Object.keys(allBranchDiscMap).length : 0;
       if (!allUnitIds.length && !discIds.length) {
+        var compHitIds = Object.create(null);
+        if (companionPack) {
+          for (var cs = 0; cs < sKeys.length; cs++) {
+            var csu = companionUnitIds[sKeys[cs]];
+            if (csu && surveyMatchesUnit(exportSurveys[sKeys[cs]], csu)) compHitIds[sKeys[cs]] = true;
+          }
+          for (var cp = 0; cp < allPhotos.length; cp++) {
+            var cph = allPhotos[cp];
+            var cpu = companionUnitIds[cph.unitId];
+            if (cpu && photoMatchesUnit(cph, cpu)) compHitIds[cph.unitId] = true;
+          }
+        }
+        var compHitCount = Object.keys(compHitIds).length;
+        if (compHitCount > 0) {
+          var curKindLbl = isSalesPack() ? 'แปลงซื้อขาย' : 'หน่วยที่ดิน/หมู่บ้าน';
+          var otherKindLbl = isSalesPack() ? 'หน่วยที่ดิน/หมู่บ้าน' : 'แปลงซื้อขาย';
+          alert('ยังไม่มีงานใหม่ในแท็บ “' + curKindLbl + '” — แต่มีงานที่บันทึกหรือถ่ายภาพไว้ในแท็บ “' + otherKindLbl + '” จำนวน ' + compHitCount + ' รายการ\n\nกรุณาสลับไปแท็บ “' + otherKindLbl + '” ด้านบนแล้วกดส่งออกได้เลย');
+          return;
+        }
         alert(salesOnlyDiscCount
           ? ('ยังไม่มีรายการแปลงซื้อขายที่บันทึก แต่มีรายการพบใหม่หน้างาน ' + salesOnlyDiscCount + ' รายการ — กรุณากดปุ่ม “📤 ส่งออกแยก (.json)” ในส่วนพบใหม่หน้างาน')
           : 'ยังไม่มีรายการของชุดสำรวจปัจจุบันที่บันทึกหรือภาพถ่ายบนมือถือ');
@@ -14927,6 +14947,10 @@
         if (other) {
           var ids = new Set(allUnitsInPack(selected).map(function (u) { return u.id; }));
           if (allUnitsInPack(other).some(function (u) { return ids.has(u.id); })) throw Error('รหัสหน่วยและแปลงซ้ำกัน กรุณาตรวจไฟล์ ข้อมูลเดิมยังอยู่');
+        }
+        if (pack && sameScope(pack, selected)) {
+          await updateImportedPacks(loaded);
+          return;
         }
         var msg = 'สลับชุดงานไปสาขา ' + selected.branch + ' (โหมดผู้ช่วย) ใช่หรือไม่?\n\nข้อมูลสำรวจ ภาพถ่าย และตั้งค่าทีมของสาขาเดิมจะถูกเก็บแยกไว้ในเครื่องครบถ้วน ไม่ถูกลบและไม่ปะปน';
         if (!window.confirm(msg)) return;
