@@ -384,7 +384,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v229</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v230</div>
       </nav>
     </details>
     </div>
@@ -6983,7 +6983,13 @@
       if (status === 'draft') draftCount++;
       var cnt = effectiveCount(u);
       var isPcPrefill = Boolean(u.pcf && u.pcf.count > 0 && u.pcf.mode === 'pc_only' && status === 'todo' && !handoff);
-      if (currentTab !== 'none' && currentTab !== 'all' && currentTab !== status && !(currentTab === 'pc_prefill' && isPcPrefill) && !(currentTab==='exported' && handoff==='exported') && !(currentTab==='changed' && handoff==='changed') && !(currentTab==='received' && handoff==='received')) continue;
+      var isPcAlreadyUpdated = Boolean(u.pcf && u.pcf.count > 0 && u.pcf.mode === 'field_and_pc' && status === 'todo' && !handoff);
+      if (currentTab !== 'none' && currentTab !== 'all' &&
+          !(currentTab === status && !(currentTab === 'todo' && isPcAlreadyUpdated)) &&
+          !(currentTab === 'pc_prefill' && isPcPrefill) &&
+          !(currentTab === 'exported' && handoff === 'exported') &&
+          !(currentTab === 'changed' && handoff === 'changed') &&
+          !(currentTab === 'received' && (handoff === 'received' || isPcAlreadyUpdated))) continue;
       if (q) {
         var hay = (u.code + ' ' + u.name + ' ' + u.id + (u.village && u.village.sourceRef ? ' ' + u.village.sourceRef : '')).toLowerCase();
         if (hay.indexOf(q) === -1) continue;
@@ -7935,24 +7941,40 @@
     if ($('in-sales-constr-status')) $('in-sales-constr-status').value = (saved && saved.constrStatus) || '';
     if ($('in-sales-market-price')) $('in-sales-market-price').value = (saved && saved.marketPricePWah != null) ? saved.marketPricePWah : '';
     var pcf = (!salesMode && !isVillageUnit(u) && u.pcf && u.pcf.count > 0) ? u.pcf : null;
+    var normPcfVal = function (k, v) {
+      var s = String(v == null ? '' : v).trim();
+      if (!s) return '';
+      if (k === 'f2') {
+        if (s === 'พาณิชยกรรม+ที่อยู่อาศัย') return 'พาณิชยกรรมและที่อยู่อาศัย';
+        if (s === 'ที่อยู่อาศัย+เกษตรกรรม') return 'ที่อยู่อาศัยและเกษตรกรรม';
+      }
+      if (k === 'f3') {
+        if (s === 'คอนกรีต/ลาดยาง' || s === 'หินคลุก/ลูกรัง' || s === 'ดิน/น้ำ/ไม้' || s === 'อื่นๆ') return s;
+        if (/คอนกรีต|ลาดยาง|แอสฟัลต์|asphalt|concrete/i.test(s)) return 'คอนกรีต/ลาดยาง';
+        if (/หินคลุก|ลูกรัง|gravel/i.test(s)) return 'หินคลุก/ลูกรัง';
+        if (/ดิน|น้ำ|ไม้|dirt|earth/i.test(s)) return 'ดิน/น้ำ/ไม้';
+        return 'อื่นๆ';
+      }
+      return s;
+    };
     var applyPcFactors = function (src) {
       if (!src) return;
-      if (src.f1) $('in-f1').value = src.f1;
-      if (src.f2) $('in-f2').value = src.f2;
-      if (src.f3) $('in-f3').value = src.f3;
+      if (src.f1) $('in-f1').value = normPcfVal('f1', src.f1);
+      if (src.f2) $('in-f2').value = normPcfVal('f2', src.f2);
+      if (src.f3) $('in-f3').value = normPcfVal('f3', src.f3);
       if (src.f4 != null) $('in-f4').value = src.f4;
       if (src.f5 != null) $('in-f5').value = src.f5;
-      if (src.f6) $('in-f6').value = src.f6;
-      if (src.f7) $('in-f7').value = src.f7;
+      if (src.f6) $('in-f6').value = normPcfVal('f6', src.f6);
+      if (src.f7) $('in-f7').value = normPcfVal('f7', src.f7);
     };
     var usePcPrefill = Boolean(!saved && pcf && pcf.mode === 'pc_only');
-    $('in-f1').value = (saved && saved.f1) || (usePcPrefill && pcf.f1) || '';
-    $('in-f2').value = (saved && saved.f2) || (usePcPrefill && pcf.f2) || '';
-    $('in-f3').value = (saved && saved.f3) || (usePcPrefill && pcf.f3) || '';
+    $('in-f1').value = (saved && saved.f1) || (usePcPrefill && normPcfVal('f1', pcf.f1)) || '';
+    $('in-f2').value = (saved && saved.f2) || (usePcPrefill && normPcfVal('f2', pcf.f2)) || '';
+    $('in-f3').value = (saved && saved.f3) || (usePcPrefill && normPcfVal('f3', pcf.f3)) || '';
     $('in-f4').value = saved && saved.f4 != null ? saved.f4 : (usePcPrefill && pcf.f4 != null ? pcf.f4 : '');
     $('in-f5').value = saved && saved.f5 != null ? saved.f5 : (usePcPrefill && pcf.f5 != null ? pcf.f5 : '');
-    $('in-f6').value = (saved && saved.f6) || (usePcPrefill && pcf.f6) || '';
-    $('in-f7').value = (saved && saved.f7) || (usePcPrefill && pcf.f7) || '';
+    $('in-f6').value = (saved && saved.f6) || (usePcPrefill && normPcfVal('f6', pcf.f6)) || '';
+    $('in-f7').value = (saved && saved.f7) || (usePcPrefill && normPcfVal('f7', pcf.f7)) || '';
     var pcfBanner = $('f-pc-prefill-banner');
     if (pcfBanner) {
       if (pcf) {
