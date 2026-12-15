@@ -266,16 +266,24 @@
         <details class="card tools-acc" id="team-online-details">
           <summary>👥 3. ทีมสำรวจ (ใช้เมื่อมีผู้ช่วย)</summary>
           <div class="tools-acc-body">
-            <div class="muted" style="margin:0 0 8px;font-size:12px;">สำรวจคนเดียวข้ามส่วนนี้ได้ · ถ้ามีผู้ช่วย ให้โหลดชุดงานสาขาก่อน แล้วกรอกชื่อของคุณ เจ้าของสาขาใช้กรอบแรก ผู้ช่วยใช้กรอบถัดไป</div>
-            <label for="team-person-name">ชื่อของคุณ (ช่องเดียวกับชื่อด้านบน แก้ที่ใดก็ได้)</label>
+            <div id="team-status-banner" style="padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:10px;background:#f8fafc;margin-bottom:8px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                <strong id="team-role-badge" style="font-size:12.5px;color:#334155;">สถานะทีม: ยังไม่ได้เชื่อมต่อ (สำรวจคนเดียว)</strong>
+                <button type="button" class="btn btn-sec btn-sm" id="btn-team-leave" hidden style="margin:0;padding:4px 10px;min-height:36px;font-size:12px;color:#b91c1c;">ออกจากทีม</button>
+              </div>
+              <div id="team-live-status" class="muted" role="status" aria-live="polite" style="margin-top:4px;font-size:12px;">ยังไม่ได้เชื่อมต่อทีม</div>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-team-reset-queue" hidden style="margin-top:6px;">ล้างรายการส่งสถานะทีมที่ค้าง</button>
+            </div>
+            <div class="muted" style="margin:0 0 8px;font-size:12px;">สำรวจคนเดียวข้ามส่วนนี้ได้ · ถ้ามีผู้ช่วย ให้โหลดชุดงานสาขาก่อน กรอกชื่อของคุณ แล้วเลือกบทบาทด้านล่าง</div>
+            <label for="team-person-name">ชื่อของคุณ (ใช้แสดงให้เพื่อนในทีมเห็น)</label>
             <input id="team-person-name" maxlength="80" placeholder="เช่น นายสมชาย" autocomplete="name" />
 
             <div style="padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;margin-bottom:8px;">
-              <strong style="font-size:12.5px;color:#0f4c3a;">🏠 สำหรับเจ้าของสาขา (สร้างทีมและเชิญผู้ช่วย)</strong>
-              <div class="muted" style="margin-top:6px;font-size:12px;">1. กดสร้างทีมออนไลน์ · 2. ใส่ชื่อผู้ช่วยและสร้างรหัสเชิญ · 3. ส่งรหัสเชิญและไฟล์ชุดงานให้ผู้ช่วยแยกกัน</div>
-              <label for="team-round" style="margin-top:6px;">รหัสรอบงาน (ไม่ต้องกรอกก็ได้)</label>
-              <input id="team-round" maxlength="80" placeholder="เช่น 2569-01" aria-describedby="team-round-help" />
-              <div id="team-round-help" class="muted" style="font-size:11.5px;margin-top:3px;">เว้นว่างได้ ระบบจะใช้รหัสจากชุดงานหรือสร้างให้เอง · ใส่เช่น 2569-01 เฉพาะเมื่อต้องการตั้งรหัสรอบเอง · รหัสเชิญที่ขึ้นต้น roadteam2. ให้ผู้ช่วยวางช่องด้านล่าง</div>
+              <strong style="font-size:12.5px;color:#0f4c3a;">🏠 1) สำหรับเจ้าของสาขา (สร้างทีมและเชิญผู้ช่วย)</strong>
+              <div class="muted" style="margin-top:4px;font-size:12px;">ขั้นที่ 1 กดสร้างทีม → ขั้นที่ 2 พิมพ์ชื่อผู้ช่วยแล้วกดสร้างรหัสเชิญ → ขั้นที่ 3 กดคัดลอกหรือส่งทาง LINE พร้อมไฟล์ชุดงาน</div>
+              <label for="team-round" style="margin-top:6px;">รหัสรอบงาน (เว้นว่างได้ ระบบตั้งให้เอง)</label>
+              <input id="team-round" maxlength="80" placeholder="เว้นว่างไว้ หรือกรอกเช่น 2569-01" aria-describedby="team-round-help" />
+              <div id="team-round-help" class="muted" style="font-size:11.5px;margin-top:3px;">เว้นว่างได้ ระบบตั้งให้เอง · รหัสเชิญที่ขึ้นต้น roadteam2. ให้ผู้ช่วยวางในกรอบ “สำหรับผู้ช่วย” ด้านล่าง</div>
               <button type="button" class="btn btn-sec btn-sm" id="btn-team-create" style="margin-top:6px;">สร้างทีมสำหรับสาขานี้</button>
               <div id="team-create-status" class="muted" role="status" aria-live="polite" style="margin-top:5px;font-size:12px;"></div>
               <div id="team-owner-panel" hidden style="margin-top:8px;padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;">
@@ -294,18 +302,26 @@
                   <button type="button" class="btn btn-sm" id="btn-team-invite-member">➕ สร้างรหัสเชิญผู้ช่วย</button>
                   <button type="button" class="btn btn-sec btn-sm" id="btn-team-refresh-members">🔄 โหลดรายชื่อสมาชิก</button>
                 </div>
+                <div id="team-invite-status" class="muted" role="status" aria-live="polite" style="margin-top:5px;font-size:12px;"></div>
+                <div id="team-owner-invite-box" hidden style="margin-top:8px;padding:8px;border:1.5px solid #16a34a;border-radius:8px;background:#f0fdf4;">
+                  <div id="team-owner-invite-label" style="font-size:12px;font-weight:700;color:#15803d;margin-bottom:4px;">รหัสเชิญผู้ช่วยพร้อมส่งแล้ว</div>
+                  <textarea id="team-owner-invite-code" rows="2" readonly style="font-size:11px;background:#fff;margin-bottom:6px;"></textarea>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-sm" id="btn-team-copy-invite" style="margin:0;">📋 คัดลอกรหัสเชิญ</button>
+                  </div>
+                </div>
                 <div id="team-members-list" style="margin-top:8px;"></div>
               </div>
               <button type="button" class="btn btn-sec btn-sm" id="btn-team-share" style="margin-top:6px;">📤 ส่งรหัสเชิญผู้ช่วยทาง LINE</button>
             </div>
 
             <div style="padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;margin-bottom:8px;">
-              <strong style="font-size:12.5px;color:#0369a1;">🤝 สำหรับผู้ช่วย (ไปช่วยสำรวจสาขาอื่น)</strong>
-              <div class="muted" style="margin-top:6px;font-size:12px;">1. รับไฟล์ชุดงานและรหัสเชิญจากเจ้าของสาขา · 2. โหลดชุดงานสาขานั้น · 3. วางรหัสเชิญแล้วกดเข้าทีม</div>
+              <strong style="font-size:12.5px;color:#0369a1;">🤝 2) สำหรับผู้ช่วย (ไปช่วยสำรวจสาขาอื่น)</strong>
+              <div class="muted" style="margin-top:4px;font-size:12px;">ขั้นที่ 1 โหลดชุดงานของสาขาที่จะไปช่วย → ขั้นที่ 2 วางรหัสเชิญ (ขึ้นต้น roadteam2.) → ขั้นที่ 3 กดปุ่มเข้าทีมด้านล่าง</div>
               <button type="button" class="btn btn-sec btn-sm" id="btn-helper-switch-pack" style="margin-top:6px;">🤝 สลับไปช่วยอีกสาขา (เก็บงานสาขาตัวเองไว้ไม่หาย)</button>
               <input type="file" id="helper-pack-file-input" accept=".json,application/json" multiple hidden />
               <label for="team-invite" style="margin-top:6px;">รหัสเชิญจากเจ้าของสาขา (วางข้อความที่ได้รับทาง LINE)</label>
-              <textarea id="team-invite" rows="2" autocomplete="off" spellcheck="false"></textarea>
+              <textarea id="team-invite" rows="2" placeholder="วางรหัสที่ขึ้นต้น roadteam2. ที่นี่" autocomplete="off" spellcheck="false"></textarea>
               <button type="button" class="btn btn-sec btn-sm" id="btn-team-join" style="margin-top:4px;">เข้าทีมจากรหัส</button>
               <div id="team-join-status" class="muted" role="status" aria-live="polite" style="margin-top:5px;font-size:12px;"></div>
               <div class="muted" style="font-size:11.5px;margin-top:6px;">💡 สำรวจเสร็จแล้ว ให้เปิด <strong>หมวด 1 ด้านบน</strong> เพื่อสร้างไฟล์ ZIP เซฟลงเครื่องหรือแชร์ทาง LINE ส่งให้เจ้าของสาขา</div>
@@ -314,9 +330,6 @@
             <button type="button" class="btn btn-sec btn-sm" id="btn-load-team-progress">👥 โหลดไฟล์ความคืบหน้าทีมจาก PC (กันเดินซ้ำ)</button>
             <input type="file" id="team-progress-input" accept=".json,application/json" hidden />
             <div id="team-progress-mobile-status" class="muted" style="margin-top:4px;"></div>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-team-leave" hidden style="margin-top:6px;">ออกจากทีม / หยุดเชื่อมต่อ</button>
-            <div id="team-live-status" class="muted" role="status" aria-live="polite" style="margin-top:6px;"></div>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-team-reset-queue" hidden>ล้างรายการส่งสถานะทีมที่ค้าง</button>
             <details style="margin-top:8px;">
               <summary style="font-size:11.5px;color:#475569;cursor:pointer;">⚙️ ตั้งค่าขั้นสูง (ที่อยู่เซิร์ฟเวอร์ทีม)</summary>
               <label for="team-service-url" style="margin-top:4px;">ที่อยู่บริการทีม</label>
@@ -371,7 +384,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v223</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v224</div>
       </nav>
     </details>
     </div>
@@ -477,24 +490,33 @@
       <p class="muted" id="joint-pack-status" role="status"></p>
       <div class="map-legend">
         <span><i class="lg-dot" style="background:#f59e0b;border-color:#fff;"></i>กำลังเลือก (ขอบขาว-ทอง)</span>
-        <span><i class="lg-dot" style="background:#facc15;"></i>หน่วยยังไม่เริ่ม</span>
+        <span><i class="lg-dot" style="background:#facc15;"></i>ถนนยังไม่เริ่ม</span>
         <span><i class="lg-dot" style="background:#ef4444;"></i>แปลงยังไม่เริ่ม</span>
         <span><i class="lg-dot" style="background:#a855f7;"></i>หมู่บ้าน</span>
-        <span><i class="lg-dot" style="background:#fb923c;"></i>ร่าง</span>
+        <span><i class="lg-dot" style="background:#a3e635;"></i>ร่าง</span>
         <span><i class="lg-dot" style="background:#22c55e;"></i>เสร็จครบ</span>
       </div>
       <details style="margin:4px 0 6px;">
-        <summary class="muted" style="cursor:pointer;font-size:12px;font-weight:600;padding:4px 2px;">🎨 ดูสีสถานะอื่นทั้งหมด (เฉพาะภาพ / ทีม / ส่ง PC / GPS)</summary>
-        <div class="map-legend" style="margin-top:4px;">
-          <span><i class="lg-dot" style="background:#06b6d4;"></i>เฉพาะภาพ</span>
-          <span><i class="lg-dot" style="background:#f472b6;"></i>เสร็จหน้างานบางส่วน</span>
-          <span><i class="lg-dot" style="background:#14b8a6;"></i>เพื่อนกำลังสำรวจ</span>
-          <span><i class="lg-dot" style="background:#94a3b8;"></i>เพื่อนสำรวจแล้ว</span>
-          <span><i class="lg-dot" style="background:#a16207;"></i>PC มีข้อมูล (ยังไม่ยืนยันเสร็จงาน)</span>
-          <span><i class="lg-dot" style="background:#4338ca;"></i>ส่งออกแล้ว · รอ PC ยืนยัน</span>
-          <span><i class="lg-dot" style="background:#334155;"></i>PC รับชุดนี้แล้ว (ดูสถานะงานด้วย)</span>
-          <span><i class="lg-dot" style="background:#b91c1c;"></i>แก้ไขหลังส่ง · รอส่งใหม่</span>
-          <span><i class="lg-dot" style="background:#2563eb;border-color:#fff;"></i>ตำแหน่งคุณ (GPS)</span>
+        <summary class="muted" style="cursor:pointer;font-size:12px;font-weight:600;padding:4px 2px;">🎨 ดูสีสถานะอื่นทั้งหมด (ความคืบหน้า / ทีม / ส่ง PC / GPS)</summary>
+        <div class="map-legend" style="margin-top:4px;flex-direction:column;align-items:flex-start;gap:5px;">
+          <div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;">
+            <strong style="font-size:11px;color:#334155;">งานของฉัน:</strong>
+            <span><i class="lg-dot" style="background:#06b6d4;"></i>เฉพาะภาพ</span>
+            <span><i class="lg-dot" style="background:#ec4899;"></i>เสร็จบางส่วน</span>
+            <span><i class="lg-dot" style="background:#991b1b;"></i>แก้ไขหลังส่ง · รอส่งใหม่</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;">
+            <strong style="font-size:11px;color:#334155;">ทีมสำรวจ:</strong>
+            <span><i class="lg-dot" style="background:#0d9488;"></i>เพื่อนกำลังสำรวจ</span>
+            <span><i class="lg-dot" style="background:#94a3b8;"></i>เพื่อนสำรวจแล้ว</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;">
+            <strong style="font-size:11px;color:#334155;">ส่ง PC &amp; GPS:</strong>
+            <span><i class="lg-dot" style="background:#a16207;"></i>PC มีข้อมูล (ยังไม่ยืนยัน)</span>
+            <span><i class="lg-dot" style="background:#4338ca;"></i>ส่งออกแล้ว · รอ PC ยืนยัน</span>
+            <span><i class="lg-dot" style="background:#1e293b;"></i>PC รับชุดนี้แล้ว</span>
+            <span><i class="lg-dot" style="background:#2563eb;border-color:#fff;"></i>ตำแหน่งคุณ (GPS)</span>
+          </div>
         </div>
       </details>
       <p class="muted">เคาะ 2 ครั้งซูมเข้า · เคาะ 3 ครั้งซูมออก · ใช้ปุ่ม +/− หรือหุบ/กางนิ้วได้ด้วย · ปุ่มตามตำแหน่งฉันเปิด/ปิดการตาม GPS</p>
@@ -5480,6 +5502,26 @@
   }
   function refreshTeamUi(message) {
     if ($('team-live-status')) $('team-live-status').textContent = message;
+    var banner = $('team-status-banner');
+    var badge = $('team-role-badge');
+    if (banner && badge) {
+      if (!teamConfig) {
+        badge.textContent = 'สถานะทีม: ยังไม่ได้เชื่อมต่อ (สำรวจคนเดียว)';
+        badge.style.color = '#334155';
+        banner.style.borderColor = '#cbd5e1';
+        banner.style.background = '#f8fafc';
+      } else {
+        var roleLabel = teamConfig.version === 2
+          ? (teamConfig.role === 'owner' ? '🏠 เจ้าของสาขา' : '🤝 ผู้ช่วยสำรวจ')
+          : '👥 สมาชิกทีม';
+        var okConn = /เชื่อมต่อทีมแล้ว/.test(String(message || ''));
+        var errConn = /ไม่ได้|ถอน|หมดอายุ|ล้มเหลว|ผิดพลาด/.test(String(message || ''));
+        badge.textContent = (okConn ? '🟢 ' : errConn ? '🔴 ' : '🟡 ') + roleLabel + ' · สาขา ' + (teamConfig.branch || '');
+        badge.style.color = okConn ? '#15803d' : (errConn ? '#b91c1c' : '#b45309');
+        banner.style.borderColor = okConn ? '#16a34a' : (errConn ? '#ef4444' : '#f59e0b');
+        banner.style.background = okConn ? '#f0fdf4' : (errConn ? '#fef2f2' : '#fffbeb');
+      }
+    }
     if (teamConfig && teamConfig.version === 2) {
       var statusId = teamConfig.role === 'owner' ? 'team-create-status' : 'team-join-status';
       if ($(statusId)) $(statusId).textContent = message;
@@ -6477,8 +6519,8 @@
     }
     var other=Boolean(rec && (rec.note || (u.sales && rec.marketPricePWah!=='' && rec.marketPricePWah!=null) || (isVil && hasAnyVillageSpecificInput(rec.villageFactors))));
     var kind= count===0 && !other ? (photos>0?'photo':'todo') : (rec && rec.surveyStatus==='ready' ? (count===total?'ready':'partial') : 'draft');
-    var colors={todo:u.sales?'#ef4444':(isVil?'#a855f7':'#facc15'),photo:'#06b6d4',draft:'#fb923c',partial:'#f472b6',ready:'#22c55e'};
-    var fills={todo:u.sales?'rgba(239,68,68,.26)':(isVil?'rgba(168,85,247,.24)':'rgba(250,204,21,.12)'),photo:'rgba(6,182,212,.22)',draft:'rgba(251,146,60,.18)',partial:'rgba(244,114,182,.18)',ready:'rgba(34,197,94,.26)'};
+    var colors={todo:u.sales?'#ef4444':(isVil?'#a855f7':'#facc15'),photo:'#06b6d4',draft:'#a3e635',partial:'#ec4899',ready:'#22c55e'};
+    var fills={todo:u.sales?'rgba(239,68,68,.26)':(isVil?'rgba(168,85,247,.24)':'rgba(250,204,21,.12)'),photo:'rgba(6,182,212,.22)',draft:'rgba(163,230,53,.24)',partial:'rgba(236,72,153,.22)',ready:'rgba(34,197,94,.26)'};
     var label=kind==='todo'?'ยังไม่เริ่ม':kind==='photo'?'มีเฉพาะภาพ':kind==='draft'?'ร่าง':kind==='partial'?'เสร็จหน้างาน · ข้อมูลบางส่วน':'เสร็จครบ';
     return {kind:kind,group:kind==='partial'?'ready':kind,label:label,stroke:colors[kind],fill:fills[kind],count:count,total:total,photos:photos||0};
   }
@@ -7118,11 +7160,11 @@
       p = Object.assign({}, p, tState === 'team_done'
         ? { stroke: '#94a3b8', fill: 'rgba(100,116,139,.42)' }
         : tState === 'team_pc_hint' ? { stroke: '#a16207', fill: 'rgba(161,98,7,.30)' }
-        : { stroke: '#14b8a6', fill: 'rgba(20,184,166,.30)' });
+        : { stroke: '#0d9488', fill: 'rgba(13,148,136,.30)' });
     }
-    if(hState==='received')p=Object.assign({},p,{stroke:'#334155',fill:'rgba(51,65,85,.55)'});
+    if(hState==='received')p=Object.assign({},p,{stroke:'#1e293b',fill:'rgba(30,41,59,.55)'});
     else if(hState==='exported')p=Object.assign({},p,{stroke:'#4338ca',fill:'rgba(67,56,202,.40)'});
-    else if(hState==='changed')p=Object.assign({},p,{stroke:'#b91c1c',fill:'rgba(185,28,28,.35)'});
+    else if(hState==='changed')p=Object.assign({},p,{stroke:'#991b1b',fill:'rgba(153,27,27,.38)'});
     progressCache.set(u,{saved:saved,photos:photos,tState:tState,hState:hState,progress:p});return p;
   }
   function renderMercatorMap(canvas, view, highlightUnit, redrawFn) {
@@ -9364,7 +9406,7 @@
             if (appendFastRings(u)) hasAny = true;
           }
           if (hasAny) {
-            avCtx.fillStyle = isSalesLayer ? 'rgba(0, 180, 255, 0.16)' : 'rgba(250, 204, 21, 0.15)';
+            avCtx.fillStyle = isSalesLayer ? 'rgba(239, 68, 68, 0.22)' : 'rgba(250, 204, 21, 0.15)';
             avCtx.fill('evenodd');
             if (drawHalo) {
               avCtx.lineWidth = 3.2;
@@ -14624,6 +14666,9 @@
     } finally { createButton.disabled = false; }
   };
   if ($('btn-team-invite-member')) $('btn-team-invite-member').onclick = async function () {
+    var invBtn = $('btn-team-invite-member');
+    invBtn.disabled = true;
+    if ($('team-invite-status')) $('team-invite-status').textContent = 'กำลังสร้างรหัสเชิญเฉพาะบุคคล…';
     try {
       if (!teamConfig || teamConfig.version !== 2 || teamConfig.role !== 'owner') throw Error('เฉพาะผู้รับผิดชอบสาขาเท่านั้นที่เชิญผู้ช่วยได้');
       var label = ($('team-member-label').value || '').trim();
@@ -14638,11 +14683,34 @@
         province: teamConfig.province || '', branch: teamConfig.branch, packId: teamConfig.packId || '',
         round: teamConfig.round, memberId: memberId, token: memberToken, role: 'member', label: label
       };
-      $('team-invite').value = 'roadteam2.' + btoa(unescape(encodeURIComponent(JSON.stringify(inviteObj))));
+      var codeStr = 'roadteam2.' + btoa(unescape(encodeURIComponent(JSON.stringify(inviteObj))));
+      $('team-invite').value = codeStr;
+      if ($('team-owner-invite-code')) $('team-owner-invite-code').value = codeStr;
+      if ($('team-owner-invite-label')) $('team-owner-invite-label').textContent = '✅ รหัสเชิญเฉพาะของ “' + label + '” พร้อมส่งแล้ว';
+      if ($('team-owner-invite-box')) $('team-owner-invite-box').hidden = false;
+      if ($('team-invite-status')) $('team-invite-status').textContent = 'สร้างรหัสเชิญของ ' + label + ' แล้ว · กดคัดลอกหรือส่งทาง LINE ด้านล่าง';
       $('team-member-label').value = '';
       await refreshTeamMembersList();
-      alert('สร้างรหัสเชิญเฉพาะของ ' + label + ' แล้ว กด “ส่งรหัสเชิญผู้ช่วยทาง LINE” หรือคัดลอกส่งทาง LINE ได้เลย');
-    } catch (e) { alert('สร้างรหัสเชิญไม่สำเร็จ: ' + e.message); }
+      alert('สร้างรหัสเชิญเฉพาะของ ' + label + ' แล้ว กด “คัดลอกรหัสเชิญ” หรือ “ส่งรหัสเชิญผู้ช่วยทาง LINE” ได้เลย');
+    } catch (e) {
+      if ($('team-invite-status')) $('team-invite-status').textContent = 'สร้างรหัสเชิญไม่สำเร็จ: ' + e.message;
+      alert('สร้างรหัสเชิญไม่สำเร็จ: ' + e.message);
+    } finally { invBtn.disabled = false; }
+  };
+  if ($('btn-team-copy-invite')) $('btn-team-copy-invite').onclick = async function () {
+    var code = ($('team-owner-invite-code') && $('team-owner-invite-code').value.trim()) || ($('team-invite') && $('team-invite').value.trim()) || '';
+    if (!code) { alert('ยังไม่มีรหัสเชิญ กรุณากด “สร้างรหัสเชิญผู้ช่วย” ก่อน'); return; }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(code);
+        if ($('team-invite-status')) $('team-invite-status').textContent = '📋 คัดลอกรหัสเชิญแล้ว นำไปวางส่งทาง LINE ให้ผู้ช่วยได้เลย';
+        alert('คัดลอกรหัสเชิญแล้ว ส่งทาง LINE ให้ผู้ช่วยได้เลย');
+      } else if ($('team-owner-invite-code')) {
+        $('team-owner-invite-code').focus(); $('team-owner-invite-code').select();
+      }
+    } catch (e) {
+      if ($('team-owner-invite-code')) { $('team-owner-invite-code').focus(); $('team-owner-invite-code').select(); }
+    }
   };
   if ($('btn-team-refresh-members')) $('btn-team-refresh-members').onclick = function () { refreshTeamMembersList(); };
   $('btn-team-join').onclick = async function () {
@@ -14671,7 +14739,7 @@
   };
   if ($('team-invite')) $('team-invite').addEventListener('input', function () {
     if ($('team-join-status')) $('team-join-status').textContent = $('team-invite').value.trim()
-      ? 'วางรหัสแล้ว กด “เข้าทีมจากรหัส” ด้านบน' : '';
+      ? 'วางรหัสแล้ว กด “เข้าทีมจากรหัส” ด้านล่าง' : '';
   });
   $('btn-team-claim').onclick = function () {
     if (!currentUnit || !teamConfig) return;
@@ -14688,6 +14756,11 @@
     if (!teamConfig || !window.confirm('ออกจากทีมสำรวจออนไลน์ในเครื่องนี้หรือไม่? ข้อมูลสำรวจและภาพในเครื่องจะยังอยู่ครบ')) return;
     try { saveTeamConfigForPack(pack, null); } catch (e) {}
     if ($('team-invite')) $('team-invite').value = '';
+    if ($('team-owner-invite-code')) $('team-owner-invite-code').value = '';
+    if ($('team-owner-invite-box')) $('team-owner-invite-box').hidden = true;
+    if ($('team-create-status')) $('team-create-status').textContent = '';
+    if ($('team-join-status')) $('team-join-status').textContent = '';
+    if ($('team-invite-status')) $('team-invite-status').textContent = '';
     applyTeamConfig();
   };
   $('btn-team-reset-queue').onclick = function () {
@@ -14699,7 +14772,7 @@
     if (!teamConfig) { alert('กรุณาสร้างทีมหรือเข้าทีมก่อน'); return; }
     var code = '';
     if (teamConfig.version === 2) {
-      code = ($('team-invite').value || '').trim();
+      code = (($('team-owner-invite-code') && $('team-owner-invite-code').value) || $('team-invite').value || '').trim();
       if (code.indexOf('roadteam2.') !== 0) {
         alert('กรุณากด “สร้างรหัสเชิญผู้ช่วย” เพื่อออกรหัสเฉพาะของเพื่อนแต่ละคนก่อนแชร์ (ระบบไม่แชร์รหัสผู้รับผิดชอบสาขา)');
         return;

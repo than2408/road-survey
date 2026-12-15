@@ -1,4 +1,4 @@
-const CACHE_NAME = 'road-mobile-survey-v223';
+const CACHE_NAME = 'road-mobile-survey-v224';
 const ASSETS = ["./","./index.html","./manifest.json"];
 const SHELL_URLS = new Set(ASSETS.map(function (asset) { return new URL(asset, self.location.href).href; }));
 self.addEventListener('install', function (e) {
