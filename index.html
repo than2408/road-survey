@@ -405,7 +405,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v240</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v241</div>
       </nav>
     </details>
     </div>
@@ -8329,8 +8329,8 @@
   return '';
 });
     var nameF1 = !salesMode && !villageMode ? defaultF1ByName(u && u.name) : '';
-    $('in-f1').value = (saved && saved.f1) || (usePcPrefill && normPcfVal('f1', pcp.f1)) || '';
-    $('in-f1').options[0].textContent = nameF1 ? 'แนะนำ: ' + nameF1 + ' (ยังไม่กรอก)' : '— เลือกประเภท —';
+    $('in-f1').value = (saved && saved.f1) || (usePcPrefill && normPcfVal('f1', pcp.f1)) || nameF1 || '';
+    $('in-f1').options[0].textContent = '— เลือกประเภท —';
     var nameF1Hint = $('f1-name-default-hint');
     if (nameF1Hint) {
       nameF1Hint.hidden = !nameF1;
