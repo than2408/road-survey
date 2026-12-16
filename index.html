@@ -405,7 +405,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v236</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v237</div>
       </nav>
     </details>
     </div>
@@ -1660,6 +1660,38 @@
     if (s.length > 120 || enc().encode(s).length > 240) throw Error('ชื่อหน่วยยาวเกินชื่อไฟล์ที่รองรับ กรุณาตรวจชื่อก่อนส่งออก: ' + s);
     return /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(s) ? '_' + s : s;
   }
+  // Unit names are allowed to be longer than a portable ZIP filename segment.
+  // Keep a readable prefix plus a short deterministic hash so the final photo
+  // filename (and its ZIP path) always stays within the component/path limits.
+  function photoNameHash(value) {
+    let a = 0x811c9dc5, b = 0x9e3779b9;
+    for (let i = 0; i < value.length; i++) {
+      const code = value.charCodeAt(i);
+      a = Math.imul(a ^ code, 0x01000193) >>> 0;
+      b = Math.imul(b ^ code, 0x85ebca6b) >>> 0;
+    }
+    return (a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0')).slice(0, 12);
+  }
+  function fitPhotoText(value, maxChars, maxBytes) {
+    let out = '', count = 0, bytes = 0;
+    for (const ch of value) {
+      const size = enc().encode(ch).length;
+      if (count + 1 > maxChars || bytes + size > maxBytes) break;
+      out += ch; count++; bytes += size;
+    }
+    return out;
+  }
+  function photoBase(value) {
+    const original = String(value || '').normalize('NFC');
+    const raw = original.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/[. ]+$/g, '').trim();
+    if (!raw || raw === '.' || raw === '..') throw Error('ชื่อหน่วยหรือภาพว่าง');
+    if (raw.length <= 72 && enc().encode(raw).length <= 144) return component(raw);
+    const suffix = '_' + photoNameHash(original);
+    const prefix = fitPhotoText(raw, 72 - suffix.length, 144 - enc().encode(suffix).length);
+    const safe = (prefix + suffix).replace(/[. ]+$/g, '').trim();
+    if (!safe) throw Error('ชื่อหน่วยหรือภาพว่าง');
+    return component(safe);
+  }
   function safePath(path) {
     if (typeof path !== 'string' || path.length > 220 || path.includes('\\') || path.startsWith('/') || path.split('/').some(p => component(p) !== p)) throw Error('พาธภาพไม่ปลอดภัยหรือยาวเกินกำหนด: ' + path);
     return path;
@@ -1784,7 +1816,7 @@
     if(!map.has('survey.json'))throw Error('ZIP มีข้อมูลไม่ครบ');
     return map;
   }
-  return { MAX_PHOTO, MAX_PART, MAX_ARCHIVE, MAX_JSON, component, safePath, imageType, inspectImageBlob, shaAndCrc, photoMime, fromDataUrl, sha, checksum, zip, unzip };
+  return { MAX_PHOTO, MAX_PART, MAX_ARCHIVE, MAX_JSON, component, photoBase, safePath, imageType, inspectImageBlob, shaAndCrc, photoMime, fromDataUrl, sha, checksum, zip, unzip };
 })();
   var lbPhotos = [], lbIndex = 0, lbObjectUrl = '', lbToken = 0;
   function closePhotoLightbox() {
@@ -2238,7 +2270,7 @@
         var originalHash=await tools.sha(blob);
         var preview = await thumbnail(blob);
         seq++;
-        var name = unit.photoBase ? tools.component(unit.photoBase) : tools.component([unit.code || unit.id,unit.name || ''].filter(Boolean).join('_'));
+        var name = tools.photoBase(unit.photoBase || [unit.code || unit.id,unit.name || ''].filter(Boolean).join('_'));
         var suffix = mime === 'image/png' ? '.png' : mime === 'image/webp' ? '.webp' : '.jpg';
         var id = unit.id + '_' + Date.now() + '_' + Math.random().toString(36).slice(2) + '_' + seq;
         var fresh = position && Date.now()-Date.parse(position.at)<300000;
@@ -2280,7 +2312,7 @@
       var cleanBlob = blob.slice(0, blob.size, mime);
       var originalHash = await tools.sha(cleanBlob);
       var preview = await thumbnail(cleanBlob);
-      var baseName = unit.photoBase ? tools.component(unit.photoBase) : tools.component([unit.code || unit.id, unit.name || ''].filter(Boolean).join('_'));
+      var baseName = tools.photoBase(unit.photoBase || [unit.code || unit.id, unit.name || ''].filter(Boolean).join('_'));
       var suffixTag = (opts && opts.suffixTag) ? ('_' + tools.component(opts.suffixTag)) : '_ภาพถ่ายทางอากาศ';
       var suffix = mime === 'image/png' ? '.png' : mime === 'image/webp' ? '.webp' : '.jpg';
       var filename = baseName + suffixTag + (existingAerial > 0 ? ('_' + (existingAerial + 1)) : '') + suffix;
@@ -2636,7 +2668,7 @@
     for(var row of payload.results){
       var photos=row.photos || [];
       if(photos.length){
-        var base=row.photoBase ? tools.component(row.photoBase) : tools.component([row.code || row.unitId,row.name || ''].filter(Boolean).join('_'));
+        var base=tools.photoBase(row.photoBase || [row.code || row.unitId,row.name || ''].filter(Boolean).join('_'));
         tools.safePath('photos/'+base+'__000000000000/'+tools.component(base+'_001_000000000000.webp'));
       }
       var rowSize=new Blob([JSON.stringify(Object.assign({},row,{photos:[]}))]).size+4096;
@@ -2654,7 +2686,7 @@
     for(var disc of (Array.isArray(payload.discoveries) ? payload.discoveries : [])){
       var dPhotos=disc.photos || [];
       if(dPhotos.length){
-        var dBase=tools.component(disc.id);
+        var dBase=tools.photoBase(disc.id);
         tools.safePath('photos/'+dBase+'__000000000000/'+tools.component(dBase+'_001_000000000000.webp'));
       }
       var discSize=new Blob([JSON.stringify(Object.assign({},disc,{photos:[]}))]).size+4096;
@@ -2829,12 +2861,12 @@
       }
     }
     for(var row of payload.results){
-      var base=row.photoBase ? tools.component(row.photoBase) : tools.component([row.code || row.unitId,row.name || ''].filter(Boolean).join('_'));
+      var base=tools.photoBase(row.photoBase || [row.code || row.unitId,row.name || ''].filter(Boolean).join('_'));
       var unitTag=(await tools.sha(new Blob([String(row.unitId)]))).slice(0,12);
       await packPhotos(row.photos, base, unitTag,row.unitId);
     }
     for(var disc of (Array.isArray(payload.discoveries) ? payload.discoveries : [])){
-      var dBase=tools.component(disc.id);
+      var dBase=tools.photoBase(disc.id);
       var dTag=(await tools.sha(new Blob([String(disc.id)]))).slice(0,12);
       await packPhotos(disc.photos, dBase, dTag,disc.id);
     }
