@@ -405,7 +405,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v241</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v242</div>
       </nav>
     </details>
     </div>
@@ -11445,7 +11445,7 @@
   }
   async function ensureGdriveFolder(name, parentId, expectedAccount, allowCachedScope) {
     var cacheKey = (expectedAccount || gdriveAccountId) + '/' + (parentId || 'root') + '/' + name;
-    var critical = !parentId || /^[0-9]{8}$/.test(name) || name === 'exports' || name === 'devices';
+    var critical = !parentId || /^[0-9]{8}$/.test(name) || name === 'exports' || name === 'devices' || name === 'สำรองข้อมูล';
     var cached = gdriveFolderCache[cacheKey];
     if (cached && (!critical || (allowCachedScope && Date.now()-cached.checkedAt < 30000))) return cached.id;
     var escapedName = String(name).split(String.fromCharCode(92)).join(String.fromCharCode(92,92)).split("'").join(String.fromCharCode(92,39));
@@ -11598,10 +11598,11 @@
     backupPayload.photoMetadata=eligible;
     var rootId = await ensureGdriveFolder('RoadSurvey_Backup', null, account);
     var branchId = await ensureGdriveFolder(String(branch), rootId, account);
+    var backupDirId = await ensureGdriveFolder('สำรองข้อมูล', branchId, account, true);
     var device = getDeviceId();
     if (device === 'dev-local') throw new Error('ยังระบุเครื่องนี้ไม่ได้ ระบบจึงยังไม่เขียนทับข้อมูลบน Google Drive เพื่อความปลอดภัย');
     var fileName = 'survey-backup-' + branch + '-' + device + '.json';
-    var jsonCacheKey = (account || '') + '/' + branchId + '/' + fileName;
+    var jsonCacheKey = (account || '') + '/' + backupDirId + '/' + fileName;
     var cachedFileId = (typeof gdriveJsonFileCache === 'object' && gdriveJsonFileCache) ? gdriveJsonFileCache[jsonCacheKey] : '';
     async function uploadJsonBlob(targetId, metaObj, payloadBlob) {
       var blob=payloadBlob || new Blob([built.json], {type:'application/json;charset=utf-8'});
@@ -11642,7 +11643,7 @@
       return await gdriveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: form }, account);
     }
     var workspaceSnapshot=await driveWorkspaceSnapshot(activePack,activeCompanion);
-    backupPayload.workspaceRef=await ensureDriveWorkspace(workspaceSnapshot,branchId,account,uploadJsonBlob);
+    backupPayload.workspaceRef=await ensureDriveWorkspace(workspaceSnapshot,backupDirId,account,uploadJsonBlob);
     if(pack!==activePack || companionPack!==activeCompanion || overlayGrid4000!==workspaceSnapshot.grid || overlayExcludedUnits!==workspaceSnapshot.excluded || gdriveAccountId!==account || revision!==gdriveJsonRevision){gdriveJsonDirty=true;return false;}
     built.json=JSON.stringify(backupPayload);
     var patched = false;
@@ -11660,7 +11661,7 @@
       }
     }
     if (!patched) {
-      var q = "trashed=false and name='" + fileName.replace(/'/g, "\'") + "' and '" + branchId + "' in parents";
+      var q = "trashed=false and name='" + fileName.replace(/'/g, "\'") + "' and '" + backupDirId + "' in parents";
       var findRes = await gdriveFetch('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&fields=files(id)&pageSize=1', undefined, account);
       var found = await findRes.json();
       if (found && found.files && found.files.length) {
@@ -11668,7 +11669,7 @@
         await uploadJsonBlob(existingId, null);
         if (typeof gdriveJsonFileCache === 'object' && gdriveJsonFileCache && existingId) gdriveJsonFileCache[jsonCacheKey] = existingId;
       } else {
-        var createMeta = { name: fileName, parents: [branchId], appProperties: { surveyBackup: 'device-json', branch: String(branch), deviceId: String(device) } };
+        var createMeta = { name: fileName, parents: [backupDirId], appProperties: { surveyBackup: 'device-json', branch: String(branch), deviceId: String(device) } };
         var createJsonRes;
         try {
           createJsonRes = await uploadJsonBlob('', createMeta);
@@ -11810,7 +11811,8 @@
     var rootId = await ensureGdriveFolder('RoadSurvey_Backup', null, account, true);
     var branchId = await ensureGdriveFolder(String(activePack.branch), rootId, account, true);
     var deviceFolderName = (typeof getDeviceId === 'function' ? String(getDeviceId() || '') : '').replace(/[\/:*?"<>|]+/g, '_').trim() || 'device';
-    var devicesId = await ensureGdriveFolder('devices', branchId, account, true);
+    var backupDirId = await ensureGdriveFolder('สำรองข้อมูล', branchId, account, true);
+    var devicesId = await ensureGdriveFolder('devices', backupDirId, account, true);
     var deviceFolderId = await ensureGdriveFolder(deviceFolderName, devicesId, account);
     var photosId = await ensureGdriveFolder('photos', deviceFolderId, account);
     var hit = item.unitId ? findPackUnitById(item.unitId) : null;
@@ -12502,7 +12504,7 @@
       var queue = [];
       for (var ci = 0; ci < children.length; ci++) {
         var ch = children[ci];
-        if (ch && ch.mimeType === 'application/vnd.google-apps.folder' && (ch.name === 'photos' || ch.name === 'devices')) {
+        if (ch && ch.mimeType === 'application/vnd.google-apps.folder' && (ch.name === 'photos' || ch.name === 'devices' || ch.name === 'สำรองข้อมูล')) {
           queue.push({ id: ch.id, depth: 0 });
         }
       }
@@ -13109,7 +13111,10 @@
     var branch=pending?matching[0]:await chooseDriveRestoreItem('เลือกสำนักงานที่ดินที่ต้องการกู้คืน',branches,function(x){return x.name+(branches.some(function(y){return y!==x && y.name===x.name;})?' · โฟลเดอร์ '+x.id.slice(-8):'');});
     if(!branch)return null;
     var prefix='survey-backup-'+branch.name;
-    var files=(await listGdriveChildren(branch.id,account)).filter(function(x){return x.id && x.mimeType!=='application/vnd.google-apps.folder' && (x.name===prefix+'.json' || x.name.indexOf(prefix+'-')===0 && /[.]json$/i.test(x.name));}).sort(function(a,b){return String(b.modifiedTime || '').localeCompare(String(a.modifiedTime || ''));});
+    var branchChildren=await listGdriveChildren(branch.id,account);
+    var backupSub=branchChildren.find(function(x){return x.mimeType==='application/vnd.google-apps.folder' && x.name==='สำรองข้อมูล';});
+    var searchChildren=backupSub?(await listGdriveChildren(backupSub.id,account)).concat(branchChildren):branchChildren;
+    var files=searchChildren.filter(function(x){return x.id && x.mimeType!=='application/vnd.google-apps.folder' && (x.name===prefix+'.json' || x.name.indexOf(prefix+'-')===0 && /[.]json$/i.test(x.name));}).sort(function(a,b){return String(b.modifiedTime || '').localeCompare(String(a.modifiedTime || ''));});
     var file=pending?files.find(function(x){return x.id===pending.fileId;}):await chooseDriveRestoreItem('เลือกไฟล์สำรองของเจ้าหน้าที่/เครื่องที่ต้องการ',files,function(x){return x.name+' · '+(x.modifiedTime?new Date(x.modifiedTime).toLocaleString('th-TH'):'ไม่ทราบเวลา');});
     if(!file){if(pending)throw Error('ไม่พบไฟล์สำรองของงานกู้คืนค้าง กรุณาตรวจบัญชีและชุดสำรองเดิม');return null;}
     return {branch:branch.name,branchId:branch.id,fileId:file.id};
