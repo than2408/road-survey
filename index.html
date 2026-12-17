@@ -409,7 +409,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v256</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v257</div>
       </nav>
     </details>
     </div>
@@ -420,7 +420,6 @@
   </div>
 </header>
 <div id="offline-net-banner" role="status" aria-live="polite" hidden style="background:#fef3c7;color:#78350f;border-bottom:1px solid #f59e0b;padding:6px 12px;font-size:12.5px;font-weight:700;text-align:center;">📡 ขณะนี้ไม่มีอินเทอร์เน็ต — บันทึกงาน ถ่ายภาพ และสำรองข้อมูลลงเครื่องได้ตามปกติ · ภาพดาวเทียมและการสำรองขึ้น Drive จะกลับมาอัตโนมัติเมื่อมีสัญญาณ</div>
-<div id="map-tile-warn-banner" role="status" aria-live="polite" hidden style="position:fixed;left:8px;right:8px;top:calc(62px + env(safe-area-inset-top, 0px));z-index:95;background:rgba(254,243,199,0.96);color:#78350f;border:1px solid #f59e0b;border-radius:9px;padding:6px 10px;font-size:12px;font-weight:700;text-align:center;box-shadow:0 4px 12px rgba(15,23,42,0.22);pointer-events:none;">⚠️ โหลดภาพแผนที่ Google ไม่ขึ้น (เน็ตอ่อนหรือเครือข่ายบล็อกแผนที่) — แสดงแนวเขตบนพื้นเรียบแทน และจะลองโหลดให้อัตโนมัติเมื่อสัญญาณดีขึ้น</div>
 <div id="multi-tab-banner" role="alert" hidden style="background:#fff7ed;color:#9a3412;border-bottom:1px solid #fb923c;padding:6px 12px;font-size:12.5px;font-weight:700;text-align:center;">⚠️ พบว่าเปิดแอปสำรวจซ้อนมากกว่า 1 แท็บ — แนะนำให้ปิดแท็บอื่นและใช้งานทีละแท็บเพื่อป้องกันข้อมูลชนกัน</div>
 
 <div class="wrap">
@@ -491,6 +490,7 @@
           <button type="button" class="map-ctrl-btn" id="btn-map-zin">+</button>
           <button type="button" class="map-ctrl-btn" id="btn-map-zout">−</button>
         </div>
+        <div id="map-tile-warn-banner" role="status" aria-live="polite" hidden style="position:absolute;left:8px;right:8px;bottom:8px;z-index:20;background:rgba(254,243,199,0.95);color:#78350f;border:1px solid #f59e0b;border-radius:8px;padding:4px 8px;font-size:11px;line-height:1.3;font-weight:700;text-align:center;box-shadow:0 2px 8px rgba(15,23,42,0.18);pointer-events:none;">⚠️ โหลดภาพแผนที่ Google ไม่ขึ้น — แสดงแนวเขตบนพื้นเรียบแทน และจะลองโหลดให้อัตโนมัติเมื่อสัญญาณดีขึ้น</div>
         <div class="map-pick-banner" id="map-pick-banner" hidden>
           <span id="map-pick-text"></span>
           <button type="button" class="btn btn-sm" id="btn-map-pick-open" style="flex:0 0 auto;">เปิดแบบ</button>
