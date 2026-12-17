@@ -405,7 +405,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v248</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v249</div>
       </nav>
     </details>
     </div>
@@ -510,17 +510,23 @@
         </div>
       </fieldset>
       <p class="muted" id="joint-pack-status" role="status"></p>
-      <div class="map-legend" style="flex-direction:column;align-items:flex-start;gap:4px;">
+      <div class="map-legend" style="flex-direction:column;align-items:stretch;gap:5px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:7px 9px;margin:4px 0;">
         <div style="display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;">
-          <strong style="font-size:11px;color:#0f4c3a;">ยังไม่เริ่ม (แยกสีตามประเภท):</strong>
-          <span><i class="lg-dot" style="background:#facc15;"></i>หน่วยที่ดิน (ถนน)</span>
+          <strong style="font-size:11px;color:#0f4c3a;">ยังไม่เริ่ม (แยกตามชั้น):</strong>
+          <span><i class="lg-dot" style="background:#facc15;"></i>หน่วยที่ดิน</span>
           <span><i class="lg-dot" style="background:#ef4444;"></i>แปลงซื้อขาย</span>
           <span><i class="lg-dot" style="background:#a855f7;"></i>ขอบเขตหมู่บ้าน</span>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;">
-          <strong style="font-size:11px;color:#334155;">สถานะงาน (ใช้สีเดียวกันทุกประเภท):</strong>
+        <div style="display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;border-top:1px dashed #e2e8f0;padding-top:4px;">
+          <strong style="font-size:11px;color:#9d174d;">พบใหม่หน้างาน:</strong>
+          <span><i class="lg-dot" style="background:#be185d;border-color:#fff;"></i>แปลงขายใหม่</span>
+          <span><i class="lg-dot" style="background:#7e22ce;border-color:#fff;"></i>หมู่บ้านใหม่</span>
+          <span><i style="display:inline-block;width:14px;height:0;border-top:3px solid #0284c7;vertical-align:middle;" aria-hidden="true"></i>ถนนตัดใหม่</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;border-top:1px dashed #e2e8f0;padding-top:4px;">
+          <strong style="font-size:11px;color:#334155;">สถานะงาน (ใช้สีเดียวกัน):</strong>
           <span><i class="lg-dot" style="background:#f59e0b;border-color:#fff;"></i>กำลังเลือก</span>
-          <span><i style="display:inline-block;width:14px;height:0;border-top:3px dashed #0ea5e9;vertical-align:middle;" aria-hidden="true"></i>PC กรอกเบื้องต้น</span>
+          <span><i style="display:inline-block;width:14px;height:0;border-top:3px dashed #0ea5e9;vertical-align:middle;" aria-hidden="true"></i>PC เบื้องต้น</span>
           <span><i class="lg-dot" style="background:#a3e635;"></i>ร่าง</span>
           <span><i class="lg-dot" style="background:#ec4899;"></i>ทำบางส่วน</span>
           <span><i class="lg-dot" style="background:#22c55e;"></i>เสร็จครบ</span>
@@ -13910,7 +13916,7 @@
           if (!isRoadDisc && !isVilDisc && !showDiscSalesLayer) continue;
         }
         if (d.geometry && d.geometry.type === 'Point') {
-          salePoints.push(d.geometry.coordinates);
+          salePoints.push({ coords: d.geometry.coordinates, kind: d.kind || 'new_sale_parcel' });
         } else if (d.geometry && d.geometry.type === 'LineString' && d.geometry.coordinates.length >= 2) {
           ctx.beginPath();
           for (var j = 0; j < d.geometry.coordinates.length; j++) {
@@ -13938,14 +13944,36 @@
           }
         }
       }
-      // Keep sale tags visible where they overlap a newly drawn road.
+      // Keep discovery pins visible where they overlap a newly drawn road.
       for (var pi = 0; pi < salePoints.length; pi++) {
-        var px = lngToWorldX(salePoints[pi][0], zoom) - topLeftX;
-        var py = latToWorldY(salePoints[pi][1], zoom) - topLeftY;
+        var sp = salePoints[pi];
+        var px = lngToWorldX(sp.coords[0], zoom) - topLeftX;
+        var py = latToWorldY(sp.coords[1], zoom) - topLeftY;
         if (px >= -24 && px <= w + 24 && py >= -24 && py <= h + 24) {
           ctx.save();
           ctx.lineJoin = 'round';
           ctx.lineCap = 'round';
+          if (sp.kind === 'new_village') {
+            ctx.beginPath();
+            ctx.arc(px, py - 10, 9, 0, Math.PI * 2);
+            ctx.lineWidth = 4.5;
+            ctx.strokeStyle = '#0f172a';
+            ctx.stroke();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = '#fff';
+            ctx.stroke();
+            ctx.fillStyle = '#7e22ce';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(px - 4, py - 2);
+            ctx.lineTo(px, py + 4);
+            ctx.lineTo(px + 4, py - 2);
+            ctx.closePath();
+            ctx.fillStyle = '#7e22ce';
+            ctx.fill();
+            ctx.restore();
+            continue;
+          }
           ctx.beginPath();
           ctx.moveTo(px, py - 6);
           ctx.lineTo(px, py);
@@ -13968,7 +13996,7 @@
           ctx.lineWidth = 2.5;
           ctx.strokeStyle = '#fff';
           ctx.stroke();
-          ctx.fillStyle = '#6d28d9';
+          ctx.fillStyle = '#be185d';
           ctx.fill();
           ctx.beginPath();
           ctx.arc(px + 6, py - 13.5, 2.1, 0, Math.PI * 2);
