@@ -407,7 +407,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v251</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v252</div>
       </nav>
     </details>
     </div>
@@ -2264,9 +2264,18 @@
       alert('รายการที่เปิดเปลี่ยนระหว่างเตรียมบันทึกภาพ กรุณากลับไปที่รายการเดิมแล้วเลือกภาพอีกครั้ง');
       return;
     }
-    if (currentUnit._isDiscovery && !ensureCurrentDiscoverySaved()) {
-      alert('กรุณาตรวจข้อมูลและบันทึกรายการพบใหม่ให้สำเร็จก่อนเพิ่มภาพ');
-      return;
+    if (currentUnit._isDiscovery) {
+      if (!ensureCurrentDiscoverySaved()) {
+        alert('กรุณาตรวจข้อมูลและบันทึกรายการพบใหม่ให้สำเร็จก่อนเพิ่มภาพ');
+        return;
+      }
+      if (typeof pendingIdbSavePromise !== 'undefined' && pendingIdbSavePromise) {
+        try { await pendingIdbSavePromise; } catch (e) {}
+      }
+      if (!currentUnit || !currentUnit._isDiscovery || currentUnit.id !== targetUnit.id || pack !== targetPack) {
+        alert('รายการที่เปิดเปลี่ยนระหว่างเตรียมบันทึกภาพ กรุณากลับไปที่รายการเดิมแล้วเลือกภาพอีกครั้ง');
+        return;
+      }
     }
     busy = true;
     var unit = Object.assign({},currentUnit), localPack = pack;
@@ -2315,7 +2324,13 @@
     if (busy || localBackupBusy) throw Error('กรุณารอให้บันทึกภาพหรือเตรียมชุดส่งออกเสร็จก่อน');
     if (!currentUnit) throw Error('ยังไม่ได้เลือกหน่วยหรือแปลง');
     if (currentUnit !== targetUnit || pack !== targetPack) throw Error('รายการที่เปิดเปลี่ยนระหว่างแคป กรุณากลับไปที่รายการเดิมแล้วแคปอีกครั้ง');
-    if (currentUnit._isDiscovery && !ensureCurrentDiscoverySaved()) throw Error('กรุณาบันทึกรายการพบใหม่ให้สำเร็จก่อนเพิ่มภาพ');
+    if (currentUnit._isDiscovery) {
+      if (!ensureCurrentDiscoverySaved()) throw Error('กรุณาบันทึกรายการพบใหม่ให้สำเร็จก่อนเพิ่มภาพ');
+      if (typeof pendingIdbSavePromise !== 'undefined' && pendingIdbSavePromise) {
+        try { await pendingIdbSavePromise; } catch (e) {}
+      }
+      if (!currentUnit || !currentUnit._isDiscovery || currentUnit.id !== targetUnit.id || pack !== targetPack) throw Error('รายการที่เปิดเปลี่ยนระหว่างแคป กรุณากลับไปที่รายการเดิมแล้วแคปอีกครั้ง');
+    }
     busy = true;
     var unit = Object.assign({}, currentUnit), localPack = pack;
     var position = gpsPos ? Object.assign({}, gpsPos) : null, pin = customPin ? Object.assign({}, customPin) : null;
@@ -6058,7 +6073,7 @@
       photoCountsByUnit=Object.assign({},counts);photoStorageTotals=totals;snapshot.photoRevision=revision;
       handoffMemo=new WeakMap();vectorCacheRev++;photoCountsReady=true;
       mobilePhotos.updateStorage(null,false,totals);
-      if(cb)cb();else{renderList();drawOverviewMap();if(currentUnit)updateFormProgress(currentUnit);}
+      if(cb)cb();else{renderList();if(typeof renderDiscoveryList==='function')renderDiscoveryList();drawOverviewMap();if(currentUnit)updateFormProgress(currentUnit);}
     }catch(e){if(token===photoCountToken)refreshPhotoCounts(cb);}
   }
   function refreshPhotoCounts(cb,delta) {
@@ -6091,7 +6106,7 @@
         photoCountsByUnit=Object.assign({},counts);photoStorageTotals=totals;photoCountsReady=true;
         mobilePhotos.updateStorage(all,false,totals);vectorCacheRev++;
       }catch(e){if(token!==photoCountToken)return;mobilePhotos.updateStorage(null,true);}
-      if(cb)cb();else{renderList();drawOverviewMap();}
+      if(cb)cb();else{renderList();if(typeof renderDiscoveryList==='function')renderDiscoveryList();drawOverviewMap();}
     });
   }
 
@@ -6500,6 +6515,7 @@
       }
       if (typeof updateMultiTabBanner === 'function') updateMultiTabBanner();
       if (typeof updateDraftRecoveryBanner === 'function') updateDraftRecoveryBanner();
+      vectorCacheRev++;
       renderList();
       drawOverviewMap();
       refreshBackupReminder();
@@ -8738,7 +8754,15 @@
           : 'บันทึกผลสำรวจลงเครื่องไม่สำเร็จ ข้อมูลในฟอร์มยังอยู่ กรุณาตรวจพื้นที่ว่างแล้วลองอีกครั้ง');
         return false;
       }
-      if (!stillCurrent) return true;
+      if (!stillCurrent) {
+        publishTeamSave(unit, savedRec);
+        vectorCacheRev++;
+        if ($('view-list') && !$('view-list').hidden) {
+          renderList();
+          drawOverviewMap();
+        }
+        return true;
+      }
       draftNeedsSave = false;
       publishTeamSave(unit, savedRec);
       updateFormProgress(unit);
@@ -8753,6 +8777,7 @@
       if (savedRec.f6EvidenceStatus === 'pending') { $('f-save-msg').className = 'warn-box'; $('f-save-msg').textContent += ' · ข้อ 6 รอตรวจสอบหลักฐาน (ส่งออกข้อมูลและภาพได้)'; }
       if (savedRec.f7EvidenceStatus === 'pending') { $('f-save-msg').className = 'warn-box'; $('f-save-msg').textContent += ' · ข้อ 7 เก็บสถานะที่เลือกไว้ รอตรวจสอบหลักฐาน (ส่งออกได้)'; }
       if (goBack) {
+        customPin = null;
         ovPickedUnit = unit;
         setMobileViewUrl('');
         $('view-form').hidden = true;
@@ -9182,7 +9207,8 @@
       Object.keys(clearedPhotoUnits).forEach(function (id) { keyMap[id] = true; });
       var allUnitIds = Object.keys(keyMap);
       var discIds = Object.keys(discMap);
-      var salesOnlyDiscCount = !includeDiscoveries && isSalesPack() && !companionPack ? Object.keys(allBranchDiscMap).length : 0;
+      var allBranchDiscCount = Object.keys(allBranchDiscMap).length;
+      var salesOnlyDiscCount = !includeDiscoveries && isSalesPack() && !companionPack ? allBranchDiscCount : 0;
       if (!allUnitIds.length && !discIds.length) {
         var compHitIds = Object.create(null);
         if (companionPack) {
@@ -9197,10 +9223,11 @@
           }
         }
         var compHitCount = Object.keys(compHitIds).length;
-        if (compHitCount > 0) {
+        if (compHitCount > 0 || (isSalesPack() && companionPack && allBranchDiscCount > 0)) {
           var curKindLbl = isSalesPack() ? 'แปลงซื้อขาย' : 'หน่วยที่ดิน/หมู่บ้าน';
           var otherKindLbl = isSalesPack() ? 'หน่วยที่ดิน/หมู่บ้าน' : 'แปลงซื้อขาย';
-          alert('ยังไม่มีงานใหม่ในแท็บ “' + curKindLbl + '” — แต่มีงานที่บันทึกหรือถ่ายภาพไว้ในแท็บ “' + otherKindLbl + '” จำนวน ' + compHitCount + ' รายการ\n\nกรุณาสลับไปแท็บ “' + otherKindLbl + '” ด้านบนแล้วกดส่งออกได้เลย');
+          var otherTotal = compHitCount + (isSalesPack() && companionPack ? allBranchDiscCount : 0);
+          alert('ยังไม่มีงานใหม่ในแท็บ “' + curKindLbl + '” — แต่มีงานที่บันทึกหรือถ่ายภาพไว้ในแท็บ “' + otherKindLbl + '” จำนวน ' + otherTotal + ' รายการ\n\nกรุณาสลับไปแท็บ “' + otherKindLbl + '” ด้านบนแล้วกดส่งออกได้เลย');
           return;
         }
         alert(salesOnlyDiscCount
@@ -9433,7 +9460,7 @@
   }
 
   var photoStorageDetails=$('photo-storage-details');
-  if(photoStorageDetails)photoStorageDetails.ontoggle=function(){if(photoStorageDetails.open)mobilePhotos.updateStorage(photoCountsReady && photoStorageTotals ? photoStorageTotals : undefined);};
+  if(photoStorageDetails)photoStorageDetails.ontoggle=function(){if(photoStorageDetails.open)mobilePhotos.updateStorage(null,false,photoCountsReady && photoStorageTotals ? photoStorageTotals : undefined);};
   mobilePhotos.restore();
 
   // Event bindings
@@ -10490,7 +10517,9 @@
     var warning = $('field-capacity-warning');
     if (!warning || !pack) return;
     try {
-      if (capacityPackRef !== pack || capacityCompanionRef !== companionPack) {
+      var sameCapacityPair = (capacityPackRef === pack && capacityCompanionRef === companionPack) ||
+        (capacityPackRef === companionPack && capacityCompanionRef === pack);
+      if (!sameCapacityPair) {
         capacityPackRef = pack; capacityCompanionRef = companionPack;
         capacityPackBytes = new Blob([JSON.stringify(pack), companionPack ? JSON.stringify(companionPack) : '']).size;
       }
@@ -13446,6 +13475,7 @@
   $('btn-show-more').onclick = function () { showLimit += 40; renderList(); };
   $('btn-back').onclick = function () {
     if (!flushAutoSave()) { alert('ยังบันทึกฟอร์มไม่สำเร็จ กรุณาตรวจข้อมูลก่อนกลับ'); return; }
+    customPin = null;
     ovPickedUnit=currentUnit;
     setMobileViewUrl('');
     $('view-form').hidden = true;
@@ -14104,6 +14134,30 @@
       for (var u = 0; u < discThumbUrls.length; u++) { try { URL.revokeObjectURL(discThumbUrls[u]); } catch (e) {} }
       discThumbUrls = [];
     }
+    function setDiscPhotoThumb(img, ph, myToken) {
+      img.loading = 'lazy';
+      if (ph.thumbnailBlob) {
+        var uUrl = URL.createObjectURL(ph.thumbnailBlob);
+        discThumbUrls.push(uUrl);
+        img.src = uUrl;
+      } else if (ph.thumbDataUrl || ph.dataUrl) {
+        img.src = ph.thumbDataUrl || ph.dataUrl;
+      } else if (mobilePhotos && typeof mobilePhotos.originalSnapshot === 'function') {
+        img.style.background = '#f1f5f9';
+        mobilePhotos.originalSnapshot(ph.id).then(function (snap) {
+          if (myToken !== discPhotoRenderToken || !snap || !snap.blob) return;
+          var pBlob = typeof mobilePhotos.thumbnail === 'function'
+            ? mobilePhotos.thumbnail(snap.blob).then(function (tb) { return tb || snap.blob; }).catch(function () { return snap.blob; })
+            : Promise.resolve(snap.blob);
+          return pBlob.then(function (b) {
+            if (myToken !== discPhotoRenderToken || !b) return;
+            var lazyUrl = URL.createObjectURL(b);
+            discThumbUrls.push(lazyUrl);
+            img.src = lazyUrl;
+          });
+        }).catch(function () {});
+      }
+    }
     refreshDiscoveryPhotoGrid = function () {
       if (!currentDisc || !$('disc-photo-grid')) return;
       var myToken = ++discPhotoRenderToken;
@@ -14130,13 +14184,7 @@
               wrap.className = 'photo-card';
               wrap.style.position = 'relative';
               var img = document.createElement('img');
-              if (ph.thumbnailBlob) {
-                var uUrl = URL.createObjectURL(ph.thumbnailBlob);
-                discThumbUrls.push(uUrl);
-                img.src = uUrl;
-              } else {
-                img.src = ph.thumbDataUrl || ph.dataUrl || '';
-              }
+              setDiscPhotoThumb(img, ph, myToken);
               img.alt = ph.filename || 'photo';
               img.style.cursor = 'pointer';
               img.onclick = function () {
@@ -14241,6 +14289,7 @@
       if (discAutoSaveTimer) clearTimeout(discAutoSaveTimer);
       discAutoSaveTimer = null;
       discNeedsSave = false;
+      customPin = null;
       currentDisc = Object.assign({}, disc);
       discFormBaseJson = JSON.stringify(discoveries[disc.id] || null);
       discQueuedRecord = null;
@@ -14640,7 +14689,9 @@
         if (!delOk) { if (pack === targetPack && !discoveries[delId] && prevDiscs[delId]) discoveries = Object.assign({}, discoveries, { [delId]: prevDiscs[delId] }); return; }
         if (!delRes || !delRes.atomicPhotos) { alert('ยืนยันผลการลบไม่ได้ กรุณาเปิดรายการใหม่เพื่อตรวจสอบ ระบบจะไม่ลบภาพแยกอีกครั้ง'); return; }
         if (delRes.otherScopePhotos > 0) alert('ลบรายการแล้ว แต่พบภาพของสาขาอื่นที่ใช้รหัสรายการเดียวกัน ' + delRes.otherScopePhotos + ' ภาพ ระบบไม่ได้ลบภาพเหล่านั้น กรุณาแจ้งผู้ดูแลจังหวัด');
-        if (typeof notePhotoChange === 'function') notePhotoChange(Math.max(1, Number(delRes.deletedPhotos) || 0));
+        var deletedPhotoCount = Number(delRes.deletedPhotos) || 0;
+        if (deletedPhotoCount > 0 && typeof notePhotoChange === 'function') notePhotoChange(deletedPhotoCount);
+        else refreshBackupReminder();
         refreshPhotoCounts();
         if (fromForm && currentDisc === targetDisc && pack === targetPack) {
           releaseDiscThumbs(); discNeedsSave = false; discQueuedRecord = null; currentDisc = null; currentUnit = null;
@@ -14915,7 +14966,8 @@
           var rec = after[j];
           if (!rec || !rec.id || seen[rec.id]) continue;
           try {
-            var blob = await mobilePhotos.original(rec.id);
+            var directFile = (fs.length === 1 && rec.bytes && fs[0] && fs[0].size === rec.bytes) ? fs[0] : null;
+            var blob = directFile || await mobilePhotos.original(rec.id);
             if (!blob) continue;
             var dlUrl = URL.createObjectURL(blob);
             var dlA = document.createElement('a');
