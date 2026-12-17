@@ -405,7 +405,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v245</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v246</div>
       </nav>
     </details>
     </div>
@@ -13995,7 +13995,10 @@
         return '<div class="unit-card" data-disc-id="' + esc(d.id) + '" style="margin:4px 0;padding:8px 10px;border:1px solid #fbcfe8;background:#fff;border-radius:10px;cursor:pointer;">'
           + '<div style="display:flex;justify-content:space-between;gap:6px;font-size:12.5px;"><strong>' + icon + '</strong>' + st + '</div>'
           + '<div style="font-size:13px;font-weight:700;margin-top:2px;">' + esc(d.title || '(ยังไม่ใส่ชื่อจุดสังเกต)') + '</div>'
-          + '<div class="muted" style="font-size:11.5px;">📷 ' + pCount + ' ภาพ' + esc(extra) + (d.note ? ' · ' + esc(String(d.note).slice(0, 40)) : '') + '</div>'
+          + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:3px;">'
+          + '<div class="muted" style="font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;">📷 ' + pCount + ' ภาพ' + esc(extra) + (d.note ? ' · ' + esc(String(d.note).slice(0, 40)) : '') + '</div>'
+          + '<button type="button" class="btn btn-sec btn-sm disc-card-del-btn" data-del-disc-id="' + esc(d.id) + '" title="ลบรายการพบใหม่นี้" aria-label="ลบรายการพบใหม่นี้" style="flex:0 0 auto;min-width:36px;min-height:36px;padding:4px 8px;margin:0;color:#dc2626;border-color:#fecaca;background:#fef2f2;font-size:14px;">🗑️</button>'
+          + '</div>'
           + '</div>';
       }).join('');
       var cards = body.querySelectorAll('[data-disc-id]');
@@ -14003,6 +14006,14 @@
         cards[i].onclick = function () {
           var id = this.getAttribute('data-disc-id');
           if (discoveries[id]) openDiscoveryForm(discoveries[id]);
+        };
+      }
+      var delBtns = body.querySelectorAll('[data-del-disc-id]');
+      for (var j = 0; j < delBtns.length; j++) {
+        delBtns[j].onclick = function (ev) {
+          ev.stopPropagation();
+          var delId = this.getAttribute('data-del-disc-id');
+          if (delId && typeof deleteDiscoveryRecord === 'function') deleteDiscoveryRecord(delId, this, false);
         };
       }
     }
@@ -14487,6 +14498,10 @@
     function changeDiscoveryKind(kind, geometryType) {
       if (!currentDisc || currentDisc.kind === kind) return;
       currentDisc.kind = kind;
+      if (!discoveries[currentDisc.id] && !(photoCountsByUnit[currentDisc.id] > 0)) {
+        var newPrefix = kind === 'new_road_unit' ? 'NEW-ROAD' : (kind === 'new_village' ? 'NEW-VILLAGE' : 'NEW-SALE');
+        currentDisc.id = String(currentDisc.id || '').replace(/^NEW-(?:SALE|ROAD|VILLAGE)(?=-)/, newPrefix);
+      }
       if (currentDisc.geometry && currentDisc.geometry.type !== geometryType) currentDisc.geometry = null;
       updateDiscKindUi(kind);
       updateDiscPosSummary(currentDisc);
@@ -14517,39 +14532,46 @@
     };
     if ($('btn-disc-save-draft')) $('btn-disc-save-draft').onclick = function () { saveCurrentDiscovery(false, false); };
     if ($('btn-disc-save-ready')) $('btn-disc-save-ready').onclick = function () { saveCurrentDiscovery(true, false); };
-    if ($('btn-disc-delete')) $('btn-disc-delete').onclick = async function () {
-      if (!currentDisc) return;
+    async function deleteDiscoveryRecord(delId, button, fromForm) {
+      var targetDisc = fromForm ? currentDisc : discoveries[delId];
+      if (!targetDisc) return;
       if (mobilePhotos.isBusy() || localBackupBusy || gdriveBusy || workspaceChangeInFlight) { alert('กรุณารอให้งานบันทึกภาพ สำรอง หรือส่งออกเสร็จก่อนลบรายการ'); return; }
       if (!window.confirm('ยืนยันลบรายการพบใหม่นี้และภาพถ่ายทั้งหมดของรายการนี้ถาวร (ไม่มีการสำรองอัตโนมัติ)?')) return;
-      var targetDisc=currentDisc,targetPack=pack,delId=targetDisc.id,button=$('btn-disc-delete');
-      var expected=discQueuedRecord&&discQueuedRecord.form===targetDisc?JSON.stringify(discQueuedRecord.record):discFormBaseJson;
-      button.disabled=true;
-      try{
+      var targetPack = pack;
+      var expected = fromForm
+        ? (discQueuedRecord && discQueuedRecord.form === targetDisc ? JSON.stringify(discQueuedRecord.record) : discFormBaseJson)
+        : JSON.stringify(targetDisc);
+      if (button) button.disabled = true;
+      try {
         // Never fall back to deleting localStorage first and photos later.
         // Keep legacy data intact until its IndexedDB migration is verified.
-        await recordStoreReadyPromise;await legacyReconcilePromise;
-        if(currentDisc!==targetDisc||pack!==targetPack||!pack||workspaceChangeInFlight||mobilePhotos.isBusy()||localBackupBusy||gdriveBusy)return;
-        var scopeKey=currentScopeKey(pack);
-        if(!scopeUsesIdb(scopeKey)||!(await recordStore.isScopeMigrated(scopeKey))){
-          alert('ยังลบรายการและภาพพร้อมกันไม่ได้ เพราะชุดงานยังย้ายข้อมูลไม่ครบ ระบบไม่ได้ลบข้อมูล กรุณาเปิดแอปใหม่และตรวจสถานะข้อมูลก่อนลองอีกครั้ง');return;
+        await recordStoreReadyPromise; await legacyReconcilePromise;
+        if ((fromForm && currentDisc !== targetDisc) || pack !== targetPack || !pack || workspaceChangeInFlight || mobilePhotos.isBusy() || localBackupBusy || gdriveBusy) return;
+        var scopeKey = currentScopeKey(pack);
+        if (!scopeUsesIdb(scopeKey) || !(await recordStore.isScopeMigrated(scopeKey))) {
+          alert('ยังลบรายการและภาพพร้อมกันไม่ได้ เพราะชุดงานยังย้ายข้อมูลไม่ครบ ระบบไม่ได้ลบข้อมูล กรุณาเปิดแอปใหม่และตรวจสถานะข้อมูลก่อนลองอีกครั้ง'); return;
         }
-        if(currentDisc!==targetDisc||pack!==targetPack||workspaceChangeInFlight||mobilePhotos.isBusy()||localBackupBusy||gdriveBusy)return;
-        if(discAutoSaveTimer)clearTimeout(discAutoSaveTimer);discAutoSaveTimer=null;
-        var prevDiscs=Object.assign({},discoveries),delRes=null;
-        if(!saveDiscoveries({[delId]:null},{deletePhotosForIds:[delId],expectedPreviousJsonById:{[delId]:expected},onCommitted:function(res){delRes=res;}}))return;
-        var delOk=await pendingIdbSavePromise;
-        if(!delOk){if(pack===targetPack&&!discoveries[delId]&&prevDiscs[delId])discoveries=Object.assign({},discoveries,{[delId]:prevDiscs[delId]});return;}
-        if(!delRes||!delRes.atomicPhotos){alert('ยืนยันผลการลบไม่ได้ กรุณาเปิดรายการใหม่เพื่อตรวจสอบ ระบบจะไม่ลบภาพแยกอีกครั้ง');return;}
-        if(delRes.otherScopePhotos>0)alert('ลบรายการแล้ว แต่พบภาพของสาขาอื่นที่ใช้รหัสรายการเดียวกัน '+delRes.otherScopePhotos+' ภาพ ระบบไม่ได้ลบภาพเหล่านั้น กรุณาแจ้งผู้ดูแลจังหวัด');
-        if(typeof notePhotoChange==='function')notePhotoChange(Math.max(1,Number(delRes.deletedPhotos)||0));
+        if ((fromForm && currentDisc !== targetDisc) || pack !== targetPack || workspaceChangeInFlight || mobilePhotos.isBusy() || localBackupBusy || gdriveBusy) return;
+        if (discAutoSaveTimer) clearTimeout(discAutoSaveTimer); discAutoSaveTimer = null;
+        var prevDiscs = Object.assign({}, discoveries), delRes = null;
+        if (!saveDiscoveries({ [delId]: null }, { deletePhotosForIds: [delId], expectedPreviousJsonById: { [delId]: expected }, onCommitted: function (res) { delRes = res; } })) return;
+        var delOk = await pendingIdbSavePromise;
+        if (!delOk) { if (pack === targetPack && !discoveries[delId] && prevDiscs[delId]) discoveries = Object.assign({}, discoveries, { [delId]: prevDiscs[delId] }); return; }
+        if (!delRes || !delRes.atomicPhotos) { alert('ยืนยันผลการลบไม่ได้ กรุณาเปิดรายการใหม่เพื่อตรวจสอบ ระบบจะไม่ลบภาพแยกอีกครั้ง'); return; }
+        if (delRes.otherScopePhotos > 0) alert('ลบรายการแล้ว แต่พบภาพของสาขาอื่นที่ใช้รหัสรายการเดียวกัน ' + delRes.otherScopePhotos + ' ภาพ ระบบไม่ได้ลบภาพเหล่านั้น กรุณาแจ้งผู้ดูแลจังหวัด');
+        if (typeof notePhotoChange === 'function') notePhotoChange(Math.max(1, Number(delRes.deletedPhotos) || 0));
         refreshPhotoCounts();
-        if(currentDisc===targetDisc&&pack===targetPack){
-          releaseDiscThumbs();discNeedsSave=false;discQueuedRecord=null;currentDisc=null;currentUnit=null;
-          setMobileViewUrl('');$('view-discovery').hidden=true;$('view-list').hidden=false;window.scrollTo(0,0);
-          renderDiscoveryList();drawOverviewMap();
+        if (fromForm && currentDisc === targetDisc && pack === targetPack) {
+          releaseDiscThumbs(); discNeedsSave = false; discQueuedRecord = null; currentDisc = null; currentUnit = null;
+          setMobileViewUrl(''); $('view-discovery').hidden = true; $('view-list').hidden = false; window.scrollTo(0, 0);
         }
-      }catch(e){alert('ตรวจการลบรายการไม่สำเร็จ กรุณาเปิดรายการใหม่ก่อนลองอีกครั้ง: '+e.message);}
-      finally{button.disabled=false;}
+        if (pack === targetPack) { renderDiscoveryList(); drawOverviewMap(); }
+      } catch (e) { alert('ตรวจการลบรายการไม่สำเร็จ กรุณาเปิดรายการใหม่ก่อนลองอีกครั้ง: ' + e.message); }
+      finally { if (button) button.disabled = false; }
+    }
+    if ($('btn-disc-delete')) $('btn-disc-delete').onclick = function () {
+      if (!currentDisc) return;
+      deleteDiscoveryRecord(currentDisc.id, $('btn-disc-delete'), true);
     };
     if ($('btn-disc-back')) $('btn-disc-back').onclick = function () {
       if (!flushDiscoveryAutoSave()) {
