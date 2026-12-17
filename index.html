@@ -407,7 +407,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v250</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v251</div>
       </nav>
     </details>
     </div>
@@ -2328,7 +2328,7 @@
       await capacity(blob.size + 1048576);
       var cleanBlob = blob.slice(0, blob.size, mime);
       var originalHash = await tools.sha(cleanBlob);
-      var preview = await thumbnail(cleanBlob);
+      var preview = (opts && opts.thumbnailBlob && opts.thumbnailBlob.size) ? opts.thumbnailBlob : await thumbnail(cleanBlob);
       var baseName = tools.photoBase(unit.photoBase || [unit.code || unit.id, unit.name || ''].filter(Boolean).join('_'));
       var suffixTag = (opts && opts.suffixTag) ? ('_' + tools.component(opts.suffixTag)) : '_ภาพถ่ายทางอากาศ';
       var suffix = mime === 'image/png' ? '.png' : mime === 'image/webp' ? '.webp' : '.jpg';
@@ -9749,7 +9749,7 @@
       if (!canvas || !canvas.getContext || (!currentUnit && !aerialEditSession)) return;
       var w = displayCanvas.clientWidth || window.innerWidth || 360;
       var h = displayCanvas.clientHeight || window.innerHeight || 640;
-      var dpr = (captureCanvas || !mapInteracting) ? Math.max(2, Math.min(3, window.devicePixelRatio || 2)) : 1;
+      var dpr = (captureCanvas || !mapInteracting) ? Math.min(2, Math.max(1.5, window.devicePixelRatio || 1.5)) : 1;
       var pw = Math.round(w * dpr), ph = Math.round(h * dpr);
       if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
       if (fitUnit || !aerialView) {
@@ -9804,7 +9804,9 @@
       function visibleTileBytes(size) {
         return (Math.ceil(w / tilePx) + 1) * (Math.ceil(h / tilePx) + 1) * size * size * 4;
       }
-      var tileMode = visibleTileBytes(512) <= visibleTileLimit ? 'sat_hd' : 'sat';
+      var netConn = typeof navigator !== 'undefined' && navigator.connection;
+      var slowNet = Boolean(netConn && (netConn.saveData || /2g|3g/i.test(String(netConn.effectiveType || ''))));
+      var tileMode = (!slowNet && visibleTileBytes(512) <= visibleTileLimit) ? 'sat_hd' : 'sat';
       while (tileZ > 7 && visibleTileBytes(256) > visibleTileLimit) {
         tileZ--;
         tilePx *= 2;
@@ -10243,15 +10245,30 @@
       var downloadCopy = $('aerial-save-dl') && $('aerial-save-dl').checked;
       capBtn.disabled = true;
       capBtn.textContent = 'กำลังรอแผนที่และบันทึกภาพ…';
+      var wasInteracting = mapInteracting;
       mapInteracting = false;
       // RULE: aerial evidence photos must always include the Google basemap.
       try {
-        renderAerialNow(false);
+        var cw = canvas.clientWidth || window.innerWidth || 360;
+        var ch = canvas.clientHeight || window.innerHeight || 640;
+        var targetDpr = Math.min(2, Math.max(1.5, window.devicePixelRatio || 1.5));
+        if (!aerialMapComplete || wasInteracting || canvas.width !== Math.round(cw * targetDpr) || canvas.height !== Math.round(ch * targetDpr)) {
+          renderAerialNow(false);
+        }
         if (!aerialMapComplete) {
           capBtn.disabled = false; capBtn.textContent = AERIAL_CAPTURE_LABEL;
           alert('แผนที่ Google ยังโหลดไม่ครบทั้งภาพ กรุณาตรวจสัญญาณอินเทอร์เน็ต รอให้แผนที่เต็มจอแล้วกดแคปอีกครั้ง');
           return;
         }
+        var quickThumbPromise = new Promise(function (resolveThumb) {
+          try {
+            var tw = 360, th = Math.max(1, Math.round(canvas.height * (360 / Math.max(1, canvas.width))));
+            var tc = document.createElement('canvas');
+            tc.width = tw; tc.height = th;
+            tc.getContext('2d').drawImage(canvas, 0, 0, tw, th);
+            tc.toBlob(function (tb) { resolveThumb(tb || null); }, 'image/jpeg', 0.72);
+          } catch (e) { resolveThumb(null); }
+        });
         canvas.toBlob(function (blob) {
           if (aerialSession !== captureSession || currentUnit !== capturedUnit || pack !== capturedPack) {
             capBtn.disabled = false; capBtn.textContent = AERIAL_CAPTURE_LABEL;
@@ -10262,8 +10279,10 @@
             alert('สร้างไฟล์ภาพถ่ายทางอากาศไม่สำเร็จ กรุณาลองใหม่');
             return;
           }
-          mobilePhotos.saveCapturedBlob(blob, {
-            suffixTag: 'ภาพถ่ายทางอากาศ', captureKind: 'aerial', expectedUnit: capturedUnit, expectedPack: capturedPack
+          quickThumbPromise.then(function (thumbBlob) {
+            return mobilePhotos.saveCapturedBlob(blob, {
+              suffixTag: 'ภาพถ่ายทางอากาศ', captureKind: 'aerial', expectedUnit: capturedUnit, expectedPack: capturedPack, thumbnailBlob: thumbBlob
+            });
           }).then(function (rec) {
             capBtn.disabled = false; capBtn.textContent = AERIAL_CAPTURE_LABEL;
             if (aerialSession !== captureSession || currentUnit !== capturedUnit || pack !== capturedPack) return;
@@ -10280,13 +10299,12 @@
               } catch (e) {}
             }
             if ($('aerial-toast')) { $('aerial-toast').textContent = '✓ บันทึกแล้ว: ' + rec.filename; $('aerial-toast').hidden = false; }
-            refreshDiscoveryPhotoGrid();
-            setTimeout(function () { if (aerialSession === captureSession) closeAerialModal(); }, 700);
+            setTimeout(function () { if (aerialSession === captureSession) closeAerialModal(); }, 180);
           }).catch(function (err) {
             capBtn.disabled = false; capBtn.textContent = AERIAL_CAPTURE_LABEL;
             alert('บันทึกภาพทางอากาศไม่สำเร็จ: ' + err.message);
           });
-        }, 'image/jpeg', 0.95);
+        }, 'image/jpeg', 0.88);
       } catch (e) {
         capBtn.disabled = false; capBtn.textContent = AERIAL_CAPTURE_LABEL;
         alert('ไม่สามารถแคปภาพได้: ' + e.message);
