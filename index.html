@@ -407,7 +407,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v252</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v253</div>
       </nav>
     </details>
     </div>
@@ -418,6 +418,7 @@
   </div>
 </header>
 <div id="offline-net-banner" role="status" aria-live="polite" hidden style="background:#fef3c7;color:#78350f;border-bottom:1px solid #f59e0b;padding:6px 12px;font-size:12.5px;font-weight:700;text-align:center;">📡 ขณะนี้ไม่มีอินเทอร์เน็ต — บันทึกงาน ถ่ายภาพ และสำรองข้อมูลลงเครื่องได้ตามปกติ · ภาพดาวเทียมและการสำรองขึ้น Drive จะกลับมาอัตโนมัติเมื่อมีสัญญาณ</div>
+<div id="map-tile-warn-banner" role="status" aria-live="polite" hidden style="background:#fef3c7;color:#78350f;border-bottom:1px solid #f59e0b;padding:6px 12px;font-size:12.5px;font-weight:700;text-align:center;">⚠️ โหลดภาพแผนที่ Google ไม่ขึ้น (เน็ตอ่อนหรือเครือข่ายบล็อกแผนที่) — แสดงแนวเขตบนพื้นเรียบแทน และจะลองโหลดให้อัตโนมัติเมื่อสัญญาณดีขึ้น</div>
 <div id="multi-tab-banner" role="alert" hidden style="background:#fff7ed;color:#9a3412;border-bottom:1px solid #fb923c;padding:6px 12px;font-size:12.5px;font-weight:700;text-align:center;">⚠️ พบว่าเปิดแอปสำรวจซ้อนมากกว่า 1 แท็บ — แนะนำให้ปิดแท็บอื่นและใช้งานทีละแท็บเพื่อป้องกันข้อมูลชนกัน</div>
 
 <div class="wrap">
@@ -7495,12 +7496,14 @@
         entry.failedAt = Date.now();
         entry.img.onload = entry.img.onerror = null;
         entry.img.removeAttribute('src');
+        if (typeof updateMobileTileWarning === 'function') updateMobileTileWarning(false);
         if (mode === 'sat_hd' && onReady) onReady();
       }, 12000);
     }
     img.onload = function () {
       finishPending();
       entry.loaded = true;
+      if (typeof updateMobileTileWarning === 'function') updateMobileTileWarning(true);
       var decodedBytes = img.naturalWidth * img.naturalHeight * 4;
       if (decodedBytes > entry.bytes) {
         tileCacheBytes += decodedBytes - entry.bytes;
@@ -7513,6 +7516,7 @@
       finishPending();
       entry.failed = true;
       entry.failedAt = Date.now();
+      if (typeof updateMobileTileWarning === 'function') updateMobileTileWarning(false);
       if (mode === 'sat_hd' && onReady) onReady();
     };
     var lyrs = mode === 'road' ? 'm' : 'y';
@@ -7532,6 +7536,18 @@
     if (entry.pending) activeTileLoads = Math.max(0, activeTileLoads - 1);
     entry.img.onload = entry.img.onerror = null;
     entry.img.removeAttribute('src');
+  }
+  var tileFailStreak = 0;
+  function updateMobileTileWarning(ok) {
+    var banner = typeof $ === 'function' ? $('map-tile-warn-banner') : null;
+    if (ok) {
+      tileFailStreak = 0;
+      if (banner) banner.hidden = true;
+      return;
+    }
+    tileFailStreak++;
+    var isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    if (banner && !isOffline && tileFailStreak >= 3) banner.hidden = false;
   }
   function purgeFailedTiles() {
     var removed = 0;
@@ -10460,31 +10476,55 @@
     }
     if (!flushAutoSave()) { alert('ยังบันทึกข้อมูลไม่สำเร็จ กรุณาบันทึกให้สำเร็จก่อนรีเฟรช'); return; }
     var btn = $('btn-app-refresh');
+    var origBtnText = btn ? btn.textContent : '';
     if (btn) { btn.disabled = true; btn.textContent = '⏳ อัปเดต…'; }
     var reloaded = false;
     var doReload = function () { if (reloaded) return; reloaded = true; window.location.reload(); };
     if (navigator.serviceWorker && typeof navigator.serviceWorker.getRegistration === 'function') {
       var onCtrl = function () { doReload(); };
       try { navigator.serviceWorker.addEventListener('controllerchange', onCtrl, { once: true }); } catch (e) {}
+      var slowPending = false;
       var waitUpdate = navigator.serviceWorker.getRegistration().then(function (reg) {
         if (!reg) return;
         return reg.update().then(function () {
           var w = reg.installing || reg.waiting;
           if (!w) return;
-          if (w.state === 'installed' || w.state === 'activated') return;
+          if (w.state === 'activated') return;
           return new Promise(function (resolve) {
-            var done = function () { resolve(); };
+            var settled = false;
+            var finish = function (isSlowTimeout) {
+              if (settled) return;
+              settled = true;
+              clearTimeout(slowTimer);
+              if (isSlowTimeout) slowPending = true;
+              resolve();
+            };
+            var tryActivateWaiting = function (worker) {
+              try { worker.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
+              setTimeout(function () { finish(false); }, 1200);
+            };
+            if (w.state === 'installed') {
+              tryActivateWaiting(w);
+              return;
+            }
             w.addEventListener('statechange', function () {
-              if (w.state === 'installed' || w.state === 'activated' || w.state === 'redundant') done();
+              if (w.state === 'activated' || w.state === 'redundant') finish(false);
+              else if (w.state === 'installed') tryActivateWaiting(w);
             });
-            setTimeout(done, 4500);
+            // On slow 3G/4G allow up to 15s for SW install instead of aborting prematurely at 4.8s.
+            var slowTimer = setTimeout(function () { finish(w.state === 'installing'); }, 15000);
           });
         });
       }).catch(function () {});
-      Promise.race([
-        waitUpdate,
-        new Promise(function (resolve) { setTimeout(resolve, 4800); })
-      ]).then(doReload, doReload);
+      waitUpdate.then(function () {
+        if (reloaded) return;
+        if (slowPending) {
+          if (btn) { btn.disabled = false; btn.textContent = origBtnText || '🔄 รีเฟรช'; }
+          alert('อินเทอร์เน็ตช้า แอปกำลังดาวน์โหลดรุ่นใหม่ในพื้นหลัง กรุณารอสักครู่แล้วกดรีเฟรชอีกครั้ง');
+          return;
+        }
+        doReload();
+      }, doReload);
     } else {
       doReload();
     }
