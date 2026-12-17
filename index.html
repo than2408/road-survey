@@ -30,13 +30,15 @@
   input, select, textarea { width: 100%; min-height: 44px; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f172a; font: inherit; font-size: 16px; transition: border-color .15s ease, box-shadow .15s ease; }
   input:focus, select:focus, textarea:focus { border-color: #0f766e; box-shadow: 0 0 0 3px rgba(15,118,110,0.16); outline: none; }
   input[type="checkbox"] { width: 18px; height: 18px; min-height: 18px; padding: 0; margin: 0; flex: 0 0 18px; accent-color: #0f766e; }
-  .map-layer-controls { display: flex; flex-wrap: wrap; align-items: stretch; gap: 5px; min-width: 0; margin: 0; padding: 6px 8px; border: 1px solid #d7e4de; border-radius: 10px; background: #f8faf9; }
+  .map-layer-controls { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); align-items: stretch; gap: 6px; min-width: 0; margin: 0; padding: 8px; border: 1px solid #d7e4de; border-radius: 10px; background: #f8faf9; }
   .map-layer-controls legend { font-size: 11px; font-weight: 700; color: #475569; padding: 0 5px; }
-  .map-layer-controls label { display: inline-flex; align-items: center; gap: 4px; flex: 0 1 auto; min-height: 30px; min-width: 0; margin: 0; padding: 4px 8px; border-radius: 7px; border: 1px solid #d2e0da; background: #fff; font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-  .map-layer-controls label input[type="checkbox"] { width: 14px; height: 14px; min-height: 14px; flex: 0 0 14px; }
+  .map-layer-controls label { display: flex; align-items: center; gap: 5px; width: 100%; min-height: 36px; min-width: 0; margin: 0; padding: 5px 8px; border-radius: 8px; border: 1px solid #d2e0da; background: #fff; font-size: 11.5px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .map-layer-controls label[hidden] { display: none; }
+  .map-layer-controls label input[type="checkbox"] { width: 15px; height: 15px; min-height: 15px; flex: 0 0 15px; }
   .map-layer-controls label:has(input:checked) { background: #e6f6f3; border-color: #0f766e; color: #0f4c3a; font-weight: 700; }
-  .map-layer-controls .btn { align-self: center; min-height: 34px; padding: 4px 10px; font-size: 12px; border-radius: 8px; }
-  @media (max-width: 340px) { .map-layer-controls label { flex: 1 1 44%; } }
+  .map-layer-controls .map-layer-actions { grid-column: 1 / -1; }
+  .map-layer-controls .btn { align-self: center; min-height: 36px; padding: 4px 10px; font-size: 12px; border-radius: 8px; }
+  @media (max-width: 340px) { .map-layer-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   label { display: block; font-size: 13px; font-weight: 700; color: #1e3a34; margin: 10px 0 4px; }
   .muted { font-size: 12.5px; color: #526761; margin: 4px 0; }
   .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
@@ -405,7 +407,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v249</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v250</div>
       </nav>
     </details>
     </div>
@@ -494,11 +496,11 @@
       <fieldset class="map-layer-controls">
         <legend>แสดงชั้นข้อมูล</legend>
         <label><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
-        <label id="layer-villages-wrap" hidden><input type="checkbox" id="layer-villages" checked> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:3px solid #a855f7;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
+        <label id="layer-villages-wrap" hidden><input type="checkbox" id="layer-villages"> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:3px solid #a855f7;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
         <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:3px solid #ef4444;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
-        <label><input type="checkbox" id="layer-disc-sales" checked> <span class="legend-sale-tag" style="flex-shrink:0;" aria-hidden="true"></span> แปลงขายใหม่</label>
-        <label><input type="checkbox" id="layer-disc-villages" checked> <span style="display:inline-block;flex-shrink:0;width:9px;height:9px;border-radius:99px;background:#7e22ce;border:1.5px solid #fff;box-shadow:0 0 0 1px #94a3b8;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านใหม่</label>
-        <label><input type="checkbox" id="layer-disc-roads" checked> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:3px solid #0284c7;vertical-align:middle" aria-hidden="true"></span> ถนนตัดใหม่</label>
+        <label><input type="checkbox" id="layer-disc-sales"> <span class="legend-sale-tag" style="flex-shrink:0;" aria-hidden="true"></span> แปลงขายใหม่</label>
+        <label><input type="checkbox" id="layer-disc-villages"> <span style="display:inline-block;flex-shrink:0;width:9px;height:9px;border-radius:99px;background:#7e22ce;border:1.5px solid #fff;box-shadow:0 0 0 1px #94a3b8;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านใหม่</label>
+        <label><input type="checkbox" id="layer-disc-roads"> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:3px solid #0284c7;vertical-align:middle" aria-hidden="true"></span> ถนนตัดใหม่</label>
         <label id="layer-grid-wrap" hidden><input type="checkbox" id="layer-grid" checked> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:1.5px solid #94a3b8;vertical-align:middle" aria-hidden="true"></span> ระวาง</label>
         <label id="layer-ex-a-wrap" hidden><input type="checkbox" id="layer-ex-a"> <span style="display:inline-block;flex-shrink:0;width:11px;border-top:2px dashed #fb923c;vertical-align:middle" aria-hidden="true"></span> ซอยทาง</label>
         <label id="layer-ex-w-wrap" hidden><input type="checkbox" id="layer-ex-w"> <span style="display:inline-block;flex-shrink:0;width:11px;border-top:2px dashed #38bdf8;vertical-align:middle" aria-hidden="true"></span> แหล่งน้ำ</label>
@@ -1132,12 +1134,12 @@
     row.deviceId = deviceId;
     return row;
   }
-  var showDiscSalesLayer = true, showDiscVillagesLayer = true, showDiscRoadsLayer = true;
+  var showDiscSalesLayer = false, showDiscVillagesLayer = false, showDiscRoadsLayer = false;
 
   var pack = null;
   var companionPack = null;
   var COMPANION_KEY = 'road_mobile_companion_v1';
-  var showRoadLayer = true, showVillageLayer = true, showSalesLayer = true, showGridLayer = true, showGpsLayer = true;
+  var showRoadLayer = true, showVillageLayer = false, showSalesLayer = true, showGridLayer = true, showGpsLayer = true;
   var listSubKind = 'road'; // 'road' | 'village'
   var redrawAerialIfOpen = function () {};
   var openAerialModalRef = null;
