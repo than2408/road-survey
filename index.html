@@ -405,7 +405,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v244</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v245</div>
       </nav>
     </details>
     </div>
@@ -509,14 +509,21 @@
         </div>
       </fieldset>
       <p class="muted" id="joint-pack-status" role="status"></p>
-      <div class="map-legend">
-        <span><i class="lg-dot" style="background:#f59e0b;border-color:#fff;"></i>กำลังเลือก (ขอบขาว-ทอง)</span>
-        <span><i class="lg-dot" style="background:#facc15;"></i>ถนนยังไม่เริ่ม</span>
-        <span><i class="lg-dot" style="background:#ef4444;"></i>แปลงยังไม่เริ่ม</span>
-        <span><i class="lg-dot" style="background:#a855f7;"></i>หมู่บ้าน</span>
-        <span><i class="lg-dot" style="background:#a3e635;"></i>ร่าง</span>
-        <span><i style="display:inline-block;width:14px;height:0;border-top:3px dashed #3b82f6;vertical-align:middle;" aria-hidden="true"></i>PC กรอกเบื้องต้น</span>
-        <span><i class="lg-dot" style="background:#22c55e;"></i>เสร็จครบ</span>
+      <div class="map-legend" style="flex-direction:column;align-items:flex-start;gap:4px;">
+        <div style="display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;">
+          <strong style="font-size:11px;color:#0f4c3a;">ยังไม่เริ่ม (แยกสีตามประเภท):</strong>
+          <span><i class="lg-dot" style="background:#facc15;"></i>หน่วยที่ดิน (ถนน)</span>
+          <span><i class="lg-dot" style="background:#ef4444;"></i>แปลงซื้อขาย</span>
+          <span><i class="lg-dot" style="background:#a855f7;"></i>ขอบเขตหมู่บ้าน</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;">
+          <strong style="font-size:11px;color:#334155;">สถานะงาน (ใช้สีเดียวกันทุกประเภท):</strong>
+          <span><i class="lg-dot" style="background:#f59e0b;border-color:#fff;"></i>กำลังเลือก</span>
+          <span><i style="display:inline-block;width:14px;height:0;border-top:3px dashed #0ea5e9;vertical-align:middle;" aria-hidden="true"></i>PC กรอกเบื้องต้น</span>
+          <span><i class="lg-dot" style="background:#a3e635;"></i>ร่าง</span>
+          <span><i class="lg-dot" style="background:#ec4899;"></i>ทำบางส่วน</span>
+          <span><i class="lg-dot" style="background:#22c55e;"></i>เสร็จครบ</span>
+        </div>
       </div>
       <details style="margin:4px 0 4px;">
         <summary class="muted" style="cursor:pointer;font-size:12px;font-weight:600;padding:4px 2px;">🎨 ดูสีสถานะอื่นทั้งหมด &amp; วิธีใช้แผนที่</summary>
@@ -5540,13 +5547,20 @@
   }
   function loadSavedTeamConfig(p) {
     if (!p || !p.branch) return null;
+    var matchesPack = function (cfg) {
+      if (!cfg || cfg.branch !== p.branch) return false;
+      if (cfg.province && p.province && String(cfg.province) !== String(p.province)) return false;
+      if (cfg.packId && p.packId && String(cfg.packId) !== String(p.packId)) return false;
+      if (p.surveyRoundId && cfg.round && String(cfg.round) !== String(p.surveyRoundId)) return false;
+      return true;
+    };
     try {
       var scoped = JSON.parse(localStorage.getItem(teamConfigKeyFor(p)) || 'null');
-      if (scoped && scoped.branch === p.branch) return scoped;
+      if (matchesPack(scoped)) return scoped;
     } catch (e) {}
     try {
       var legacy = JSON.parse(localStorage.getItem(TEAM_CONFIG_KEY) || 'null');
-      if (legacy && legacy.branch === p.branch) return legacy;
+      if (matchesPack(legacy)) return legacy;
     } catch (e) {}
     return null;
   }
@@ -5867,19 +5881,22 @@
   async function validateTeamConfig(data) {
     if (!pack || data.branch !== pack.branch) throw Error('กรุณาโหลดชุดงานสาขาเดียวกับทีมก่อน');
     if (data.province && pack.province && String(data.province) !== String(pack.province)) throw Error('รหัสจังหวัดของทีมไม่ตรงกับชุดงานที่เปิดอยู่');
-    if (data.packId && pack.packId && String(data.packId) !== String(pack.packId)) throw Error('ชุดงานที่เปิดอยู่ไม่ตรงกับชุดงานของทีม กรุณาโหลดชุดงานเดียวกันก่อนเข้าทีม');
+    if (data.packId && pack.packId && String(data.packId) !== String(pack.packId)) throw Error('ไฟล์ชุดงาน (.json) ในเครื่องนี้คนละชุดกับของเจ้าของทีม กรุณาให้เจ้าของสาขาส่งไฟล์ .json ล่าสุดตัวเดียวกันมาโหลดใหม่ (หรือกดสร้างทีมใหม่ด้วยไฟล์ล่าสุด)');
     var endpoint = new URL(data.endpoint);
     var isLocalHostPage = typeof location !== 'undefined' && (location.hostname === '127.0.0.1' || location.hostname === 'localhost');
     var isLocalEndpoint = isLocalHostPage && endpoint.protocol === 'http:' && (endpoint.hostname === '127.0.0.1' || endpoint.hostname === 'localhost');
     if (!isLocalEndpoint && (endpoint.protocol !== 'https:' || !endpoint.hostname.endsWith('.workers.dev') || endpoint.username || endpoint.password)) {
       throw Error('ที่อยู่บริการทีมต้องเป็น HTTPS ของ Cloudflare Workers');
     }
-    if (!/^[a-zA-Z0-9._-]{1,80}$/.test(data.round || '')) throw Error('รหัสทีมหรือรอบงานไม่ถูกต้อง');
+    if (!/^[a-zA-Z0-9._-]{1,80}$/.test(data.round || '')) throw Error('ช่องรอบงานใส่ได้เฉพาะตัวอักษรอังกฤษ ตัวเลข หรือขีด (-) เท่านั้น (หรือปล่อยว่างให้ระบบตั้งให้อัตโนมัติ)');
     if (pack && pack.surveyRoundId && data.round && String(data.round) !== String(pack.surveyRoundId)) {
       throw Error('รหัสรอบสำรวจของทีมไม่ตรงกับชุดงานที่เปิดอยู่ กรุณาใช้ชุดงานและทีมของรอบเดียวกัน');
     }
     var revName = ($('in-reviewer').value || '').trim();
-    if (!revName) throw Error('กรุณากรอกชื่อของคุณในเมนูทีมก่อนสร้างหรือเข้าทีม');
+    if (!revName) {
+      try { $('in-reviewer').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('in-reviewer').focus(); } catch (e) {}
+      throw Error('กรุณากรอกชื่อผู้สำรวจก่อนสร้างหรือเข้าทีม');
+    }
     if (revName.length > 80) throw Error('ชื่อผู้สำรวจต้องไม่เกิน 80 ตัวอักษร');
     if (data.version === 2) {
       if (!/^[a-f0-9]{64}$/.test(data.room || '') || !/^[a-zA-Z0-9._-]{3,64}$/.test(data.memberId || '') || !/^[a-f0-9]{64}$/.test(data.token || '')) {
@@ -7380,7 +7397,7 @@
       var cardBorder = teamVisual === 'team_pc_hint' ? '#a16207'
         : (teamVisual === 'team_done' ? '#0d9488'
         : (teamVisual === 'team_working' ? '#14b8a6'
-        : (item.status === 'todo' && !item.handoff && pcpInfo ? '#3b82f6' : (pcfInfo && pcfInfo.mode === 'field_and_pc' ? '#1e293b' : item.progress.stroke))));
+        : (item.status === 'todo' && !item.handoff && pcpInfo ? '#0ea5e9' : (pcfInfo && pcfInfo.mode === 'field_and_pc' ? '#1e293b' : item.progress.stroke))));
       var cardBgStyle = teamVisual === 'team_done' ? ';background:#f1f5f9'
         : (teamVisual === 'team_working' ? ';background:#f0fdfa'
         : (item.status === 'todo' && !item.handoff && pcpInfo ? ';background:#eff6ff' : ''));
@@ -7533,7 +7550,7 @@
         : tState === 'team_pc_hint' ? { stroke: '#a16207', fill: 'rgba(161,98,7,.30)' }
         : { stroke: '#0d9488', fill: 'rgba(13,148,136,.30)' });
     } else if (p.kind === 'todo' && !hState && u && u.pcp && u.pcp.count > 0) {
-      p = Object.assign({}, p, { stroke: '#3b82f6', fill: 'rgba(59,130,246,.28)', dashed: true });
+      p = Object.assign({}, p, { stroke: '#0ea5e9', fill: 'rgba(14,165,233,.26)', dashed: true });
     } else if (p.kind === 'todo' && !hState && u && u.pcf && u.pcf.mode === 'field_and_pc' && u.pcf.count > 0) {
       p = Object.assign({}, p, { stroke: '#1e293b', fill: 'rgba(30,41,59,.50)', lightHalo: true });
     }
@@ -15292,6 +15309,9 @@
     if ($('team-invite-status')) $('team-invite-status').textContent = 'กำลังสร้างรหัสเชิญเฉพาะบุคคล…';
     try {
       if (!teamConfig || teamConfig.version !== 2 || teamConfig.role !== 'owner') throw Error('เฉพาะผู้รับผิดชอบสาขาเท่านั้นที่เชิญผู้ช่วยได้');
+      if (teamConfig.packId && pack && pack.packId && String(teamConfig.packId) !== String(pack.packId)) {
+        throw Error('ทีมเดิมผูกกับไฟล์ชุดงานรุ่นเก่า กรุณากด “สร้างทีมสำหรับสาขานี้” ใหม่สำหรับชุดงานปัจจุบันก่อนสร้างรหัสเชิญ');
+      }
       var label = ($('team-member-label').value || '').trim();
       if (!label) throw Error('กรุณาระบุชื่อผู้ช่วยก่อนสร้างรหัสเชิญ');
       var hrs = Number($('team-member-expiry') ? $('team-member-expiry').value : 0);
@@ -15354,14 +15374,18 @@
     joinButton.disabled = true;
     if ($('team-join-status')) $('team-join-status').textContent = 'กำลังตรวจรหัสเชิญ…';
     try {
-      var text = $('team-invite').value.trim();
+      var rawInvite = ($('team-invite').value || '').trim();
       var parsed = null;
-      if (text.indexOf('roadteam2.') === 0 && text.length <= 4000) {
-        parsed = JSON.parse(decodeURIComponent(escape(atob(text.slice(10)))));
-      } else if (text.indexOf('roadteam1.') === 0 && text.length <= 3000) {
-        parsed = JSON.parse(atob(text.slice(10)));
+      var m2 = rawInvite.match(/roadteam2\.([A-Za-z0-9+/=\s_-]{20,4000})/);
+      var m1 = !m2 && rawInvite.match(/roadteam1\.([A-Za-z0-9+/=\s_-]{20,3000})/);
+      if (m2) {
+        var b64v2 = m2[1].replace(/\s+/g, '');
+        parsed = JSON.parse(decodeURIComponent(escape(atob(b64v2))));
+      } else if (m1) {
+        var b64v1 = m1[1].replace(/\s+/g, '');
+        parsed = JSON.parse(atob(b64v1));
       } else {
-        throw Error('รหัสเข้าทีมไม่ถูกต้อง');
+        throw Error('รหัสเข้าทีมไม่ถูกต้อง (ต้องมีข้อความที่ขึ้นต้นด้วย roadteam2.)');
       }
       var next = await validateTeamConfig(parsed);
       if (teamConfig && (teamConfig.room !== next.room || teamConfig.memberId !== next.memberId) && !window.confirm('เปลี่ยนไปใช้ทีมหรือรหัสสิทธิ์นี้หรือไม่? ข้อมูลสำรวจในเครื่องจะยังอยู่ครบ')) return;
