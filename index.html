@@ -38,6 +38,7 @@
   .map-layer-controls label:has(input:checked) { background: #e6f6f3; border-color: #0f766e; color: #0f4c3a; font-weight: 700; }
   .map-layer-controls .map-layer-actions { grid-column: 1 / -1; }
   .map-layer-controls .btn { align-self: center; min-height: 36px; padding: 4px 10px; font-size: 12px; border-radius: 8px; }
+  @media (max-width: 380px) { .map-layer-controls { gap: 3px; padding: 4px; } .map-layer-controls label { padding: 3px; gap: 2px; font-size: 9.8px; } .map-layer-controls label input[type="checkbox"] { width: 12px; height: 12px; min-height: 12px; flex: 0 0 12px; } }
   @media (max-width: 340px) { .map-layer-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   label { display: block; font-size: 13px; font-weight: 700; color: #1e3a34; margin: 10px 0 4px; }
   .muted { font-size: 12.5px; color: #526761; margin: 4px 0; }
@@ -408,7 +409,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v255</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v256</div>
       </nav>
     </details>
     </div>
@@ -419,7 +420,7 @@
   </div>
 </header>
 <div id="offline-net-banner" role="status" aria-live="polite" hidden style="background:#fef3c7;color:#78350f;border-bottom:1px solid #f59e0b;padding:6px 12px;font-size:12.5px;font-weight:700;text-align:center;">📡 ขณะนี้ไม่มีอินเทอร์เน็ต — บันทึกงาน ถ่ายภาพ และสำรองข้อมูลลงเครื่องได้ตามปกติ · ภาพดาวเทียมและการสำรองขึ้น Drive จะกลับมาอัตโนมัติเมื่อมีสัญญาณ</div>
-<div id="map-tile-warn-banner" role="status" aria-live="polite" hidden style="background:#fef3c7;color:#78350f;border-bottom:1px solid #f59e0b;padding:6px 12px;font-size:12.5px;font-weight:700;text-align:center;">⚠️ โหลดภาพแผนที่ Google ไม่ขึ้น (เน็ตอ่อนหรือเครือข่ายบล็อกแผนที่) — แสดงแนวเขตบนพื้นเรียบแทน และจะลองโหลดให้อัตโนมัติเมื่อสัญญาณดีขึ้น</div>
+<div id="map-tile-warn-banner" role="status" aria-live="polite" hidden style="position:fixed;left:8px;right:8px;top:calc(62px + env(safe-area-inset-top, 0px));z-index:95;background:rgba(254,243,199,0.96);color:#78350f;border:1px solid #f59e0b;border-radius:9px;padding:6px 10px;font-size:12px;font-weight:700;text-align:center;box-shadow:0 4px 12px rgba(15,23,42,0.22);pointer-events:none;">⚠️ โหลดภาพแผนที่ Google ไม่ขึ้น (เน็ตอ่อนหรือเครือข่ายบล็อกแผนที่) — แสดงแนวเขตบนพื้นเรียบแทน และจะลองโหลดให้อัตโนมัติเมื่อสัญญาณดีขึ้น</div>
 <div id="multi-tab-banner" role="alert" hidden style="background:#fff7ed;color:#9a3412;border-bottom:1px solid #fb923c;padding:6px 12px;font-size:12.5px;font-weight:700;text-align:center;">⚠️ พบว่าเปิดแอปสำรวจซ้อนมากกว่า 1 แท็บ — แนะนำให้ปิดแท็บอื่นและใช้งานทีละแท็บเพื่อป้องกันข้อมูลชนกัน</div>
 
 <div class="wrap">
