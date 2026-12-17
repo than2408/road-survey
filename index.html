@@ -405,7 +405,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v246</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v247</div>
       </nav>
     </details>
     </div>
@@ -496,8 +496,8 @@
         <label><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
         <label id="layer-villages-wrap" hidden><input type="checkbox" id="layer-villages" checked> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:3px solid #a855f7;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
         <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:3px solid #ef4444;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
-        <label><input type="checkbox" id="layer-disc-sales"> <span class="legend-sale-tag" style="flex-shrink:0;" aria-hidden="true"></span> แปลงขาย</label>
-        <label><input type="checkbox" id="layer-disc-roads"> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:3px solid #d946ef;vertical-align:middle" aria-hidden="true"></span> ถนนใหม่</label>
+        <label><input type="checkbox" id="layer-disc-sales" checked> <span class="legend-sale-tag" style="flex-shrink:0;" aria-hidden="true"></span> แปลงขาย/หมู่บ้านใหม่</label>
+        <label><input type="checkbox" id="layer-disc-roads" checked> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:3px solid #d946ef;vertical-align:middle" aria-hidden="true"></span> ถนนใหม่</label>
         <label id="layer-grid-wrap" hidden><input type="checkbox" id="layer-grid" checked> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:1.5px solid #94a3b8;vertical-align:middle" aria-hidden="true"></span> ระวาง</label>
         <label id="layer-ex-a-wrap" hidden><input type="checkbox" id="layer-ex-a"> <span style="display:inline-block;flex-shrink:0;width:11px;border-top:2px dashed #fb923c;vertical-align:middle" aria-hidden="true"></span> ซอยทาง</label>
         <label id="layer-ex-w-wrap" hidden><input type="checkbox" id="layer-ex-w"> <span style="display:inline-block;flex-shrink:0;width:11px;border-top:2px dashed #38bdf8;vertical-align:middle" aria-hidden="true"></span> แหล่งน้ำ</label>
@@ -1125,7 +1125,7 @@
     row.deviceId = deviceId;
     return row;
   }
-  var showDiscSalesLayer = false, showDiscRoadsLayer = false;
+  var showDiscSalesLayer = true, showDiscRoadsLayer = true;
 
   var pack = null;
   var companionPack = null;
@@ -13997,7 +13997,10 @@
           + '<div style="font-size:13px;font-weight:700;margin-top:2px;">' + esc(d.title || '(ยังไม่ใส่ชื่อจุดสังเกต)') + '</div>'
           + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:3px;">'
           + '<div class="muted" style="font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;">📷 ' + pCount + ' ภาพ' + esc(extra) + (d.note ? ' · ' + esc(String(d.note).slice(0, 40)) : '') + '</div>'
-          + '<button type="button" class="btn btn-sec btn-sm disc-card-del-btn" data-del-disc-id="' + esc(d.id) + '" title="ลบรายการพบใหม่นี้" aria-label="ลบรายการพบใหม่นี้" style="flex:0 0 auto;min-width:36px;min-height:36px;padding:4px 8px;margin:0;color:#dc2626;border-color:#fecaca;background:#fef2f2;font-size:14px;">🗑️</button>'
+          + '<div style="display:flex;gap:5px;flex:0 0 auto;">'
+          + (d.geometry ? '<button type="button" class="btn btn-sec btn-sm disc-card-map-btn" data-map-disc-id="' + esc(d.id) + '" title="ดูตำแหน่งบนแผนที่" aria-label="ดูตำแหน่งบนแผนที่" style="min-width:36px;min-height:36px;padding:4px 8px;margin:0;color:#0f4c3a;border-color:#99f6e4;background:#f0fdfa;font-size:14px;">📍</button>' : '')
+          + '<button type="button" class="btn btn-sec btn-sm disc-card-del-btn" data-del-disc-id="' + esc(d.id) + '" title="ลบรายการพบใหม่นี้" aria-label="ลบรายการพบใหม่นี้" style="min-width:36px;min-height:36px;padding:4px 8px;margin:0;color:#dc2626;border-color:#fecaca;background:#fef2f2;font-size:14px;">🗑️</button>'
+          + '</div>'
           + '</div>'
           + '</div>';
       }).join('');
@@ -14006,6 +14009,31 @@
         cards[i].onclick = function () {
           var id = this.getAttribute('data-disc-id');
           if (discoveries[id]) openDiscoveryForm(discoveries[id]);
+        };
+      }
+      var mapBtns = body.querySelectorAll('[data-map-disc-id]');
+      for (var m = 0; m < mapBtns.length; m++) {
+        mapBtns[m].onclick = function (ev) {
+          ev.stopPropagation();
+          var mid = this.getAttribute('data-map-disc-id');
+          var d = discoveries[mid];
+          if (!d || !d.geometry) return;
+          var isRoad = d.kind === 'new_road_unit';
+          if (isRoad) { showDiscRoadsLayer = true; if ($('layer-disc-roads')) $('layer-disc-roads').checked = true; }
+          else { showDiscSalesLayer = true; if ($('layer-disc-sales')) $('layer-disc-sales').checked = true; }
+          var pt = null;
+          if (d.geometry.type === 'Point' && Array.isArray(d.geometry.coordinates)) pt = d.geometry.coordinates;
+          else if (d.geometry.type === 'LineString' && Array.isArray(d.geometry.coordinates) && d.geometry.coordinates.length) {
+            pt = d.geometry.coordinates[Math.floor(d.geometry.coordinates.length / 2)];
+          }
+          if (pt && Number.isFinite(Number(pt[0])) && Number.isFinite(Number(pt[1]))) {
+            setGpsFollow(false);
+            ovView.lng = Number(pt[0]);
+            ovView.lat = Number(pt[1]);
+            ovView.zoom = Math.max(ovView.zoom || 17, 17);
+            drawOverviewMap();
+            try { $('overview-map').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+          }
         };
       }
       var delBtns = body.querySelectorAll('[data-del-disc-id]');
