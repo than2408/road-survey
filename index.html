@@ -418,7 +418,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v265</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v266</div>
       </nav>
     </details>
     </div>
@@ -542,9 +542,9 @@
         <div style="display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;border-top:1px dashed #e2e8f0;padding-top:4px;">
           <strong style="font-size:11px;color:#334155;">สถานะงาน (ใช้สีเดียวกัน):</strong>
           <span><i class="lg-dot" style="background:#f59e0b;border-color:#fff;"></i>กำลังเลือก</span>
-          <span><i class="lg-dot" style="background:#06b6d4;border-color:#0284c7;"></i>PC เบื้องต้น</span>
+          <span><i class="lg-dot" style="background:#0ea5e9;border-color:#0284c7;"></i>PC เบื้องต้น</span>
           <span><i class="lg-dot" style="background:#a3e635;"></i>ร่าง</span>
-          <span><i class="lg-dot" style="background:#ec4899;"></i>ทำบางส่วน</span>
+          <span><i class="lg-dot" style="background:#ec4899;"></i>ทำบางส่วน / PC บางส่วน</span>
           <span><i class="lg-dot" style="background:#9333ea;"></i>PC ครบ 7/7 รอภาพ</span>
           <span><i class="lg-dot" style="background:#22c55e;"></i>เสร็จครบ / PC ครบ+ภาพ</span>
         </div>
@@ -604,11 +604,12 @@
       <div class="filter-tabs" id="filter-tabs">
         <button type="button" class="tab-btn" data-tab="all">ทั้งหมด</button>
         <button type="button" class="tab-btn" data-tab="todo"><i class="lg-dot" style="background:#facc15;margin-right:4px;vertical-align:middle;"></i>ยังไม่สำรวจ</button>
-        <button type="button" class="tab-btn" data-tab="pc_prefill"><i class="lg-dot" style="background:#3b82f6;margin-right:4px;vertical-align:middle;"></i>PC กรอกเบื้องต้น</button>
-        <button type="button" class="tab-btn" data-tab="pc_partial"><i class="lg-dot" style="background:#f59e0b;margin-right:4px;vertical-align:middle;"></i>PC อนุมัติบางส่วน·เหลือเก็บ</button>
+        <button type="button" class="tab-btn" data-tab="pc_prefill"><i class="lg-dot" style="background:#0ea5e9;margin-right:4px;vertical-align:middle;"></i>PC กรอกเบื้องต้น</button>
+        <button type="button" class="tab-btn" data-tab="pc_partial"><i class="lg-dot" style="background:#ec4899;margin-right:4px;vertical-align:middle;"></i>PC อนุมัติบางส่วน·เหลือเก็บ</button>
+        <button type="button" class="tab-btn" data-tab="pc_need_photo"><i class="lg-dot" style="background:#9333ea;margin-right:4px;vertical-align:middle;"></i>PC ครบ 7/7·รอภาพ</button>
         <button type="button" class="tab-btn" data-tab="photo"><i class="lg-dot" style="background:#06b6d4;margin-right:4px;vertical-align:middle;"></i>เฉพาะภาพ</button>
         <button type="button" class="tab-btn" data-tab="draft"><i class="lg-dot" style="background:#a3e635;margin-right:4px;vertical-align:middle;"></i>ร่าง</button>
-        <button type="button" class="tab-btn" data-tab="ready"><i class="lg-dot" style="background:#22c55e;margin-right:4px;vertical-align:middle;"></i>เสร็จหน้างาน</button>
+        <button type="button" class="tab-btn" data-tab="ready"><i class="lg-dot" style="background:#22c55e;margin-right:4px;vertical-align:middle;"></i>เสร็จครบ / PC ครบ+ภาพ</button>
         <button type="button" class="tab-btn" data-tab="exported"><i class="lg-dot" style="background:#4338ca;margin-right:4px;vertical-align:middle;"></i>ส่งออกแล้ว</button>
         <button type="button" class="tab-btn" data-tab="received"><i class="lg-dot" style="background:#1e293b;margin-right:4px;vertical-align:middle;"></i>PC รับแล้ว</button>
         <button type="button" class="tab-btn" data-tab="changed"><i class="lg-dot" style="background:#991b1b;margin-right:4px;vertical-align:middle;"></i>รอส่งใหม่</button>
@@ -7401,7 +7402,7 @@
     var doneCount = 0;
     var draftCount = 0;
     var teamDoneCount = 0;
-    var pcHintCount = 0, exportedCount=0, changedCount=0, receivedCount=0, pcPartialCount=0, pcPrefillCount=0;
+    var pcHintCount = 0, exportedCount=0, changedCount=0, receivedCount=0, pcPartialCount=0, pcNeedPhotoCount=0, pcPrefillCount=0, pcAll7DoneCount=0;
     var firstTeammate = '';
     var progressCounts={todo:0,photo:0,draft:0,partial:0,ready:0};
     var isRoadListMode = !isSalesPack() && !villageListMode;
@@ -7425,14 +7426,20 @@
       var cnt = effectiveCount(u);
       var pcSt = isRoadListMode ? roadPcFieldStatus(u) : null;
       var isPcPrefill = Boolean(u.pcp && u.pcp.count > 0 && status === 'todo' && !handoff);
-      var isPcPartial = Boolean(pcSt && (pcSt.isPcPartialNeedField || pcSt.isPcAll7NeedPhoto) && status !== 'ready' && !handoff);
+      var isPcPartial = Boolean(pcSt && pcSt.isPcPartialNeedField && status !== 'ready' && !handoff);
+      var isPcNeedPhoto = Boolean(pcSt && pcSt.isPcAll7NeedPhoto && status !== 'ready' && !handoff);
+      var isPcAll7Done = Boolean(pcSt && pcSt.isPcAll7Done && status === 'todo' && !handoff);
       if (isPcPrefill) pcPrefillCount++;
       if (isPcPartial) pcPartialCount++;
-      var isPcAlreadyUpdated = Boolean(((u.pcf && u.pcf.count > 0 && u.pcf.mode === 'field_and_pc') || (pcSt && pcSt.isPcAll7Done)) && status === 'todo' && !handoff);
+      if (isPcNeedPhoto) pcNeedPhotoCount++;
+      if (isPcAll7Done) pcAll7DoneCount++;
+      var isPcAlreadyUpdated = Boolean(((u.pcf && u.pcf.count > 0 && u.pcf.mode === 'field_and_pc') || isPcAll7Done) && status === 'todo' && !handoff);
       if (currentTab !== 'none' && currentTab !== 'all' &&
           !(currentTab === status && !(currentTab === 'todo' && isPcAlreadyUpdated)) &&
+          !(currentTab === 'ready' && isPcAll7Done) &&
           !(currentTab === 'pc_prefill' && isPcPrefill) &&
           !(currentTab === 'pc_partial' && isPcPartial) &&
+          !(currentTab === 'pc_need_photo' && isPcNeedPhoto) &&
           !(currentTab === 'exported' && handoff === 'exported') &&
           !(currentTab === 'changed' && handoff === 'changed') &&
           !(currentTab === 'received' && (handoff === 'received' || isPcAlreadyUpdated))) continue;
@@ -7474,13 +7481,23 @@
     var canQueryDom = typeof document !== 'undefined' && typeof document.querySelector === 'function';
     var tabPrefillBtn = canQueryDom ? document.querySelector('#filter-tabs [data-tab="pc_prefill"]') : null;
     var tabPartialBtn = canQueryDom ? document.querySelector('#filter-tabs [data-tab="pc_partial"]') : null;
+    var tabNeedPhotoBtn = canQueryDom ? document.querySelector('#filter-tabs [data-tab="pc_need_photo"]') : null;
+    var tabReadyBtn = canQueryDom ? document.querySelector('#filter-tabs [data-tab="ready"]') : null;
     if (tabPrefillBtn) {
       tabPrefillBtn.hidden = !isRoadListMode;
-      tabPrefillBtn.innerHTML = '<i class="lg-dot" style="background:#3b82f6;margin-right:4px;vertical-align:middle;"></i>PC กรอกเบื้องต้น' + (pcPrefillCount ? ' (' + pcPrefillCount + ')' : '');
+      tabPrefillBtn.innerHTML = '<i class="lg-dot" style="background:#0ea5e9;margin-right:4px;vertical-align:middle;"></i>PC กรอกเบื้องต้น' + (pcPrefillCount ? ' (' + pcPrefillCount + ')' : '');
     }
     if (tabPartialBtn) {
       tabPartialBtn.hidden = !isRoadListMode;
-      tabPartialBtn.innerHTML = '<i class="lg-dot" style="background:#f59e0b;margin-right:4px;vertical-align:middle;"></i>PC อนุมัติบางส่วน·เหลือเก็บ' + (pcPartialCount ? ' (' + pcPartialCount + ')' : '');
+      tabPartialBtn.innerHTML = '<i class="lg-dot" style="background:#ec4899;margin-right:4px;vertical-align:middle;"></i>PC อนุมัติบางส่วน·เหลือเก็บ' + (pcPartialCount ? ' (' + pcPartialCount + ')' : '');
+    }
+    if (tabNeedPhotoBtn) {
+      tabNeedPhotoBtn.hidden = !isRoadListMode;
+      tabNeedPhotoBtn.innerHTML = '<i class="lg-dot" style="background:#9333ea;margin-right:4px;vertical-align:middle;"></i>PC ครบ 7/7·รอภาพ' + (pcNeedPhotoCount ? ' (' + pcNeedPhotoCount + ')' : '');
+    }
+    if (tabReadyBtn) {
+      var readyTotal = doneCount + pcAll7DoneCount;
+      tabReadyBtn.innerHTML = '<i class="lg-dot" style="background:#22c55e;margin-right:4px;vertical-align:middle;"></i>' + (isRoadListMode ? 'เสร็จครบ / PC ครบ+ภาพ' : 'เสร็จหน้างาน') + (readyTotal ? ' (' + readyTotal + ')' : '');
     }
     var itemWord = salesMode ? 'แปลง' : (villageListMode ? 'หมู่บ้าน' : 'หน่วย');
     var teamSummary = teamDoneCount ? (' · 👥 ' + (firstTeammate ? firstTeammate + ' · ' : '') + 'ทีมสำรวจแล้ว ' + teamDoneCount + ' ' + itemWord) : '';
@@ -7557,14 +7574,14 @@
         : (teamVisual === 'team_working' ? '#14b8a6'
         : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcAll7Done ? '#16a34a'
         : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcAll7NeedPhoto ? '#9333ea'
-        : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcPartialNeedField ? '#f59e0b'
+        : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcPartialNeedField ? '#ec4899'
         : (item.status === 'todo' && !item.handoff && pcpInfo ? '#0ea5e9' : (pcfInfo && pcfInfo.mode === 'field_and_pc' ? '#1e293b' : item.progress.stroke)))))));
       var cardBgStyle = teamVisual === 'team_done' ? ';background:#f1f5f9'
         : (teamVisual === 'team_working' ? ';background:#f0fdfa'
         : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcAll7Done ? ';background:#f0fdf4'
         : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcAll7NeedPhoto ? ';background:#faf5ff'
-        : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcPartialNeedField ? ';background:#fffbeb'
-        : (item.status === 'todo' && !item.handoff && pcpInfo ? ';background:#eff6ff' : '')))));
+        : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcPartialNeedField ? ';background:#fdf2f8'
+        : (item.status === 'todo' && !item.handoff && pcpInfo ? ';background:#f0f9ff' : '')))));
       html.push(
         '<button type="button" class="unit-item ' + cls + '" style="border-left-color:' + cardBorder + cardBgStyle + '" data-uid="' + esc(u2.id) + '">' +
         '<div class="unit-item-top"><span class="unit-code">' + esc(u2.code || (isVillageUnit(u2) ? ('BLOCK_FIX #' + (u2.village.sourceFid || '')) : u2.id)) + '</span><span>' + distHtml + phHtml + pcpHtml + pcfHtml + teamHtml + mobHtml + (item.handoff?'<span class="pill" style="background:#ede9fe;color:#4c1d95">'+esc(handoffLabel(item.handoff))+'</span> ':'') + '<span class="pill ' + pillCls + '" style="background:' + item.progress.fill + ';color:#0f172a">' + pillTxt + '</span></span></div>' +
@@ -7734,8 +7751,10 @@
       p = Object.assign({}, p, { stroke: '#16a34a', fill: 'rgba(34,197,94,.42)' });
     } else if (p.kind === 'todo' && !hState && roadPcSt && roadPcSt.isPcAll7NeedPhoto) {
       p = Object.assign({}, p, { stroke: '#9333ea', fill: 'rgba(168,85,247,.38)' });
+    } else if (p.kind === 'todo' && !hState && roadPcSt && roadPcSt.isPcPartialNeedField) {
+      p = Object.assign({}, p, { stroke: '#ec4899', fill: 'rgba(236,72,153,.32)' });
     } else if (p.kind === 'todo' && !hState && u && u.pcp && u.pcp.count > 0) {
-      p = Object.assign({}, p, { stroke: '#0284c7', fill: 'rgba(6,182,212,.36)' });
+      p = Object.assign({}, p, { stroke: '#0284c7', fill: 'rgba(14,165,233,.36)' });
     } else if (p.kind === 'todo' && !hState && u && u.pcf && u.pcf.mode === 'field_and_pc' && u.pcf.count > 0) {
       p = Object.assign({}, p, { stroke: '#1e293b', fill: 'rgba(30,41,59,.50)', lightHalo: true });
     }
