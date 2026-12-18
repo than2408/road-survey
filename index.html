@@ -418,7 +418,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v263</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v264</div>
       </nav>
     </details>
     </div>
@@ -542,10 +542,11 @@
         <div style="display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;border-top:1px dashed #e2e8f0;padding-top:4px;">
           <strong style="font-size:11px;color:#334155;">สถานะงาน (ใช้สีเดียวกัน):</strong>
           <span><i class="lg-dot" style="background:#f59e0b;border-color:#fff;"></i>กำลังเลือก</span>
-          <span><i style="display:inline-block;width:14px;height:0;border-top:3px dashed #0ea5e9;vertical-align:middle;" aria-hidden="true"></i>PC เบื้องต้น</span>
+          <span><i class="lg-dot" style="background:#06b6d4;border-color:#0284c7;"></i>PC เบื้องต้น</span>
           <span><i class="lg-dot" style="background:#a3e635;"></i>ร่าง</span>
           <span><i class="lg-dot" style="background:#ec4899;"></i>ทำบางส่วน</span>
-          <span><i class="lg-dot" style="background:#22c55e;"></i>เสร็จครบ</span>
+          <span><i class="lg-dot" style="background:#9333ea;"></i>PC ครบ 7/7 รอภาพ</span>
+          <span><i class="lg-dot" style="background:#22c55e;"></i>เสร็จครบ / PC ครบ+ภาพ</span>
         </div>
       </div>
       <details style="margin:4px 0 4px;">
@@ -3080,7 +3081,10 @@
         button.textContent='อัปขึ้น Drive แล้ว '+Object.values(receipts).filter(Boolean).length+'/'+total+' ชุด';
       }
       await markPlanComplete(activePlan);
-      button.textContent='✓ อัปครบ '+total+' ชุด ในบัญชีที่เลือกครั้งนี้';
+      var folderName = (typeof window !== 'undefined' && typeof window.resolveExportGdriveFolderName === 'function')
+        ? window.resolveExportGdriveFolderName(activePlan.branch)
+        : 'ผลสำรวจส่งกลับPC';
+      button.textContent='✓ อัปครบ '+total+' ชุด ในโฟลเดอร์ ' + folderName;
       button.disabled=false;
     }catch(e){
       button.disabled=false;button.textContent='ลองอัปทุกชุดขึ้น Drive ใหม่ (ทำต่อจากที่ค้าง)';
@@ -7351,16 +7355,24 @@
         else missingFromPrelim.push(f);
       }
     }
-    var isPcAll7Done = Boolean(pcf && pcf.count >= 7 && missingForField.length === 0);
+    var pcfPhotoCount = (pcf && pcf.photos != null && Number.isFinite(Number(pcf.photos)))
+      ? Math.max(0, Math.floor(Number(pcf.photos)))
+      : (pcf && pcf.mode === 'field_and_pc' ? 1 : 0);
+    var isPcAll7Factors = Boolean(pcf && pcf.count >= 7 && missingForField.length === 0);
+    var isPcAll7Done = Boolean(isPcAll7Factors && pcfPhotoCount > 0);
+    var isPcAll7NeedPhoto = Boolean(isPcAll7Factors && pcfPhotoCount === 0);
     var isPcPartialNeedField = Boolean(pcf && pcf.count > 0 && missingForField.length > 0);
     return {
       hasPcf: Boolean(pcf),
       hasPcp: Boolean(pcp),
+      pcfPhotoCount: pcfPhotoCount,
       approved: approved,
       prelimOnly: prelimOnly,
       missingForField: missingForField,
       missingFromPrelim: missingFromPrelim,
+      isPcAll7Factors: isPcAll7Factors,
       isPcAll7Done: isPcAll7Done,
+      isPcAll7NeedPhoto: isPcAll7NeedPhoto,
       isPcPartialNeedField: isPcPartialNeedField
     };
   }
@@ -7413,10 +7425,10 @@
       var cnt = effectiveCount(u);
       var pcSt = isRoadListMode ? roadPcFieldStatus(u) : null;
       var isPcPrefill = Boolean(u.pcp && u.pcp.count > 0 && status === 'todo' && !handoff);
-      var isPcPartial = Boolean(pcSt && pcSt.isPcPartialNeedField && status !== 'ready' && !handoff);
+      var isPcPartial = Boolean(pcSt && (pcSt.isPcPartialNeedField || pcSt.isPcAll7NeedPhoto) && status !== 'ready' && !handoff);
       if (isPcPrefill) pcPrefillCount++;
       if (isPcPartial) pcPartialCount++;
-      var isPcAlreadyUpdated = Boolean(u.pcf && u.pcf.count > 0 && u.pcf.mode === 'field_and_pc' && status === 'todo' && !handoff);
+      var isPcAlreadyUpdated = Boolean(((u.pcf && u.pcf.count > 0 && u.pcf.mode === 'field_and_pc') || (pcSt && pcSt.isPcAll7Done)) && status === 'todo' && !handoff);
       if (currentTab !== 'none' && currentTab !== 'all' &&
           !(currentTab === status && !(currentTab === 'todo' && isPcAlreadyUpdated)) &&
           !(currentTab === 'pc_prefill' && isPcPrefill) &&
@@ -7533,7 +7545,9 @@
           '<span class="pill" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b;">🎯 เหลือเก็บ: ' + esc(needLabels) + '</span>' +
           '</div>';
       } else if (cardPcSt && cardPcSt.isPcAll7Done) {
-        missingRowHtml = '<div class="unit-missing-row"><span class="pill" style="background:#dcfce7;color:#166534;">✅ PC อนุมัติครบ 7/7 ข้อแล้ว</span></div>';
+        missingRowHtml = '<div class="unit-missing-row"><span class="pill" style="background:#dcfce7;color:#166534;">✅ PC ยืนยันครบ 7/7 + มีภาพแล้ว (' + cardPcSt.pcfPhotoCount + ' ภาพ · ไม่ต้องเก็บเพิ่ม)</span></div>';
+      } else if (cardPcSt && cardPcSt.isPcAll7NeedPhoto) {
+        missingRowHtml = '<div class="unit-missing-row"><span class="pill" style="background:#dcfce7;color:#166534;">✅ PC ยืนยันครบ 7/7 ข้อ</span><span class="pill" style="background:#f3e8ff;color:#6b21a8;border:1px solid #9333ea;">📷 รอถ่ายภาพเพิ่ม (ต้องออกพื้นที่ถ่ายรูป)</span></div>';
       } else if (cardPcSt && cardPcSt.hasPcp && cardPcSt.missingFromPrelim.length > 0) {
         var blankLabels = cardPcSt.missingFromPrelim.map(function (x) { return x.short; }).join(' · ');
         missingRowHtml = '<div class="unit-missing-row"><span class="pill" style="background:#eff6ff;color:#1e40af;border:1px solid #93c5fd;">🎯 ยังว่าง (เหลือเก็บ): ' + esc(blankLabels) + '</span></div>';
@@ -7541,12 +7555,16 @@
       var cardBorder = teamVisual === 'team_pc_hint' ? '#a16207'
         : (teamVisual === 'team_done' ? '#0d9488'
         : (teamVisual === 'team_working' ? '#14b8a6'
+        : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcAll7Done ? '#16a34a'
+        : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcAll7NeedPhoto ? '#9333ea'
         : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcPartialNeedField ? '#f59e0b'
-        : (item.status === 'todo' && !item.handoff && pcpInfo ? '#0ea5e9' : (pcfInfo && pcfInfo.mode === 'field_and_pc' ? '#1e293b' : item.progress.stroke)))));
+        : (item.status === 'todo' && !item.handoff && pcpInfo ? '#0ea5e9' : (pcfInfo && pcfInfo.mode === 'field_and_pc' ? '#1e293b' : item.progress.stroke)))))));
       var cardBgStyle = teamVisual === 'team_done' ? ';background:#f1f5f9'
         : (teamVisual === 'team_working' ? ';background:#f0fdfa'
+        : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcAll7Done ? ';background:#f0fdf4'
+        : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcAll7NeedPhoto ? ';background:#faf5ff'
         : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcPartialNeedField ? ';background:#fffbeb'
-        : (item.status === 'todo' && !item.handoff && pcpInfo ? ';background:#eff6ff' : '')));
+        : (item.status === 'todo' && !item.handoff && pcpInfo ? ';background:#eff6ff' : '')))));
       html.push(
         '<button type="button" class="unit-item ' + cls + '" style="border-left-color:' + cardBorder + cardBgStyle + '" data-uid="' + esc(u2.id) + '">' +
         '<div class="unit-item-top"><span class="unit-code">' + esc(u2.code || (isVillageUnit(u2) ? ('BLOCK_FIX #' + (u2.village.sourceFid || '')) : u2.id)) + '</span><span>' + distHtml + phHtml + pcpHtml + pcfHtml + teamHtml + mobHtml + (item.handoff?'<span class="pill" style="background:#ede9fe;color:#4c1d95">'+esc(handoffLabel(item.handoff))+'</span> ':'') + '<span class="pill ' + pillCls + '" style="background:' + item.progress.fill + ';color:#0f172a">' + pillTxt + '</span></span></div>' +
@@ -7702,17 +7720,22 @@
   }
   function cachedUnitProgress(u,saved,photos) {
     var tState = teamVisualState(u), hState=handoffState(u);
-    var pcfKey = (u && u.pcf && u.pcf.count > 0) ? (u.pcf.mode + ':' + u.pcf.count) : '';
+    var pcfKey = (u && u.pcf && u.pcf.count > 0) ? (u.pcf.mode + ':' + u.pcf.count + ':' + (u.pcf.photos != null ? u.pcf.photos : '')) : '';
     var pcpKey = (u && u.pcp && u.pcp.count > 0) ? String(u.pcp.count) : '';
     var c=progressCache.get(u);if(c && c.saved===saved && c.photos===photos && c.tState===tState && c.hState===hState && c.pcfKey===pcfKey && c.pcpKey===pcpKey)return c.progress;
     var p=unitProgress(u,saved,photos);
+    var roadPcSt = (u && !isSalesPack() && !isVillageUnit(u) && u.pcf && u.pcf.count > 0) ? roadPcFieldStatus(u) : null;
     if (p.kind === 'todo' && tState) {
       p = Object.assign({}, p, tState === 'team_done'
         ? { stroke: '#94a3b8', fill: 'rgba(100,116,139,.42)' }
         : tState === 'team_pc_hint' ? { stroke: '#a16207', fill: 'rgba(161,98,7,.30)' }
         : { stroke: '#0d9488', fill: 'rgba(13,148,136,.30)' });
+    } else if (p.kind === 'todo' && !hState && roadPcSt && roadPcSt.isPcAll7Done) {
+      p = Object.assign({}, p, { stroke: '#16a34a', fill: 'rgba(34,197,94,.42)' });
+    } else if (p.kind === 'todo' && !hState && roadPcSt && roadPcSt.isPcAll7NeedPhoto) {
+      p = Object.assign({}, p, { stroke: '#9333ea', fill: 'rgba(168,85,247,.38)' });
     } else if (p.kind === 'todo' && !hState && u && u.pcp && u.pcp.count > 0) {
-      p = Object.assign({}, p, { stroke: '#0ea5e9', fill: 'rgba(14,165,233,.26)', dashed: true });
+      p = Object.assign({}, p, { stroke: '#0284c7', fill: 'rgba(6,182,212,.36)' });
     } else if (p.kind === 'todo' && !hState && u && u.pcf && u.pcf.mode === 'field_and_pc' && u.pcf.count > 0) {
       p = Object.assign({}, p, { stroke: '#1e293b', fill: 'rgba(30,41,59,.50)', lightHalo: true });
     }
@@ -8586,7 +8609,11 @@
         );
       } else if (formPcSt && formPcSt.isPcAll7Done) {
         bannerSections.push(
-          '<div style="padding:7px 9px;border-radius:8px;background:#dcfce7;border:1px solid #22c55e;color:#166534;font-weight:700;">✅ หน่วยนี้ PC อนุมัติครบ 7/7 ข้อแล้ว (หากหน้างานจริงเปลี่ยนไป สามารถกรอก/ถ่ายภาพส่งกลับให้ PC ตรวจได้)</div>'
+          '<div style="padding:7px 9px;border-radius:8px;background:#dcfce7;border:1px solid #22c55e;color:#166534;font-weight:700;">✅ หน่วยนี้ PC ยืนยันครบ 7/7 ข้อ และมีภาพถ่ายแล้ว (' + formPcSt.pcfPhotoCount + ' ภาพ) — ไม่ต้องเก็บเพิ่ม (หากหน้างานจริงเปลี่ยนไป สามารถแก้ไข/ถ่ายภาพส่งกลับให้ PC ตรวจได้)</div>'
+        );
+      } else if (formPcSt && formPcSt.isPcAll7NeedPhoto) {
+        bannerSections.push(
+          '<div style="padding:7px 9px;border-radius:8px;background:#f3e8ff;border:1.5px solid #9333ea;color:#6b21a8;font-weight:700;">📷 หน่วยนี้ PC ยืนยันปัจจัยครบ 7/7 ข้อแล้ว แต่ยังไม่มีภาพถ่าย — กรุณาออกพื้นที่ถ่ายภาพหน่วยที่ดินแล้วกดบันทึก</div>'
         );
       } else if (formPcSt && formPcSt.hasPcp && formPcSt.missingFromPrelim.length > 0) {
         var blankList = formPcSt.missingFromPrelim.map(function (x) { return x.short; });
@@ -11747,7 +11774,7 @@
   }
   async function ensureGdriveFolder(name, parentId, expectedAccount, allowCachedScope) {
     var cacheKey = (expectedAccount || gdriveAccountId) + '/' + (parentId || 'root') + '/' + name;
-    var critical = !parentId || /^[0-9]{8}$/.test(name) || name === 'exports' || name === 'ผลสำรวจส่งกลับPC' || name === 'devices' || name === 'สำรองข้อมูล' || name === 'สำรองข้อมูลมือถือ_ห้ามลบ';
+    var critical = !parentId || /^[0-9]{8}$/.test(name) || name === 'exports' || name === 'ผลสำรวจส่งกลับPC' || String(name || '').indexOf('ผลสำรวจส่งกลับPC_') === 0 || name === 'devices' || name === 'สำรองข้อมูล' || name === 'สำรองข้อมูลมือถือ_ห้ามลบ';
     var cached = gdriveFolderCache[cacheKey];
     if (cached && (!critical || (allowCachedScope && Date.now()-cached.checkedAt < 30000))) return cached.id;
     var escapedName = String(name).split(String.fromCharCode(92)).join(String.fromCharCode(92,92)).split("'").join(String.fromCharCode(92,39));
@@ -13137,7 +13164,12 @@
     }
     var root=await findFolder('RoadSurvey_Backup','root');
     var br=root&&await findFolder(String(branch),root);
-    var parent=br&&(await findFolder('ผลสำรวจส่งกลับPC',br)||await findFolder('exports',br));
+    var preferredFolder = (item.appProperties && item.appProperties.exportFolder) || (typeof resolveExportGdriveFolderName === 'function' ? resolveExportGdriveFolderName(branch, options) : 'ผลสำรวจส่งกลับPC');
+    var parent=br&&(
+      (preferredFolder && preferredFolder !== 'ผลสำรวจส่งกลับPC' ? await findFolder(preferredFolder,br) : '') ||
+      await findFolder('ผลสำรวจส่งกลับPC',br) ||
+      await findFolder('exports',br)
+    );
     if(!parent||!Array.isArray(item.parents)||!item.parents.includes(parent))return false;
     if(item.sha256Checksum)return item.sha256Checksum===saved.sha;
     // A custom appProperty can survive replacement; when Drive omits its own
@@ -13145,6 +13177,34 @@
     var media=await gdriveFetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(fileId)+'?alt=media',undefined,account);
     var blob=await media.blob();
     return blob.size===Number(item.size)&&await fieldBundleTools.sha(blob)===saved.sha;
+  }
+  function sanitizeDriveFolderPart(text, maxLen) {
+    return String(text || '').trim()
+      .replace(/[\\\/:*?"<>|'\r\n\t]+/g, ' ')
+      .replace(/\s+/g, '_')
+      .slice(0, maxLen || 40)
+      .replace(/^_+|_+$/g, '');
+  }
+  function isHelperExportScope(branch) {
+    if (typeof teamConfig !== 'undefined' && teamConfig && teamConfig.version === 2 && String(teamConfig.branch || '') === String(branch || '')) {
+      if (teamConfig.role === 'helper') return true;
+      if (teamConfig.role === 'owner') return false;
+    }
+    try {
+      return Boolean(branch && typeof localStorage !== 'undefined' && localStorage.getItem('road_mobile_helper_branch_v1_' + String(branch)) === '1');
+    } catch (e) { return false; }
+  }
+  function resolveExportGdriveFolderName(branch, options) {
+    var opts = options || {};
+    var explicitFolder = String(opts.folderName || '').trim();
+    if (explicitFolder) return explicitFolder;
+    var isHelper = typeof opts.isHelper === 'boolean' ? opts.isHelper : isHelperExportScope(branch);
+    if (!isHelper) return 'ผลสำรวจส่งกลับPC';
+    var revRaw = String(opts.reviewer || (typeof $ === 'function' && $('in-reviewer') ? $('in-reviewer').value : '') || '').trim();
+    if (!revRaw && typeof teamConfig !== 'undefined' && teamConfig && teamConfig.label) revRaw = String(teamConfig.label).trim();
+    var revSafe = sanitizeDriveFolderPart(revRaw, 36) || 'ไม่ระบุชื่อ';
+    var brSafe = sanitizeDriveFolderPart(branch, 20) || 'ไม่ระบุสาขา';
+    return 'ผลสำรวจส่งกลับPC_ช่วยสาขา_' + brSafe + '_' + revSafe;
   }
   async function uploadExportZipFile(blob, filename, options) {
     if (!blob || !blob.size || !filename) throw new Error('ไม่พบไฟล์ ZIP');
@@ -13185,9 +13245,10 @@
     }
     var rootId = await ensureGdriveFolder('RoadSurvey_Backup', null, account);
     var branchId = await ensureGdriveFolder(String(branch), rootId, account);
-    var exportsId = await ensureGdriveFolder('ผลสำรวจส่งกลับPC', branchId, account);
+    var exportsFolderName = typeof resolveExportGdriveFolderName === 'function' ? resolveExportGdriveFolderName(branch, options) : 'ผลสำรวจส่งกลับPC';
+    var exportsId = await ensureGdriveFolder(exportsFolderName, branchId, account);
     var metadata = { id: reserved.id, name: filename, parents: [exportsId], appProperties: {
-      surveyExport: 'field-results', branch: String(branch), zipSha256: sha
+      surveyExport: 'field-results', branch: String(branch), zipSha256: sha, exportFolder: exportsFolderName
     } };
     var RESUMABLE_THRESHOLD = 2 * 1024 * 1024;
     var CHUNK_BYTES = 2 * 1024 * 1024; // 8 * 256 KiB (exact multiple required by Drive resumable API)
@@ -13380,6 +13441,7 @@
     };
     window.uploadExportZipToGdrive = uploadExportZipFile;
     window.verifyExportZipOnGdrive = verifyExportZipOnGdrive;
+    window.resolveExportGdriveFolderName = resolveExportGdriveFolderName;
   }
   function chooseDriveRestoreItem(title,entries,label) {
     if(!entries.length)return Promise.reject(Error('ไม่พบชุดสำรองใน Google Drive นี้'));
@@ -15648,6 +15710,7 @@
         var msg = 'สลับชุดงานไปสาขา ' + selected.branch + ' (โหมดผู้ช่วย) ใช่หรือไม่?\n\nข้อมูลสำรวจ ภาพถ่าย และตั้งค่าทีมของสาขาเดิมจะถูกเก็บแยกไว้ในเครื่องครบถ้วน ไม่ถูกลบและไม่ปะปน';
         if (!window.confirm(msg)) return;
         await replaceImportedPacks(selected, other, true);
+        try { if (selected && selected.branch) localStorage.setItem('road_mobile_helper_branch_v1_' + String(selected.branch), '1'); } catch (e) {}
         refreshPhotoCounts(function () { renderList(); });
         alert('สลับชุดงานไปสาขา ' + selected.branch + ' แล้ว (ข้อมูลสาขาเดิมในเครื่องยังอยู่ครบ)');
       } catch (e) {
@@ -15683,6 +15746,7 @@
         ownerDevice: getDeviceId(), ownerReviewer: revName
       }, false);
       saveTeamConfigForPack(pack, next);
+      try { if (pack && pack.branch) localStorage.removeItem('road_mobile_helper_branch_v1_' + String(pack.branch)); } catch (e) {}
       $('team-invite').value = '';
       applyTeamConfig();
       if ($('team-create-status')) $('team-create-status').textContent = 'สร้างทีมแล้ว · ใส่ชื่อผู้ช่วยด้านล่าง แล้วกดสร้างรหัสเชิญผู้ช่วย';
