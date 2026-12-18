@@ -418,7 +418,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v260</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v261</div>
       </nav>
     </details>
     </div>
@@ -7504,7 +7504,9 @@
       var liveTeamText = teamLabel(u2);
       var teamHtml = liveTeamText ? '<span class="pill" style="background:#ccfbf1;color:#115e59;">👥 ' + esc(liveTeamText) + '</span> ' : (tp ? '<span class="pill" style="background:#fef3c7;color:#854d0e;">PC มีข้อมูล (ยังไม่ยืนยันเสร็จงาน) · ' + esc((tp.reviewers && tp.reviewers[0]) || 'ไม่ระบุผู้สำรวจ') + '</span> ' : '');
       var metaLine = salesMode && u2.sales
-        ? ('วันจด ' + (u2.sales.regDate || '—') + (u2.sales.regAmtPWah != null ? (' · ' + Number(u2.sales.regAmtPWah).toLocaleString('th-TH') + ' บ./ตร.ว.') : ''))
+        ? ('วันจด ' + (u2.sales.regDate || '—') +
+          (u2.sales.regAmtPWah != null ? (' · ทบ. ' + Number(u2.sales.regAmtPWah).toLocaleString('th-TH') + ' บ./ตร.ว.') : '') +
+          (u2.sales.verifyAmtPWah != null ? (' · ทส. ' + Number(u2.sales.verifyAmtPWah).toLocaleString('th-TH') + ' บ./ตร.ว.') : ''))
         : (isVillageUnit(u2)
           ? ('หมู่บ้านจัดสรร (BLOCK_FIX · 14 ปัจจัย) · ถนนภายใน ' + (u2.village.internalRoads || 0) + ' · รอตรวจ ' + (u2.village.pendingRoads || 0))
           : ('แนวเขตรุ่น ' + u2.gv));
@@ -8448,7 +8450,10 @@
         '📍 ต.' + (sInfo.tumbon || '—') + ' อ.' + (sInfo.amphur || '—'),
         '📄 โฉนดเลขที่: ' + (sInfo.chanodNo || '—') + ' · หน้าสำรวจ: ' + (sInfo.surveyNo || '—'),
         '📐 เนื้อที่: ' + areaText + ' · วันจดทะเบียน: ' + (sInfo.regDate || '—'),
-        '💰 ราคาจดทะเบียน: ' + fmtNum(sInfo.regAmt) + ' บาท · ต่อตร.ว.: ' + fmtNum(sInfo.regAmtPWah) + ' บาท/ตร.ว.',
+        '💰 ราคาจดทะเบียน (ทบ.): ' + fmtNum(sInfo.regAmt) + ' บาท · ต่อตร.ว.: ' + fmtNum(sInfo.regAmtPWah) + ' บาท/ตร.ว.',
+        ...((sInfo.verifyAmt != null || sInfo.verifyAmtPWah != null)
+          ? ['🔎 ราคาสอบทาน (ทส.): ' + fmtNum(sInfo.verifyAmt) + ' บาท · ต่อตร.ว.: ' + fmtNum(sInfo.verifyAmtPWah) + ' บาท/ตร.ว.']
+          : []),
         '🏠 สิ่งปลูกสร้าง: ' + (sInfo.constrCode || sInfo.constrCodeTrd || 'ไม่มี/ไม่ระบุ') +
           (sInfo.constrYear ? (' (ปี ' + sInfo.constrYear + ')') : '') +
           (sInfo.areaConstr ? (' · พื้นที่ ' + fmtNum(sInfo.areaConstr) + ' ตร.ม.') : '') +
