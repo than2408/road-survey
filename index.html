@@ -422,7 +422,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v271</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v272</div>
       </nav>
     </details>
     </div>
@@ -6913,19 +6913,24 @@
   }
   function unitProgress(u, saved, photos) {
     var rec=surveyMatchesUnit(saved,u)?saved:null, isVil=isVillageUnit(u), count=0, total=u.sales?2:(isVil?14:7);
+    var roadFilled6=0;
     if(rec) {
       if(u.sales){if(rec.landCondition)count++;if(rec.constrStatus)count++;}
       else {
-        ['f1','f2','f3','f6','f7'].forEach(function(k){if(rec[k])count++;});
-        ['f4','f5'].forEach(function(k){if(rec[k]!=='' && rec[k]!=null && Number.isFinite(Number(rec[k])))count++;});
+        ['f1','f2','f3','f6'].forEach(function(k){if(rec[k]){count++;roadFilled6++;}});
+        ['f4','f5'].forEach(function(k){if(rec[k]!=='' && rec[k]!=null && Number.isFinite(Number(rec[k]))){count++;roadFilled6++;}});
+        if(rec.f7)count++;
+        else if(!isVil && roadFilled6===6)count++; // Factor 7 is auto-approved by central system (read-only on mobile)
         if(isVil) count += countVillageSpecificFilled(rec.villageFactors);
       }
     }
+    var hasAnyPhoto = (photos||0) > 0 || Boolean(!u.sales && !isVil && u && u.pcf && Number(u.pcf.photos || 0) > 0);
+    var roadCompleteWithPhoto = !u.sales && !isVil ? (roadFilled6 === 6 && hasAnyPhoto) : (count === total);
     var other=Boolean(rec && (rec.note || (u.sales && rec.marketPricePWah!=='' && rec.marketPricePWah!=null) || (isVil && hasAnyVillageSpecificInput(rec.villageFactors))));
-    var kind= count===0 && !other ? (photos>0?'photo':'todo') : (rec && rec.surveyStatus==='ready' ? (count===total?'ready':'partial') : 'draft');
+    var kind= count===0 && !other ? (photos>0?'photo':'todo') : (rec && rec.surveyStatus==='ready' ? (roadCompleteWithPhoto?'ready':'partial') : 'draft');
     var colors={todo:u.sales?'#ef4444':(isVil?'#f97316':'#facc15'),photo:'#06b6d4',draft:'#f59e0b',partial:'#ec4899',ready:'#22c55e'};
-    var fills={todo:u.sales?'rgba(239,68,68,.26)':(isVil?'rgba(249,115,22,.24)':'rgba(250,204,21,.12)'),photo:'rgba(6,182,212,.22)',draft:'rgba(245,158,11,.28)',partial:'rgba(236,72,153,.22)',ready:'rgba(34,197,94,.26)'};
-    var label=kind==='todo'?'ยังไม่เริ่ม':kind==='photo'?'มีเฉพาะภาพ':kind==='draft'?'ร่าง':kind==='partial'?'เสร็จหน้างาน · ข้อมูลบางส่วน':'เสร็จครบ';
+    var fills={todo:u.sales?'rgba(239,68,68,.26)':(isVil?'rgba(249,115,22,.24)':'rgba(250,204,21,.12)'),photo:'rgba(6,182,212,.22)',draft:'rgba(245,158,11,.28)',partial:'rgba(236,72,153,.24)',ready:'rgba(34,197,94,.36)'};
+    var label=kind==='todo'?'ยังไม่เริ่ม':kind==='photo'?'มีเฉพาะภาพ':kind==='draft'?'ร่าง':kind==='partial'?(!u.sales && !isVil && roadFilled6===6 && !hasAnyPhoto?'เสร็จหน้างาน · ยังไม่มีภาพถ่าย':'เสร็จหน้างาน · ข้อมูลบางส่วน'):'เสร็จครบ';
     return {kind:kind,group:kind==='partial'?'ready':kind,label:label,stroke:colors[kind],fill:fills[kind],count:count,total:total,photos:photos||0};
   }
   function updateFormProgress(u) {
