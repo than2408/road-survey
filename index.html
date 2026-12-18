@@ -422,7 +422,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v269</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v270</div>
       </nav>
     </details>
     </div>
@@ -2004,9 +2004,18 @@
     }
     return {matched:matched,skipped:skipped};
   }
+  var capacityCache = { free: null, at: 0 };
   async function capacity(required=0){
     if(!navigator.storage || !navigator.storage.estimate)return null;
+    var now = Date.now();
+    // Reuse a recent storage estimate only when generous headroom (>= 64 MiB) remains;
+    // always re-probe live when space is tight or cache is older than 30s.
+    if (required > 0 && capacityCache.free !== null && (now - capacityCache.at) < 30000 && capacityCache.free >= 64 * 1048576 && (capacityCache.free - required) >= 16 * 1048576) {
+      capacityCache.free = Math.max(0, capacityCache.free - required);
+      return capacityCache.free;
+    }
     try{var e=await navigator.storage.estimate();if(!Number.isFinite(e.quota)||e.quota<=0||!Number.isFinite(e.usage))return null;var free=Math.max(0,e.quota-e.usage);
+      capacityCache = { free: Math.max(0, free - (required > 0 ? required : 0)), at: Date.now() };
       if(required && free<required+5*1048576)throw Error('พื้นที่เก็บเว็บเหลือประมาณ '+(free/1048576).toFixed(1)+' MB ไม่พอเก็บภาพนี้พร้อมพื้นที่เผื่อ กรุณาส่งออกและตรวจรับก่อนล้างข้อมูล');return free;
     }catch(e){if(e.message && e.message.indexOf('พื้นที่เก็บเว็บ')===0)throw e;return null;}
   }
@@ -10561,7 +10570,7 @@
       var captureSession = aerialSession;
       var downloadCopy = $('aerial-save-dl') && $('aerial-save-dl').checked;
       capBtn.disabled = true;
-      capBtn.textContent = 'กำลังรอแผนที่และบันทึกภาพ…';
+      capBtn.textContent = 'กำลังบันทึกภาพ…';
       var wasInteracting = mapInteracting;
       mapInteracting = false;
       // RULE: aerial evidence photos must always include the Google basemap.
@@ -10569,7 +10578,7 @@
         var cw = canvas.clientWidth || window.innerWidth || 360;
         var ch = canvas.clientHeight || window.innerHeight || 640;
         var targetDpr = Math.min(2, Math.max(1.5, window.devicePixelRatio || 1.5));
-        if (!aerialMapComplete || wasInteracting || canvas.width !== Math.round(cw * targetDpr) || canvas.height !== Math.round(ch * targetDpr)) {
+        if (!aerialMapComplete || wasInteracting || Math.abs(canvas.width - Math.round(cw * targetDpr)) > 2 || Math.abs(canvas.height - Math.round(ch * targetDpr)) > 2) {
           renderAerialNow(false);
         }
         if (!aerialMapComplete) {
@@ -10583,7 +10592,7 @@
             var tc = document.createElement('canvas');
             tc.width = tw; tc.height = th;
             tc.getContext('2d').drawImage(canvas, 0, 0, tw, th);
-            tc.toBlob(function (tb) { resolveThumb(tb || null); }, 'image/jpeg', 0.72);
+            tc.toBlob(function (tb) { tc.width = 0; tc.height = 0; resolveThumb(tb || null); }, 'image/jpeg', 0.72);
           } catch (e) { resolveThumb(null); }
         });
         canvas.toBlob(function (blob) {
@@ -10616,7 +10625,7 @@
               } catch (e) {}
             }
             if ($('aerial-toast')) { $('aerial-toast').textContent = '✓ บันทึกแล้ว: ' + rec.filename; $('aerial-toast').hidden = false; }
-            setTimeout(function () { if (aerialSession === captureSession) closeAerialModal(); }, 180);
+            setTimeout(function () { if (aerialSession === captureSession) closeAerialModal(); }, 120);
           }).catch(function (err) {
             capBtn.disabled = false; capBtn.textContent = AERIAL_CAPTURE_LABEL;
             alert('บันทึกภาพทางอากาศไม่สำเร็จ: ' + err.message);
