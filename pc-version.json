@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V219",
-  "pcBuild": 219,
-  "mobileVersion": "v268",
+  "pcVersion": "V220",
+  "pcBuild": 220,
+  "mobileVersion": "v269",
   "releasedAt": "2026-12-18",
-  "notes": "v268: ปิด AUD-20-01..05 ครบ (unverified receipt gate, ซ่อมภาพ PC หายเมื่ออัปซ้ำ, sanitizer ชื่อโฟลเดอร์, สถานะหน่วยม่วงหลังถ่ายภาพบนมือถือ, อัปเดตเนื้อหาคู่มือ V268) + Master Color System ไม่ชนกัน + UX ทีม/นำเข้า PC",
+  "notes": "v269: ปิด AUD-20-02 (ซ่อมไฟล์เสียขนาดเท่าเดิมผ่าน journal), AUD-20-05 (PDF 6/6 หน้าพอดี), AUD-21-01..05 (เช็กขนาดภาพ PC >44MB, Drive helper >50 โฟลเดอร์, สีแหล่งน้ำ/ปุ่มครบ 100%, แท็บมือถือ 2 แถว, ไม่ทับสถานะเมื่อสลับหน่วย)",
   "downloadUrl": ""
 }
 

@@ -55,7 +55,11 @@
   .unit-code { font-weight: 800; color: #0f766e; font-size: 13.5px; }
   .unit-name { font-weight: 700; color: #0f172a; font-size: 15px; margin-top: 3px; line-height: 1.35; }
   .unit-meta { font-size: 12px; color: #64748b; margin-top: 4px; }
-  .filter-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 4px; margin-top: 9px; }
+  .filter-tabs { display: flex; flex-direction: column; gap: 5px; padding: 2px 0 4px; margin-top: 9px; }
+  .filter-tabs-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+  .filter-tabs-row--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .filter-tabs-row .tab-btn { min-width: 0; min-height: 44px; padding: 4px 2px; border-radius: 10px; font-size: 10.5px; line-height: 1.15; white-space: normal; word-break: break-word; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-align: center; }
+  .filter-tabs-row .tab-btn .lg-dot { margin: 0 !important; flex-shrink: 0; }
   #btn-clear-mobile { margin-top: 10px; }
   .list-kind-tabs { display: flex; gap: 4px; margin-bottom: 10px; padding: 4px; border-radius: 13px; background: #eaf1ee; }
   .list-kind-tabs .tab-btn { flex: 1; text-align: center; min-height: 44px; padding: 6px 8px; font-size: 13px; border-radius: 10px; border: 0; background: transparent; color: #335048; }
@@ -418,7 +422,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v268</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v269</div>
       </nav>
     </details>
     </div>
@@ -516,8 +520,8 @@
         <label><input type="checkbox" id="layer-disc-villages"> <span style="display:inline-block;flex-shrink:0;width:9px;height:9px;border-radius:99px;background:#7e22ce;border:1.5px solid #fff;box-shadow:0 0 0 1px #94a3b8;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านใหม่</label>
         <label><input type="checkbox" id="layer-disc-roads"> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:3px solid #0284c7;vertical-align:middle" aria-hidden="true"></span> ถนนตัดใหม่</label>
         <label id="layer-grid-wrap" hidden><input type="checkbox" id="layer-grid" checked> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:1.5px solid #94a3b8;vertical-align:middle" aria-hidden="true"></span> ระวาง</label>
-        <label id="layer-ex-a-wrap" hidden><input type="checkbox" id="layer-ex-a"> <span style="display:inline-block;flex-shrink:0;width:11px;border-top:2px dashed #fb923c;vertical-align:middle" aria-hidden="true"></span> ซอยทาง</label>
-        <label id="layer-ex-w-wrap" hidden><input type="checkbox" id="layer-ex-w"> <span style="display:inline-block;flex-shrink:0;width:11px;border-top:2px dashed #38bdf8;vertical-align:middle" aria-hidden="true"></span> แหล่งน้ำ</label>
+        <label id="layer-ex-a-wrap" hidden><input type="checkbox" id="layer-ex-a"> <span style="display:inline-block;flex-shrink:0;width:11px;border-top:2px dashed #ea580c;vertical-align:middle" aria-hidden="true"></span> ซอยทาง</label>
+        <label id="layer-ex-w-wrap" hidden><input type="checkbox" id="layer-ex-w"> <span style="display:inline-block;flex-shrink:0;width:11px;border-top:2px dashed #94a3b8;vertical-align:middle" aria-hidden="true"></span> แหล่งน้ำ</label>
         <label id="layer-ex-o-wrap" hidden><input type="checkbox" id="layer-ex-o"> <span style="display:inline-block;flex-shrink:0;width:11px;border-top:2px dashed #94a3b8;vertical-align:middle" aria-hidden="true"></span> ยกเว้นอื่น</label>
         <label><input type="checkbox" id="layer-gps" checked> <span style="display:inline-block;flex-shrink:0;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff;box-shadow:0 0 0 1px #94a3b8;vertical-align:middle" aria-hidden="true"></span> GPS ฉัน</label>
         <div class="map-layer-actions">
@@ -601,18 +605,21 @@
         <input id="q-search" type="search" placeholder="ค้นหารหัสหน่วย หรือชื่อถนน…" autocomplete="off" />
       </div>
       <div class="filter-tabs" id="filter-tabs">
-        <button type="button" class="tab-btn" data-tab="all">ทั้งหมด</button>
-        <button type="button" class="tab-btn" data-tab="todo"><i class="lg-dot" style="background:#facc15;margin-right:4px;vertical-align:middle;"></i>ยังไม่สำรวจ</button>
-        <button type="button" class="tab-btn" data-tab="pc_prefill"><i class="lg-dot" style="background:#0ea5e9;margin-right:4px;vertical-align:middle;"></i>PC กรอกเบื้องต้น</button>
-        <button type="button" class="tab-btn" data-tab="pc_partial"><i class="lg-dot" style="background:#ec4899;margin-right:4px;vertical-align:middle;"></i>PC อนุมัติบางส่วน·เหลือเก็บ</button>
-        <button type="button" class="tab-btn" data-tab="pc_need_photo"><i class="lg-dot" style="background:#9333ea;margin-right:4px;vertical-align:middle;"></i>PC ครบ 7/7·รอภาพ</button>
-        <button type="button" class="tab-btn" data-tab="ready"><i class="lg-dot" style="background:#22c55e;margin-right:4px;vertical-align:middle;"></i>เสร็จครบ / PC ครบ+ภาพ</button>
-        <span style="flex-basis:100%;height:0;border-top:1px dashed #e2e8f0;margin:2px 0;" aria-hidden="true"></span>
-        <button type="button" class="tab-btn" data-tab="photo"><i class="lg-dot" style="background:#06b6d4;margin-right:4px;vertical-align:middle;"></i>เฉพาะภาพ</button>
-        <button type="button" class="tab-btn" data-tab="draft"><i class="lg-dot" style="background:#f59e0b;margin-right:4px;vertical-align:middle;"></i>ร่าง</button>
-        <button type="button" class="tab-btn" data-tab="exported"><i class="lg-dot" style="background:#2563eb;margin-right:4px;vertical-align:middle;"></i>ส่งออกแล้ว</button>
-        <button type="button" class="tab-btn" data-tab="received"><i class="lg-dot" style="background:#1e293b;margin-right:4px;vertical-align:middle;"></i>PC รับแล้ว</button>
-        <button type="button" class="tab-btn" data-tab="changed"><i class="lg-dot" style="background:#991b1b;margin-right:4px;vertical-align:middle;"></i>รอส่งใหม่</button>
+        <div class="filter-tabs-row">
+          <button type="button" class="tab-btn" data-tab="all">ทั้งหมด</button>
+          <button type="button" class="tab-btn" data-tab="todo"><i class="lg-dot" style="background:#facc15;"></i>ยังไม่สำรวจ</button>
+          <button type="button" class="tab-btn" data-tab="pc_prefill"><i class="lg-dot" style="background:#0ea5e9;"></i>PC เบื้องต้น</button>
+          <button type="button" class="tab-btn" data-tab="pc_partial"><i class="lg-dot" style="background:#ec4899;"></i>PC บางส่วน</button>
+          <button type="button" class="tab-btn" data-tab="pc_need_photo"><i class="lg-dot" style="background:#9333ea;"></i>PC รอภาพ</button>
+          <button type="button" class="tab-btn" data-tab="ready"><i class="lg-dot" style="background:#22c55e;"></i>เสร็จครบ</button>
+        </div>
+        <div class="filter-tabs-row filter-tabs-row--5" style="border-top:1px dashed #e2e8f0;padding-top:5px;">
+          <button type="button" class="tab-btn" data-tab="photo"><i class="lg-dot" style="background:#06b6d4;"></i>เฉพาะภาพ</button>
+          <button type="button" class="tab-btn" data-tab="draft"><i class="lg-dot" style="background:#f59e0b;"></i>ร่าง</button>
+          <button type="button" class="tab-btn" data-tab="exported"><i class="lg-dot" style="background:#2563eb;"></i>ส่งออกแล้ว</button>
+          <button type="button" class="tab-btn" data-tab="received"><i class="lg-dot" style="background:#1e293b;"></i>PC รับแล้ว</button>
+          <button type="button" class="tab-btn" data-tab="changed"><i class="lg-dot" style="background:#991b1b;"></i>รอส่งใหม่</button>
+        </div>
       </div>
       <div class="muted" id="progress-text" style="margin-top:8px;"></div>
     </div>
@@ -650,8 +657,8 @@
         <label id="mini-layer-villages-wrap" hidden><input type="checkbox" id="mini-layer-villages" checked> <span style="display:inline-block;width:10px;border-top:3px solid #a855f7;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
         <label><input type="checkbox" id="mini-layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #ef4444;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
         <label id="mini-layer-grid-wrap" hidden><input type="checkbox" id="mini-layer-grid" checked> <span style="display:inline-block;width:10px;border-top:1.5px solid #94a3b8;vertical-align:middle" aria-hidden="true"></span> ระวาง</label>
-        <label id="mini-layer-ex-a-wrap" hidden><input type="checkbox" id="mini-layer-ex-a"> <span style="display:inline-block;width:11px;border-top:2px dashed #fb923c;vertical-align:middle" aria-hidden="true"></span> ซอยทาง</label>
-        <label id="mini-layer-ex-w-wrap" hidden><input type="checkbox" id="mini-layer-ex-w"> <span style="display:inline-block;width:11px;border-top:2px dashed #38bdf8;vertical-align:middle" aria-hidden="true"></span> แหล่งน้ำ</label>
+        <label id="mini-layer-ex-a-wrap" hidden><input type="checkbox" id="mini-layer-ex-a"> <span style="display:inline-block;width:11px;border-top:2px dashed #ea580c;vertical-align:middle" aria-hidden="true"></span> ซอยทาง</label>
+        <label id="mini-layer-ex-w-wrap" hidden><input type="checkbox" id="mini-layer-ex-w"> <span style="display:inline-block;width:11px;border-top:2px dashed #94a3b8;vertical-align:middle" aria-hidden="true"></span> แหล่งน้ำ</label>
         <label id="mini-layer-ex-o-wrap" hidden><input type="checkbox" id="mini-layer-ex-o"> <span style="display:inline-block;width:11px;border-top:2px dashed #94a3b8;vertical-align:middle" aria-hidden="true"></span> ยกเว้นอื่น</label>
         <label><input type="checkbox" id="mini-layer-gps" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff;box-shadow:0 0 0 1px #94a3b8;vertical-align:middle" aria-hidden="true"></span> GPS ฉัน</label>
       </fieldset>
@@ -1041,8 +1048,8 @@
       <label id="aerial-layer-villages-wrap" hidden><input type="checkbox" id="aerial-layer-villages" checked> <span style="display:inline-block;width:12px;border-top:3px solid #a855f7" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
       <label><input type="checkbox" id="aerial-layer-sales" checked> <span style="display:inline-block;width:12px;border-top:3px solid #ef4444" aria-hidden="true"></span> แปลงซื้อขาย</label>
       <label id="aerial-layer-grid-wrap" hidden><input type="checkbox" id="aerial-layer-grid" checked> <span style="display:inline-block;width:12px;border-top:1.5px solid #cbd5e1" aria-hidden="true"></span> ระวาง</label>
-      <label id="aerial-layer-ex-a-wrap" hidden><input type="checkbox" id="aerial-layer-ex-a"> <span style="display:inline-block;width:12px;border-top:2px dashed #fb923c" aria-hidden="true"></span> ซอยทาง</label>
-      <label id="aerial-layer-ex-w-wrap" hidden><input type="checkbox" id="aerial-layer-ex-w"> <span style="display:inline-block;width:12px;border-top:2px dashed #38bdf8" aria-hidden="true"></span> แหล่งน้ำ</label>
+      <label id="aerial-layer-ex-a-wrap" hidden><input type="checkbox" id="aerial-layer-ex-a"> <span style="display:inline-block;width:12px;border-top:2px dashed #ea580c" aria-hidden="true"></span> ซอยทาง</label>
+      <label id="aerial-layer-ex-w-wrap" hidden><input type="checkbox" id="aerial-layer-ex-w"> <span style="display:inline-block;width:12px;border-top:2px dashed #94a3b8" aria-hidden="true"></span> แหล่งน้ำ</label>
       <label id="aerial-layer-ex-o-wrap" hidden><input type="checkbox" id="aerial-layer-ex-o"> <span style="display:inline-block;width:12px;border-top:2px dashed #94a3b8" aria-hidden="true"></span> ยกเว้นอื่น</label>
       <label><input type="checkbox" id="aerial-layer-gps" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:99px;background:#2563eb;border:1.5px solid #fff" aria-hidden="true"></span> GPS ฉัน</label>
       <label id="aerial-save-dl-wrap"><input type="checkbox" id="aerial-save-dl"> 💾 บันทึกภาพลงเครื่องด้วย</label>
@@ -1332,7 +1339,7 @@
   }
   var EXCLUDED_STYLES = {
     a: { fill: 'rgba(251, 146, 60, 0.14)', stroke: '#fb923c', wide: 'rgba(251, 146, 60, 0.78)' },
-    w: { fill: 'rgba(56, 189, 248, 0.16)', stroke: '#38bdf8', wide: 'rgba(56, 189, 248, 0.78)' },
+    w: { fill: 'rgba(148, 163, 184, 0.18)', stroke: '#94a3b8', wide: 'rgba(148, 163, 184, 0.72)' },
     o: { fill: 'rgba(203, 213, 225, 0.14)', stroke: '#e2e8f0', wide: 'rgba(203, 213, 225, 0.78)' }
   };
   function drawMobileExcludedUnits(ctx, zoom, scale, topLeftX, topLeftY, w, h, viewWest, viewEast, viewNorth, viewSouth, enabledCats, fastMode) {
@@ -3059,6 +3066,9 @@
     busy=true;button.disabled=true;
     var activePlan=plan;
     var total=activePlan.parts.length;
+    var folderName = (typeof window !== 'undefined' && typeof window.resolveExportGdriveFolderName === 'function')
+      ? window.resolveExportGdriveFolderName(activePlan.branch)
+      : 'ผลสำรวจส่งกลับPC';
     try{
       var account=await window.getExportDriveAccount();
       var receipts=accountReceipts(activePlan,account);
@@ -3082,9 +3092,6 @@
         button.textContent='อัปขึ้น Drive แล้ว '+Object.values(receipts).filter(Boolean).length+'/'+total+' ชุด';
       }
       await markPlanComplete(activePlan);
-      var folderName = (typeof window !== 'undefined' && typeof window.resolveExportGdriveFolderName === 'function')
-        ? window.resolveExportGdriveFolderName(activePlan.branch)
-        : 'ผลสำรวจส่งกลับPC';
       button.textContent='✓ อัปครบ '+total+' ชุด ในโฟลเดอร์ ' + folderName + ' (แชร์โฟลเดอร์นี้ให้เจ้าของสาขาครั้งแรกครั้งเดียว)';
       button.disabled=false;
     }catch(e){
