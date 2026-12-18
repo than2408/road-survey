@@ -418,7 +418,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v266</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v267</div>
       </nav>
     </details>
     </div>
@@ -7425,7 +7425,7 @@
       if (status === 'draft') draftCount++;
       var cnt = effectiveCount(u);
       var pcSt = isRoadListMode ? roadPcFieldStatus(u) : null;
-      var isPcPrefill = Boolean(u.pcp && u.pcp.count > 0 && status === 'todo' && !handoff);
+      var isPcPrefill = Boolean(u.pcp && u.pcp.count > 0 && !(pcSt && (pcSt.isPcAll7Done || pcSt.isPcAll7NeedPhoto)) && status === 'todo' && !handoff);
       var isPcPartial = Boolean(pcSt && pcSt.isPcPartialNeedField && status !== 'ready' && !handoff);
       var isPcNeedPhoto = Boolean(pcSt && pcSt.isPcAll7NeedPhoto && status !== 'ready' && !handoff);
       var isPcAll7Done = Boolean(pcSt && pcSt.isPcAll7Done && status === 'todo' && !handoff);
@@ -7544,7 +7544,7 @@
       var pcpInfo = (!salesMode && !isVillageUnit(u2) && u2.pcp && u2.pcp.count > 0) ? u2.pcp : null;
       var pcfInfo = (!salesMode && !isVillageUnit(u2) && u2.pcf && u2.pcf.count > 0) ? u2.pcf : null;
       var cardPcSt = (!salesMode && !isVillageUnit(u2) && (pcpInfo || pcfInfo)) ? roadPcFieldStatus(u2) : null;
-      var pcpHtml = pcpInfo
+      var pcpHtml = (pcpInfo && !(cardPcSt && (cardPcSt.isPcAll7Done || cardPcSt.isPcAll7NeedPhoto)))
         ? '<span class="pill" style="background:#dbeafe;color:#1d4ed8;">🖥️ PC กรอกเบื้องต้น ' + pcpInfo.count + '/7</span> '
         : '';
       var pcfHtml = pcfInfo
