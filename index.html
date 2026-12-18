@@ -418,7 +418,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v261</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v262</div>
       </nav>
     </details>
     </div>
@@ -7459,8 +7459,9 @@
       activeMapFilterKind = '';
       activeMapFilterKey = '';
     }
-    var tabPrefillBtn = document.querySelector('#filter-tabs [data-tab="pc_prefill"]');
-    var tabPartialBtn = document.querySelector('#filter-tabs [data-tab="pc_partial"]');
+    var canQueryDom = typeof document !== 'undefined' && typeof document.querySelector === 'function';
+    var tabPrefillBtn = canQueryDom ? document.querySelector('#filter-tabs [data-tab="pc_prefill"]') : null;
+    var tabPartialBtn = canQueryDom ? document.querySelector('#filter-tabs [data-tab="pc_partial"]') : null;
     if (tabPrefillBtn) {
       tabPrefillBtn.hidden = !isRoadListMode;
       tabPrefillBtn.innerHTML = '<i class="lg-dot" style="background:#3b82f6;margin-right:4px;vertical-align:middle;"></i>PC กรอกเบื้องต้น' + (pcPrefillCount ? ' (' + pcPrefillCount + ')' : '');
