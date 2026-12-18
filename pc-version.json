@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V218",
-  "pcBuild": 218,
-  "mobileVersion": "v267",
+  "pcVersion": "V219",
+  "pcBuild": 219,
+  "mobileVersion": "v268",
   "releasedAt": "2026-12-18",
-  "notes": "v267: ป้องกันภาพอัปโหลดจาก PC ไม่ให้ถูกปลดระวางโดย ZIP รุ่นเก่า, กรองภาพปลดระวางใน /api/unit, ลด Disk I/O อัปโหลดภาพ PC, แก้สีฟ้า PC เบื้องต้นไม่ให้กลบสีชมพู/น้ำเงิน และซิงก์คู่มือ V267",
+  "notes": "v268: ปิด AUD-20-01..05 ครบ (unverified receipt gate, ซ่อมภาพ PC หายเมื่ออัปซ้ำ, sanitizer ชื่อโฟลเดอร์, สถานะหน่วยม่วงหลังถ่ายภาพบนมือถือ, อัปเดตเนื้อหาคู่มือ V268) + Master Color System ไม่ชนกัน + UX ทีม/นำเข้า PC",
   "downloadUrl": ""
 }
 

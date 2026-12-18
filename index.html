@@ -260,7 +260,7 @@
         <details class="card tools-acc" id="tools-sec-export">
           <summary>📤 1. ส่งงานกลับ PC / ส่งให้เจ้าของสาขา (ZIP)</summary>
           <div class="tools-acc-body">
-            <p class="muted" style="margin:0 0 8px;font-size:12px;">ใช้ได้ทั้งเจ้าของสาขาและผู้ช่วย — สร้างไฟล์ ZIP เพื่อเซฟลงเครื่อง (แล้วแนบส่งใน LINE ผ่านเมนู + → ไฟล์) หรืออัปขึ้น Google Drive ให้ PC ดึงอัตโนมัติ (ข้อมูลและภาพในมือถือยังอยู่ครบ ไม่ถูกลบ)</p>
+            <p class="muted" style="margin:0 0 8px;font-size:12px;">ใช้ได้ทั้งเจ้าของสาขาและลูกทีม/ผู้ช่วย — เลือกส่งได้ 2 แบบ (ข้อมูลและภาพในมือถือยังอยู่ครบ ไม่ถูกลบ):<br>• <strong>แบบซิงค์ Google Drive:</strong> กดอัปขึ้น Drive ระบบสร้างโฟลเดอร์ <code>ผลสำรวจส่งกลับPC_รหัสสาขา_ชื่อคุณ</code> ให้อัตโนมัติ (ลูกทีมแชร์โฟลเดอร์นี้ให้เจ้าของสาขาครั้งแรกครั้งเดียว)<br>• <strong>แบบออฟไลน์ (LINE / USB):</strong> กดบันทึก ZIP ลงเครื่อง แล้วแนบไฟล์ส่งให้เจ้าของสาขา</p>
             <button type="button" class="btn btn-amber btn-sm" id="btn-export-top">📤 ส่งงานที่ทำใหม่ (ZIP · เซฟเครื่อง / อัป Drive)</button>
             <button type="button" class="btn btn-sec btn-sm" id="btn-export-all">📦 ส่งงานทั้งหมดอีกครั้ง (กรณีไฟล์เก่าหาย)</button>
             <section id="photo-export-parts" class="card" hidden></section>
@@ -418,7 +418,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v267</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v268</div>
       </nav>
     </details>
     </div>
@@ -531,7 +531,7 @@
           <strong style="font-size:11px;color:#0f4c3a;">ยังไม่เริ่ม (แยกตามชั้น):</strong>
           <span><i class="lg-dot" style="background:#facc15;"></i>หน่วยที่ดิน</span>
           <span><i class="lg-dot" style="background:#ef4444;"></i>แปลงซื้อขาย</span>
-          <span><i class="lg-dot" style="background:#a855f7;"></i>ขอบเขตหมู่บ้าน</span>
+          <span><i class="lg-dot" style="background:#f97316;"></i>ขอบเขตหมู่บ้าน</span>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;border-top:1px dashed #e2e8f0;padding-top:4px;">
           <strong style="font-size:11px;color:#9d174d;">พบใหม่หน้างาน:</strong>
@@ -543,7 +543,7 @@
           <strong style="font-size:11px;color:#334155;">สถานะงาน (ใช้สีเดียวกัน):</strong>
           <span><i class="lg-dot" style="background:#f59e0b;border-color:#fff;"></i>กำลังเลือก</span>
           <span><i class="lg-dot" style="background:#0ea5e9;border-color:#0284c7;"></i>PC เบื้องต้น</span>
-          <span><i class="lg-dot" style="background:#a3e635;"></i>ร่าง</span>
+          <span><i class="lg-dot" style="background:#f59e0b;"></i>ร่าง</span>
           <span><i class="lg-dot" style="background:#ec4899;"></i>ทำบางส่วน / PC บางส่วน</span>
           <span><i class="lg-dot" style="background:#9333ea;"></i>PC ครบ 7/7 รอภาพ</span>
           <span><i class="lg-dot" style="background:#22c55e;"></i>เสร็จครบ / PC ครบ+ภาพ</span>
@@ -555,7 +555,6 @@
           <div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;">
             <strong style="font-size:11px;color:#334155;">งานของฉัน:</strong>
             <span><i class="lg-dot" style="background:#06b6d4;"></i>เฉพาะภาพ</span>
-            <span><i class="lg-dot" style="background:#ec4899;"></i>เสร็จบางส่วน</span>
             <span><i class="lg-dot" style="background:#991b1b;"></i>แก้ไขหลังส่ง · รอส่งใหม่</span>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;">
@@ -566,7 +565,7 @@
           <div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;">
             <strong style="font-size:11px;color:#334155;">ส่ง PC &amp; GPS:</strong>
             <span><i class="lg-dot" style="background:#a16207;"></i>PC มีข้อมูล (ยังไม่ยืนยัน)</span>
-            <span><i class="lg-dot" style="background:#4338ca;"></i>ส่งออกแล้ว · รอ PC ยืนยัน</span>
+            <span><i class="lg-dot" style="background:#2563eb;"></i>ส่งออกแล้ว · รอ PC ยืนยัน</span>
             <span><i class="lg-dot" style="background:#1e293b;"></i>PC รับชุดนี้แล้ว</span>
             <span><i class="lg-dot" style="background:#2563eb;border-color:#fff;"></i>ตำแหน่งคุณ (GPS)</span>
           </div>
@@ -607,10 +606,11 @@
         <button type="button" class="tab-btn" data-tab="pc_prefill"><i class="lg-dot" style="background:#0ea5e9;margin-right:4px;vertical-align:middle;"></i>PC กรอกเบื้องต้น</button>
         <button type="button" class="tab-btn" data-tab="pc_partial"><i class="lg-dot" style="background:#ec4899;margin-right:4px;vertical-align:middle;"></i>PC อนุมัติบางส่วน·เหลือเก็บ</button>
         <button type="button" class="tab-btn" data-tab="pc_need_photo"><i class="lg-dot" style="background:#9333ea;margin-right:4px;vertical-align:middle;"></i>PC ครบ 7/7·รอภาพ</button>
-        <button type="button" class="tab-btn" data-tab="photo"><i class="lg-dot" style="background:#06b6d4;margin-right:4px;vertical-align:middle;"></i>เฉพาะภาพ</button>
-        <button type="button" class="tab-btn" data-tab="draft"><i class="lg-dot" style="background:#a3e635;margin-right:4px;vertical-align:middle;"></i>ร่าง</button>
         <button type="button" class="tab-btn" data-tab="ready"><i class="lg-dot" style="background:#22c55e;margin-right:4px;vertical-align:middle;"></i>เสร็จครบ / PC ครบ+ภาพ</button>
-        <button type="button" class="tab-btn" data-tab="exported"><i class="lg-dot" style="background:#4338ca;margin-right:4px;vertical-align:middle;"></i>ส่งออกแล้ว</button>
+        <span style="flex-basis:100%;height:0;border-top:1px dashed #e2e8f0;margin:2px 0;" aria-hidden="true"></span>
+        <button type="button" class="tab-btn" data-tab="photo"><i class="lg-dot" style="background:#06b6d4;margin-right:4px;vertical-align:middle;"></i>เฉพาะภาพ</button>
+        <button type="button" class="tab-btn" data-tab="draft"><i class="lg-dot" style="background:#f59e0b;margin-right:4px;vertical-align:middle;"></i>ร่าง</button>
+        <button type="button" class="tab-btn" data-tab="exported"><i class="lg-dot" style="background:#2563eb;margin-right:4px;vertical-align:middle;"></i>ส่งออกแล้ว</button>
         <button type="button" class="tab-btn" data-tab="received"><i class="lg-dot" style="background:#1e293b;margin-right:4px;vertical-align:middle;"></i>PC รับแล้ว</button>
         <button type="button" class="tab-btn" data-tab="changed"><i class="lg-dot" style="background:#991b1b;margin-right:4px;vertical-align:middle;"></i>รอส่งใหม่</button>
       </div>
@@ -3085,7 +3085,7 @@
       var folderName = (typeof window !== 'undefined' && typeof window.resolveExportGdriveFolderName === 'function')
         ? window.resolveExportGdriveFolderName(activePlan.branch)
         : 'ผลสำรวจส่งกลับPC';
-      button.textContent='✓ อัปครบ '+total+' ชุด ในโฟลเดอร์ ' + folderName;
+      button.textContent='✓ อัปครบ '+total+' ชุด ในโฟลเดอร์ ' + folderName + ' (แชร์โฟลเดอร์นี้ให้เจ้าของสาขาครั้งแรกครั้งเดียว)';
       button.disabled=false;
     }catch(e){
       button.disabled=false;button.textContent='ลองอัปทุกชุดขึ้น Drive ใหม่ (ทำต่อจากที่ค้าง)';
@@ -6907,12 +6907,30 @@
     }
     var other=Boolean(rec && (rec.note || (u.sales && rec.marketPricePWah!=='' && rec.marketPricePWah!=null) || (isVil && hasAnyVillageSpecificInput(rec.villageFactors))));
     var kind= count===0 && !other ? (photos>0?'photo':'todo') : (rec && rec.surveyStatus==='ready' ? (count===total?'ready':'partial') : 'draft');
-    var colors={todo:u.sales?'#ef4444':(isVil?'#a855f7':'#facc15'),photo:'#06b6d4',draft:'#a3e635',partial:'#ec4899',ready:'#22c55e'};
-    var fills={todo:u.sales?'rgba(239,68,68,.26)':(isVil?'rgba(168,85,247,.24)':'rgba(250,204,21,.12)'),photo:'rgba(6,182,212,.22)',draft:'rgba(163,230,53,.24)',partial:'rgba(236,72,153,.22)',ready:'rgba(34,197,94,.26)'};
+    var colors={todo:u.sales?'#ef4444':(isVil?'#f97316':'#facc15'),photo:'#06b6d4',draft:'#f59e0b',partial:'#ec4899',ready:'#22c55e'};
+    var fills={todo:u.sales?'rgba(239,68,68,.26)':(isVil?'rgba(249,115,22,.24)':'rgba(250,204,21,.12)'),photo:'rgba(6,182,212,.22)',draft:'rgba(245,158,11,.28)',partial:'rgba(236,72,153,.22)',ready:'rgba(34,197,94,.26)'};
     var label=kind==='todo'?'ยังไม่เริ่ม':kind==='photo'?'มีเฉพาะภาพ':kind==='draft'?'ร่าง':kind==='partial'?'เสร็จหน้างาน · ข้อมูลบางส่วน':'เสร็จครบ';
     return {kind:kind,group:kind==='partial'?'ready':kind,label:label,stroke:colors[kind],fill:fills[kind],count:count,total:total,photos:photos||0};
   }
-  function updateFormProgress(u) { var p=progressForUnit(u), h=handoffLabel(handoffState(u));$('f-work-status').textContent=p.label+' · ข้อมูล '+p.count+'/'+p.total+' · ภาพ '+p.photos+(u.sales?' (ราคาตลาดเป็นข้อมูลเสริม)':'')+(h?' · '+h:''); }
+  function updateFormProgress(u) {
+    var p=progressForUnit(u), h=handoffLabel(handoffState(u));
+    $('f-work-status').textContent=p.label+' · ข้อมูล '+p.count+'/'+p.total+' · ภาพ '+p.photos+(u.sales?' (ราคาตลาดเป็นข้อมูลเสริม)':'')+(h?' · '+h:'');
+    var needPhotoBox = document.getElementById ? document.getElementById('f-pc-need-photo-box') : null;
+    if (needPhotoBox && u && !isSalesPack() && !isVillageUnit(u)) {
+      var stNow = roadPcFieldStatus(u, p.photos);
+      if (stNow.isPcAll7LocalPhotoPending) {
+        needPhotoBox.style.background = '#ecfeff';
+        needPhotoBox.style.borderColor = '#06b6d4';
+        needPhotoBox.style.color = '#155e75';
+        needPhotoBox.textContent = '📷 ถ่ายภาพเก็บในเครื่องแล้ว (' + stNow.localPhotoCount + ' ภาพ) — รอส่งกลับ PC เพื่อปิดงานสีเขียว';
+      } else if (stNow.isPcAll7NeedPhoto) {
+        needPhotoBox.style.background = '#f3e8ff';
+        needPhotoBox.style.borderColor = '#9333ea';
+        needPhotoBox.style.color = '#6b21a8';
+        needPhotoBox.textContent = '📷 หน่วยนี้ PC ยืนยันปัจจัยครบ 7/7 ข้อแล้ว แต่ยังไม่มีภาพถ่าย — กรุณาออกพื้นที่ถ่ายภาพหน่วยที่ดินแล้วกดบันทึก';
+      }
+    }
+  }
   function progressForUnit(u) {
     var saved=surveys[u.id];
     if(companionUnitSet.has(u))saved=companionSurveyCache[u.id];
@@ -7337,7 +7355,7 @@
     { key: 'f5', no: 5, short: 'ข้อ 5 เขตทาง', num: true },
     { key: 'f6', no: 6, short: 'ข้อ 6 ผังเมือง' }
   ];
-  function roadPcFieldStatus(u) {
+  function roadPcFieldStatus(u, localPhotoCount) {
     var pcf = (u && u.pcf && u.pcf.count > 0) ? u.pcf : null;
     var pcp = (u && u.pcp && u.pcp.count > 0) ? u.pcp : null;
     var approved = [];
@@ -7359,20 +7377,28 @@
     var pcfPhotoCount = (pcf && pcf.photos != null && Number.isFinite(Number(pcf.photos)))
       ? Math.max(0, Math.floor(Number(pcf.photos)))
       : (pcf && pcf.mode === 'field_and_pc' ? 1 : 0);
+    var localPhotos = Math.max(0, Math.floor(Number(
+      localPhotoCount != null
+        ? localPhotoCount
+        : ((typeof photoCountsByUnit === 'object' && photoCountsByUnit && u && u.id != null) ? (photoCountsByUnit[u.id] || 0) : 0)
+    ) || 0));
     var isPcAll7Factors = Boolean(pcf && pcf.count >= 7 && missingForField.length === 0);
     var isPcAll7Done = Boolean(isPcAll7Factors && pcfPhotoCount > 0);
-    var isPcAll7NeedPhoto = Boolean(isPcAll7Factors && pcfPhotoCount === 0);
+    var isPcAll7LocalPhotoPending = Boolean(isPcAll7Factors && pcfPhotoCount === 0 && localPhotos > 0);
+    var isPcAll7NeedPhoto = Boolean(isPcAll7Factors && pcfPhotoCount === 0 && localPhotos === 0);
     var isPcPartialNeedField = Boolean(pcf && pcf.count > 0 && missingForField.length > 0);
     return {
       hasPcf: Boolean(pcf),
       hasPcp: Boolean(pcp),
       pcfPhotoCount: pcfPhotoCount,
+      localPhotoCount: localPhotos,
       approved: approved,
       prelimOnly: prelimOnly,
       missingForField: missingForField,
       missingFromPrelim: missingFromPrelim,
       isPcAll7Factors: isPcAll7Factors,
       isPcAll7Done: isPcAll7Done,
+      isPcAll7LocalPhotoPending: isPcAll7LocalPhotoPending,
       isPcAll7NeedPhoto: isPcAll7NeedPhoto,
       isPcPartialNeedField: isPcPartialNeedField
     };
@@ -7563,6 +7589,8 @@
           '</div>';
       } else if (cardPcSt && cardPcSt.isPcAll7Done) {
         missingRowHtml = '<div class="unit-missing-row"><span class="pill" style="background:#dcfce7;color:#166534;">✅ PC ยืนยันครบ 7/7 + มีภาพแล้ว (' + cardPcSt.pcfPhotoCount + ' ภาพ · ไม่ต้องเก็บเพิ่ม)</span></div>';
+      } else if (cardPcSt && cardPcSt.isPcAll7LocalPhotoPending) {
+        missingRowHtml = '<div class="unit-missing-row"><span class="pill" style="background:#dcfce7;color:#166534;">✅ PC ยืนยันครบ 7/7 ข้อ</span><span class="pill" style="background:#ecfeff;color:#155e75;border:1px solid #06b6d4;">📷 มีภาพในเครื่องแล้ว (' + cardPcSt.localPhotoCount + ' ภาพ · รอส่งกลับ PC)</span></div>';
       } else if (cardPcSt && cardPcSt.isPcAll7NeedPhoto) {
         missingRowHtml = '<div class="unit-missing-row"><span class="pill" style="background:#dcfce7;color:#166534;">✅ PC ยืนยันครบ 7/7 ข้อ</span><span class="pill" style="background:#f3e8ff;color:#6b21a8;border:1px solid #9333ea;">📷 รอถ่ายภาพเพิ่ม (ต้องออกพื้นที่ถ่ายรูป)</span></div>';
       } else if (cardPcSt && cardPcSt.hasPcp && cardPcSt.missingFromPrelim.length > 0) {
@@ -7759,7 +7787,7 @@
       p = Object.assign({}, p, { stroke: '#1e293b', fill: 'rgba(30,41,59,.50)', lightHalo: true });
     }
     if(hState==='received')p=Object.assign({},p,{stroke:'#1e293b',fill:'rgba(30,41,59,.55)',lightHalo:true});
-    else if(hState==='exported')p=Object.assign({},p,{stroke:'#4338ca',fill:'rgba(67,56,202,.40)'});
+    else if(hState==='exported')p=Object.assign({},p,{stroke:'#2563eb',fill:'rgba(37,99,235,.38)'});
     else if(hState==='changed')p=Object.assign({},p,{stroke:'#991b1b',fill:'rgba(153,27,27,.38)'});
     progressCache.set(u,{saved:saved,photos:photos,tState:tState,hState:hState,pcfKey:pcfKey,pcpKey:pcpKey,progress:p});return p;
   }
@@ -8630,9 +8658,13 @@
         bannerSections.push(
           '<div style="padding:7px 9px;border-radius:8px;background:#dcfce7;border:1px solid #22c55e;color:#166534;font-weight:700;">✅ หน่วยนี้ PC ยืนยันครบ 7/7 ข้อ และมีภาพถ่ายแล้ว (' + formPcSt.pcfPhotoCount + ' ภาพ) — ไม่ต้องเก็บเพิ่ม (หากหน้างานจริงเปลี่ยนไป สามารถแก้ไข/ถ่ายภาพส่งกลับให้ PC ตรวจได้)</div>'
         );
+      } else if (formPcSt && formPcSt.isPcAll7LocalPhotoPending) {
+        bannerSections.push(
+          '<div id="f-pc-need-photo-box" style="padding:7px 9px;border-radius:8px;background:#ecfeff;border:1.5px solid #06b6d4;color:#155e75;font-weight:700;">📷 ถ่ายภาพเก็บในเครื่องแล้ว (' + formPcSt.localPhotoCount + ' ภาพ) — รอส่งกลับ PC เพื่อปิดงานสีเขียว</div>'
+        );
       } else if (formPcSt && formPcSt.isPcAll7NeedPhoto) {
         bannerSections.push(
-          '<div style="padding:7px 9px;border-radius:8px;background:#f3e8ff;border:1.5px solid #9333ea;color:#6b21a8;font-weight:700;">📷 หน่วยนี้ PC ยืนยันปัจจัยครบ 7/7 ข้อแล้ว แต่ยังไม่มีภาพถ่าย — กรุณาออกพื้นที่ถ่ายภาพหน่วยที่ดินแล้วกดบันทึก</div>'
+          '<div id="f-pc-need-photo-box" style="padding:7px 9px;border-radius:8px;background:#f3e8ff;border:1.5px solid #9333ea;color:#6b21a8;font-weight:700;">📷 หน่วยนี้ PC ยืนยันปัจจัยครบ 7/7 ข้อแล้ว แต่ยังไม่มีภาพถ่าย — กรุณาออกพื้นที่ถ่ายภาพหน่วยที่ดินแล้วกดบันทึก</div>'
         );
       } else if (formPcSt && formPcSt.hasPcp && formPcSt.missingFromPrelim.length > 0) {
         var blankList = formPcSt.missingFromPrelim.map(function (x) { return x.short; });
@@ -13198,11 +13230,24 @@
     return blob.size===Number(item.size)&&await fieldBundleTools.sha(blob)===saved.sha;
   }
   function sanitizeDriveFolderPart(text, maxLen) {
-    return String(text || '').trim()
-      .replace(/[\\\/:*?"<>|'\r\n\t]+/g, ' ')
-      .replace(/\s+/g, '_')
-      .slice(0, maxLen || 40)
-      .replace(/^_+|_+$/g, '');
+    var forbidden = '\\/:*?"<>|' + "'";
+    var chars = Array.from(String(text || '').trim());
+    var out = '';
+    var prevSep = false;
+    var count = 0;
+    var limit = maxLen || 40;
+    for (var i = 0; i < chars.length; i++) {
+      var ch = chars[i];
+      var code = ch.charCodeAt(0);
+      var isSep = code <= 32 || forbidden.indexOf(ch) !== -1;
+      if (isSep) {
+        if (out && !prevSep) { out += '_'; count++; prevSep = true; }
+      } else {
+        out += ch; count++; prevSep = false;
+      }
+      if (count >= limit) break;
+    }
+    return out.replace(/^_+|_+$/g, '');
   }
   function resolveExportGdriveFolderName(branch, options) {
     var opts = options || {};
