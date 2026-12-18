@@ -422,7 +422,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v270</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v271</div>
       </nav>
     </details>
     </div>
@@ -7112,9 +7112,12 @@
       var old = byType.get(type);
       if (old) {
         var oldAt = Date.parse(old.exportedAt || ''), nextAt = Date.parse(next.exportedAt || '');
-        if (old.packId !== next.packId && Number.isFinite(oldAt) && Number.isFinite(nextAt) && nextAt < oldAt)
+        if (Number.isFinite(oldAt) && Number.isFinite(nextAt) && nextAt < oldAt)
           throw Error('ไฟล์ชุดงานเก่ากว่าที่เปิดอยู่ กรุณาใช้ไฟล์ล่าสุดจาก PC');
-        if (old.packId === next.packId && recordStore.canonicalJson(allUnitsInPack(old)) !== recordStore.canonicalJson(allUnitsInPack(next))) throw Error('ไฟล์ชุดงานนี้มีรหัสซ้ำกับชุดเดิมแต่เนื้อหาต่างกัน กรุณาส่งออกไฟล์ชุดงานใหม่จากเครื่อง PC');
+        if (old.packId === next.packId &&
+            (!Number.isFinite(oldAt) || !Number.isFinite(nextAt) || nextAt <= oldAt) &&
+            recordStore.canonicalJson(allUnitsInPack(old)) !== recordStore.canonicalJson(allUnitsInPack(next)))
+          throw Error('ไฟล์ชุดงานนี้มีรหัสซ้ำกับชุดเดิมแต่เนื้อหาต่างกัน กรุณาส่งออกไฟล์ชุดงานใหม่จากเครื่อง PC');
         var nextById = new Map(allUnitsInPack(next).map(function(u) { return [String(u.id), u]; }));
         var oldKinds = buildPackEntityKindIndex(old, null), newKinds = buildPackEntityKindIndex(next, null);
         var removed = [], changed = [];
@@ -7203,7 +7206,8 @@
       values[PACK_STATE_KEY] = JSON.stringify({ mode:'manual', storage:'idb', packId:update.primary.packId || '' });
       // An old backup verification is not verification of the new pack.
       values[backupKey()] = null;
-      var expectedIds = [oldPrimary, oldCompanion].filter(Boolean).map(function(p) { return String(p.packId || ''); }).sort().join('|');
+      var packStamp = function(p) { return String(p.packId || '') + '@' + String(p.exportedAt || ''); };
+      var expectedIds = [oldPrimary, oldCompanion].filter(Boolean).map(packStamp).sort().join('|');
       await mobileBackup.commitStorageChange(db, values, function(tx) {
         var st = tx.objectStore('exports');
         var rp = st.get('pack:primary'), rc = st.get('pack:companion'), waiting = 2;
@@ -7211,7 +7215,7 @@
           if (--waiting) return;
           try {
             var actual = [rp.result && rp.result.data, rc.result && rc.result.data].filter(Boolean);
-            var actualIds = actual.map(function(p) { return String(p.packId || ''); }).sort().join('|');
+            var actualIds = actual.map(packStamp).sort().join('|');
             if (!actual.length) {
               var lsState = null;
               try { lsState = JSON.parse(localStorage.getItem(PACK_STATE_KEY) || 'null'); } catch(e) {}
@@ -7219,7 +7223,7 @@
                 var lsPacks = [];
                 try { var lp = JSON.parse(localStorage.getItem(PACK_KEY) || 'null'); if (lp) lsPacks.push(lp); } catch(e) {}
                 try { var lc = JSON.parse(localStorage.getItem(COMPANION_KEY) || 'null'); if (lc) lsPacks.push(lc); } catch(e) {}
-                actualIds = lsPacks.map(function(p) { return String(p.packId || ''); }).sort().join('|');
+                actualIds = lsPacks.map(packStamp).sort().join('|');
               }
             }
             if (actualIds !== expectedIds) throw Error('ชุดงานบนเครื่องเปลี่ยนจากอีกแท็บหรือยังเก็บไม่ครบ กรุณาเปิดแอปใหม่');
