@@ -81,6 +81,13 @@
   .warn-box { background: #fffbeb; border: 1px solid #fcd34d; border-left: 4px solid #d97706; border-radius: 10px; padding: 9px 11px; font-size: 13px; color: #92400e; margin: 8px 0; }
   .ok-box { background: #f0fdf4; border: 1px solid #86efac; border-left: 4px solid #16a34a; border-radius: 10px; padding: 9px 11px; font-size: 13px; color: #166534; margin: 8px 0; }
   .score-hint { font-size: 12.5px; font-weight: 700; color: #0f766e; margin-top: 3px; }
+  .field-need-collect { border: 2px solid #f59e0b !important; background: #fffbeb !important; }
+  .field-pc-approved { border: 1.5px solid #22c55e !important; background: #f0fdf4 !important; }
+  .field-pc-badge { font-size: 11.5px; font-weight: 700; margin: 3px 0 6px; line-height: 1.35; }
+  .field-pc-badge.is-need { color: #b45309; }
+  .field-pc-badge.is-done { color: #15803d; }
+  .field-pc-badge.is-prelim { color: #1d4ed8; }
+  .unit-missing-row { margin-top: 4px; font-size: 11.5px; line-height: 1.4; display: flex; flex-wrap: wrap; gap: 4px; }
   .photo-box { margin-top: 12px; padding: 12px; border: 1.5px dashed #b8cec6; border-radius: 12px; background: #f8fbfa; }
   .photo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
   .photo-card { border: 1px solid #d7e4de; border-radius: 10px; background: #fff; overflow: hidden; box-shadow: 0 1px 4px rgba(15,23,42,0.05); }
@@ -411,7 +418,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v258</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v259</div>
       </nav>
     </details>
     </div>
@@ -597,6 +604,7 @@
         <button type="button" class="tab-btn" data-tab="all">ทั้งหมด</button>
         <button type="button" class="tab-btn" data-tab="todo"><i class="lg-dot" style="background:#facc15;margin-right:4px;vertical-align:middle;"></i>ยังไม่สำรวจ</button>
         <button type="button" class="tab-btn" data-tab="pc_prefill"><i class="lg-dot" style="background:#3b82f6;margin-right:4px;vertical-align:middle;"></i>PC กรอกเบื้องต้น</button>
+        <button type="button" class="tab-btn" data-tab="pc_partial"><i class="lg-dot" style="background:#f59e0b;margin-right:4px;vertical-align:middle;"></i>PC อนุมัติบางส่วน·เหลือเก็บ</button>
         <button type="button" class="tab-btn" data-tab="photo"><i class="lg-dot" style="background:#06b6d4;margin-right:4px;vertical-align:middle;"></i>เฉพาะภาพ</button>
         <button type="button" class="tab-btn" data-tab="draft"><i class="lg-dot" style="background:#a3e635;margin-right:4px;vertical-align:middle;"></i>ร่าง</button>
         <button type="button" class="tab-btn" data-tab="ready"><i class="lg-dot" style="background:#22c55e;margin-right:4px;vertical-align:middle;"></i>เสร็จหน้างาน</button>
@@ -691,6 +699,7 @@
             <option value="ทางเดิน">ทางเดิน (1 คะแนน)</option>
             <option value="ไม่มีทางเข้าออก">ไม่มีทางเข้าออก (0 คะแนน)</option>
           </select>
+          <div class="field-pc-badge" id="badge-f1" hidden></div>
         </div>
         <div>
           <label for="in-f2">ข้อ 2 · การใช้ประโยชน์ส่วนใหญ่</label>
@@ -705,6 +714,7 @@
             <option value="เกษตรกรรม">เกษตรกรรม (1 คะแนน)</option>
             <option value="พื้นที่ป่าสงวนหรือพื้นที่อุทยาน">พื้นที่ป่าสงวนหรือพื้นที่อุทยาน (0 คะแนน)</option>
           </select>
+          <div class="field-pc-badge" id="badge-f2" hidden></div>
         </div>
       </div>
 
@@ -716,17 +726,20 @@
         <option value="ดิน/น้ำ/ไม้">ดิน/น้ำ/ไม้ (2 คะแนน)</option>
         <option value="อื่นๆ">อื่นๆ (0 คะแนน)</option>
       </select>
+      <div class="field-pc-badge" id="badge-f3" hidden></div>
 
       <div class="grid-2">
         <div>
           <label for="in-f4">ข้อ 4 · ความกว้างผิวจราจร (เมตร)</label>
           <input id="in-f4" type="number" inputmode="decimal" step="0.1" min="0" max="500" placeholder="เช่น 6" />
           <div class="score-hint" id="hint-f4"></div>
+          <div class="field-pc-badge" id="badge-f4" hidden></div>
         </div>
         <div>
           <label for="in-f5">ข้อ 5 · ความกว้างเขตทาง (เมตร)</label>
           <input id="in-f5" type="number" inputmode="decimal" step="0.1" min="0.1" max="500" placeholder="เช่น 10" />
           <div class="score-hint" id="hint-f5"></div>
+          <div class="field-pc-badge" id="badge-f5" hidden></div>
           <p class="muted">เขตทางต่างจากความกว้างผิวจราจร; หากไม่มีหลักฐานให้เว้นว่าง</p>
         </div>
       </div>
@@ -743,6 +756,7 @@
         <option value="ชนบทและเกษตรกรรม">ชนบทและเกษตรกรรม (2 คะแนน)</option>
         <option value="อื่นๆ">อื่นๆ (1 คะแนน)</option>
       </select>
+      <div class="field-pc-badge" id="badge-f6" hidden></div>
       <p class="muted">เลือกกลุ่มสีผังเมืองจากรายการ (หากไม่ทราบเว้นว่างได้)</p>
 
       <div class="f5-ref-box" style="margin-top:10px;border-color:#cbd5e1;background:#f8fafc;">
@@ -7301,6 +7315,47 @@
     refreshPhotoCounts(function(){renderList();drawOverviewMap();});
   }
 
+  var ROAD_FIELD_FACTORS = [
+    { key: 'f1', no: 1, short: 'ข้อ 1 ประเภท' },
+    { key: 'f2', no: 2, short: 'ข้อ 2 การใช้ที่ดิน' },
+    { key: 'f3', no: 3, short: 'ข้อ 3 ผิวถนน' },
+    { key: 'f4', no: 4, short: 'ข้อ 4 กว้างจราจร', num: true },
+    { key: 'f5', no: 5, short: 'ข้อ 5 เขตทาง', num: true },
+    { key: 'f6', no: 6, short: 'ข้อ 6 ผังเมือง' }
+  ];
+  function roadPcFieldStatus(u) {
+    var pcf = (u && u.pcf && u.pcf.count > 0) ? u.pcf : null;
+    var pcp = (u && u.pcp && u.pcp.count > 0) ? u.pcp : null;
+    var approved = [];
+    var prelimOnly = [];
+    var missingForField = [];
+    var missingFromPrelim = [];
+    for (var i = 0; i < ROAD_FIELD_FACTORS.length; i++) {
+      var f = ROAD_FIELD_FACTORS[i];
+      var hasA = Boolean(pcf && (f.num ? (pcf[f.key] != null && pcf[f.key] !== '') : pcf[f.key]));
+      var hasP = Boolean(pcp && (f.num ? (pcp[f.key] != null && pcp[f.key] !== '') : pcp[f.key]));
+      if (hasA) {
+        approved.push({ key: f.key, no: f.no, short: f.short, val: f.num ? (pcf[f.key] + ' ม.') : String(pcf[f.key]) });
+      } else {
+        missingForField.push(f);
+        if (hasP) prelimOnly.push({ key: f.key, no: f.no, short: f.short, val: f.num ? (pcp[f.key] + ' ม.') : String(pcp[f.key]) });
+        else missingFromPrelim.push(f);
+      }
+    }
+    var isPcAll7Done = Boolean(pcf && pcf.count >= 7 && missingForField.length === 0);
+    var isPcPartialNeedField = Boolean(pcf && pcf.count > 0 && missingForField.length > 0);
+    return {
+      hasPcf: Boolean(pcf),
+      hasPcp: Boolean(pcp),
+      approved: approved,
+      prelimOnly: prelimOnly,
+      missingForField: missingForField,
+      missingFromPrelim: missingFromPrelim,
+      isPcAll7Done: isPcAll7Done,
+      isPcPartialNeedField: isPcPartialNeedField
+    };
+  }
+
   function renderList() {
     if (!bootViewRestored) {
       var search = String(typeof location !== 'undefined' ? (location.search || '') : '');
@@ -7325,9 +7380,10 @@
     var doneCount = 0;
     var draftCount = 0;
     var teamDoneCount = 0;
-    var pcHintCount = 0, exportedCount=0, changedCount=0, receivedCount=0;
+    var pcHintCount = 0, exportedCount=0, changedCount=0, receivedCount=0, pcPartialCount=0, pcPrefillCount=0;
     var firstTeammate = '';
     var progressCounts={todo:0,photo:0,draft:0,partial:0,ready:0};
+    var isRoadListMode = !isSalesPack() && !villageListMode;
     var list = [];
     for (var i = 0; i < total; i++) {
       var u = activeList[i];
@@ -7346,11 +7402,16 @@
       if (status === 'ready') doneCount++;
       if (status === 'draft') draftCount++;
       var cnt = effectiveCount(u);
+      var pcSt = isRoadListMode ? roadPcFieldStatus(u) : null;
       var isPcPrefill = Boolean(u.pcp && u.pcp.count > 0 && status === 'todo' && !handoff);
+      var isPcPartial = Boolean(pcSt && pcSt.isPcPartialNeedField && status !== 'ready' && !handoff);
+      if (isPcPrefill) pcPrefillCount++;
+      if (isPcPartial) pcPartialCount++;
       var isPcAlreadyUpdated = Boolean(u.pcf && u.pcf.count > 0 && u.pcf.mode === 'field_and_pc' && status === 'todo' && !handoff);
       if (currentTab !== 'none' && currentTab !== 'all' &&
           !(currentTab === status && !(currentTab === 'todo' && isPcAlreadyUpdated)) &&
           !(currentTab === 'pc_prefill' && isPcPrefill) &&
+          !(currentTab === 'pc_partial' && isPcPartial) &&
           !(currentTab === 'exported' && handoff === 'exported') &&
           !(currentTab === 'changed' && handoff === 'changed') &&
           !(currentTab === 'received' && (handoff === 'received' || isPcAlreadyUpdated))) continue;
@@ -7377,6 +7438,16 @@
       list.sort(function (a, b) { return a.distKey - b.distKey; });
     }
     var salesMode = isSalesPack();
+    var tabPrefillBtn = document.querySelector('#filter-tabs [data-tab="pc_prefill"]');
+    var tabPartialBtn = document.querySelector('#filter-tabs [data-tab="pc_partial"]');
+    if (tabPrefillBtn) {
+      tabPrefillBtn.hidden = !isRoadListMode;
+      tabPrefillBtn.innerHTML = '<i class="lg-dot" style="background:#3b82f6;margin-right:4px;vertical-align:middle;"></i>PC กรอกเบื้องต้น' + (pcPrefillCount ? ' (' + pcPrefillCount + ')' : '');
+    }
+    if (tabPartialBtn) {
+      tabPartialBtn.hidden = !isRoadListMode;
+      tabPartialBtn.innerHTML = '<i class="lg-dot" style="background:#f59e0b;margin-right:4px;vertical-align:middle;"></i>PC อนุมัติบางส่วน·เหลือเก็บ' + (pcPartialCount ? ' (' + pcPartialCount + ')' : '');
+    }
     var itemWord = salesMode ? 'แปลง' : (villageListMode ? 'หมู่บ้าน' : 'หน่วย');
     var teamSummary = teamDoneCount ? (' · 👥 ' + (firstTeammate ? firstTeammate + ' · ' : '') + 'ทีมสำรวจแล้ว ' + teamDoneCount + ' ' + itemWord) : '';
     if (pcHintCount) teamSummary += ' · PC มีข้อมูล ' + pcHintCount + ' ' + itemWord + ' (ยังไม่ยืนยันเสร็จงาน)';
@@ -7418,6 +7489,7 @@
       var teamVisual = item.status === 'todo' ? teamVisualState(u2) : '';
       var pcpInfo = (!salesMode && !isVillageUnit(u2) && u2.pcp && u2.pcp.count > 0) ? u2.pcp : null;
       var pcfInfo = (!salesMode && !isVillageUnit(u2) && u2.pcf && u2.pcf.count > 0) ? u2.pcf : null;
+      var cardPcSt = (!salesMode && !isVillageUnit(u2) && (pcpInfo || pcfInfo)) ? roadPcFieldStatus(u2) : null;
       var pcpHtml = pcpInfo
         ? '<span class="pill" style="background:#dbeafe;color:#1d4ed8;">🖥️ PC กรอกเบื้องต้น ' + pcpInfo.count + '/7</span> '
         : '';
@@ -7426,18 +7498,36 @@
           ? '<span class="pill" style="background:#e2e8f0;color:#1e293b;">✓ PC อัปเดตแล้ว ' + pcfInfo.count + '/7</span> '
           : '<span class="pill" style="background:#dcfce7;color:#166534;">✓ PC ยืนยันแล้ว ' + pcfInfo.count + '/7</span> ')
         : '';
+      var missingRowHtml = '';
+      if (cardPcSt && cardPcSt.isPcPartialNeedField) {
+        var doneNums = cardPcSt.approved.map(function (x) { return x.no; });
+        if (pcfInfo && pcfInfo.f7) doneNums.push(7);
+        var needLabels = cardPcSt.missingForField.map(function (x) { return x.short; }).join(' · ');
+        missingRowHtml = '<div class="unit-missing-row">' +
+          (doneNums.length ? '<span class="pill" style="background:#dcfce7;color:#166534;">✅ จบที่คอม: ข้อ ' + doneNums.join(', ') + '</span>' : '') +
+          '<span class="pill" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b;">🎯 เหลือเก็บ: ' + esc(needLabels) + '</span>' +
+          '</div>';
+      } else if (cardPcSt && cardPcSt.isPcAll7Done) {
+        missingRowHtml = '<div class="unit-missing-row"><span class="pill" style="background:#dcfce7;color:#166534;">✅ PC อนุมัติครบ 7/7 ข้อแล้ว</span></div>';
+      } else if (cardPcSt && cardPcSt.hasPcp && cardPcSt.missingFromPrelim.length > 0) {
+        var blankLabels = cardPcSt.missingFromPrelim.map(function (x) { return x.short; }).join(' · ');
+        missingRowHtml = '<div class="unit-missing-row"><span class="pill" style="background:#eff6ff;color:#1e40af;border:1px solid #93c5fd;">🎯 ยังว่าง (เหลือเก็บ): ' + esc(blankLabels) + '</span></div>';
+      }
       var cardBorder = teamVisual === 'team_pc_hint' ? '#a16207'
         : (teamVisual === 'team_done' ? '#0d9488'
         : (teamVisual === 'team_working' ? '#14b8a6'
-        : (item.status === 'todo' && !item.handoff && pcpInfo ? '#0ea5e9' : (pcfInfo && pcfInfo.mode === 'field_and_pc' ? '#1e293b' : item.progress.stroke))));
+        : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcPartialNeedField ? '#f59e0b'
+        : (item.status === 'todo' && !item.handoff && pcpInfo ? '#0ea5e9' : (pcfInfo && pcfInfo.mode === 'field_and_pc' ? '#1e293b' : item.progress.stroke)))));
       var cardBgStyle = teamVisual === 'team_done' ? ';background:#f1f5f9'
         : (teamVisual === 'team_working' ? ';background:#f0fdfa'
-        : (item.status === 'todo' && !item.handoff && pcpInfo ? ';background:#eff6ff' : ''));
+        : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcPartialNeedField ? ';background:#fffbeb'
+        : (item.status === 'todo' && !item.handoff && pcpInfo ? ';background:#eff6ff' : '')));
       html.push(
         '<button type="button" class="unit-item ' + cls + '" style="border-left-color:' + cardBorder + cardBgStyle + '" data-uid="' + esc(u2.id) + '">' +
         '<div class="unit-item-top"><span class="unit-code">' + esc(u2.code || (isVillageUnit(u2) ? ('BLOCK_FIX #' + (u2.village.sourceFid || '')) : u2.id)) + '</span><span>' + distHtml + phHtml + pcpHtml + pcfHtml + teamHtml + mobHtml + (item.handoff?'<span class="pill" style="background:#ede9fe;color:#4c1d95">'+esc(handoffLabel(item.handoff))+'</span> ':'') + '<span class="pill ' + pillCls + '" style="background:' + item.progress.fill + ';color:#0f172a">' + pillTxt + '</span></span></div>' +
         '<div class="unit-name">' + esc(unitDisplayName(u2, salesMode ? 'แปลงข้อมูลซื้อขาย' : (isVillageUnit(u2) ? 'หมู่บ้านจัดสรร' : 'ไม่ระบุชื่อถนน'))) + '</div>' +
         '<div class="unit-meta">' + esc(metaLine) + '</div>' +
+        missingRowHtml +
         '</button>'
       );
     }
@@ -8406,9 +8496,71 @@
     $('in-f5').value = saved && saved.f5 != null ? saved.f5 : (usePcPrefill && pcp.f5 != null ? pcp.f5 : '');
     $('in-f6').value = (saved && saved.f6) || (usePcPrefill && normPcfVal('f6', pcp.f6)) || '';
     $('in-f7').value = (saved && saved.f7) || '';
+    var formPcSt = (!salesMode && !villageMode) ? roadPcFieldStatus(u) : null;
+    for (var fi = 0; fi < ROAD_FIELD_FACTORS.length; fi++) {
+      var rf = ROAD_FIELD_FACTORS[fi];
+      var fInput = $('in-' + rf.key);
+      var fBadge = $('badge-' + rf.key);
+      if (fInput) { fInput.classList.remove('field-need-collect', 'field-pc-approved'); }
+      if (fBadge) { fBadge.hidden = true; fBadge.textContent = ''; fBadge.className = 'field-pc-badge'; }
+      if (formPcSt && (formPcSt.hasPcf || formPcSt.hasPcp)) {
+        var apprItem = formPcSt.approved.find(function (x) { return x.key === rf.key; });
+        var prelimItem = formPcSt.prelimOnly.find(function (x) { return x.key === rf.key; });
+        if (apprItem) {
+          if (fInput) fInput.classList.add('field-pc-approved');
+          if (fBadge) {
+            fBadge.hidden = false;
+            fBadge.className = 'field-pc-badge is-done';
+            fBadge.textContent = '✅ จบที่คอมแล้ว (PC อนุมัติ: ' + apprItem.val + ')';
+          }
+        } else if (formPcSt.hasPcf) {
+          if (fInput) fInput.classList.add('field-need-collect');
+          if (fBadge) {
+            fBadge.hidden = false;
+            fBadge.className = 'field-pc-badge is-need';
+            fBadge.textContent = '🎯 เหลือเก็บหน้างาน' + (prelimItem ? (' · 🔵 PC กรอกเบื้องต้น: ' + prelimItem.val) : '');
+          }
+        } else if (formPcSt.hasPcp) {
+          if (prelimItem) {
+            if (fBadge) {
+              fBadge.hidden = false;
+              fBadge.className = 'field-pc-badge is-prelim';
+              fBadge.textContent = '🔵 PC กรอกเบื้องต้น: ' + prelimItem.val + ' (รอตรวจหน้างาน)';
+            }
+          } else {
+            if (fInput) fInput.classList.add('field-need-collect');
+            if (fBadge) {
+              fBadge.hidden = false;
+              fBadge.className = 'field-pc-badge is-need';
+              fBadge.textContent = '🎯 ยังว่าง · เหลือเก็บหน้างาน';
+            }
+          }
+        }
+      }
+    }
     var pcfBanner = $('f-pc-prefill-banner');
     if (pcfBanner) {
       var bannerSections = [];
+      if (formPcSt && formPcSt.isPcPartialNeedField) {
+        var doneList = formPcSt.approved.map(function (x) { return 'ข้อ ' + x.no; });
+        if (pcf && pcf.f7) doneList.push('ข้อ 7');
+        var needList = formPcSt.missingForField.map(function (x) { return x.short; });
+        bannerSections.push(
+          '<div style="padding:7px 9px;border-radius:8px;background:#fef3c7;border:1.5px solid #f59e0b;color:#78350f;">' +
+          '<strong>🎯 เหลือเก็บหน้างาน (' + needList.length + ' ข้อ):</strong> ' + esc(needList.join(' · ')) +
+          (doneList.length ? ('<div style="margin-top:3px;color:#166534;font-weight:700;">✅ จบที่คอมแล้ว (PC อนุมัติ): ' + esc(doneList.join(', ')) + '</div>') : '') +
+          '</div>'
+        );
+      } else if (formPcSt && formPcSt.isPcAll7Done) {
+        bannerSections.push(
+          '<div style="padding:7px 9px;border-radius:8px;background:#dcfce7;border:1px solid #22c55e;color:#166534;font-weight:700;">✅ หน่วยนี้ PC อนุมัติครบ 7/7 ข้อแล้ว (หากหน้างานจริงเปลี่ยนไป สามารถกรอก/ถ่ายภาพส่งกลับให้ PC ตรวจได้)</div>'
+        );
+      } else if (formPcSt && formPcSt.hasPcp && formPcSt.missingFromPrelim.length > 0) {
+        var blankList = formPcSt.missingFromPrelim.map(function (x) { return x.short; });
+        bannerSections.push(
+          '<div style="padding:6px 9px;border-radius:8px;background:#fffbeb;border:1px solid #f59e0b;color:#92400e;"><strong>🎯 ยังว่าง (เหลือเก็บหน้างาน ' + blankList.length + ' ข้อ):</strong> ' + esc(blankList.join(' · ')) + '</div>'
+        );
+      }
       if (pcp) {
         var pcpLines = [];
         if (pcp.f1) pcpLines.push('ข้อ 1: ' + pcp.f1);
