@@ -418,7 +418,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v262</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v263</div>
       </nav>
     </details>
     </div>
@@ -9347,7 +9347,9 @@
         if (pack.branch && dRec.branchCode && String(dRec.branchCode) !== String(pack.branch)) return;
         allBranchDiscMap[did] = dRec;
       });
-      var includeDiscoveries = (!isSalesPack() || !companionPack) && typeof getDiscoveriesSnapshot === 'function';
+      // A sales ZIP must carry new field discoveries even when a road pack is
+      // loaded beside it. The PC sales importer already accepts discoveries.
+      var includeDiscoveries = typeof getDiscoveriesSnapshot === 'function';
       var discMap = includeDiscoveries ? allBranchDiscMap : {};
       var photosByDisc = {};
       var skippedOld = 0;
@@ -9415,7 +9417,6 @@
       var allUnitIds = Object.keys(keyMap);
       var discIds = Object.keys(discMap);
       var allBranchDiscCount = Object.keys(allBranchDiscMap).length;
-      var salesOnlyDiscCount = !includeDiscoveries && isSalesPack() && !companionPack ? allBranchDiscCount : 0;
       if (!allUnitIds.length && !discIds.length) {
         var compHitIds = Object.create(null);
         if (companionPack) {
@@ -9430,20 +9431,17 @@
           }
         }
         var compHitCount = Object.keys(compHitIds).length;
-        if (compHitCount > 0 || (isSalesPack() && companionPack && allBranchDiscCount > 0)) {
+        if (compHitCount > 0) {
           var curKindLbl = isSalesPack() ? 'แปลงซื้อขาย' : 'หน่วยที่ดิน/หมู่บ้าน';
           var otherKindLbl = isSalesPack() ? 'หน่วยที่ดิน/หมู่บ้าน' : 'แปลงซื้อขาย';
-          var otherTotal = compHitCount + (isSalesPack() && companionPack ? allBranchDiscCount : 0);
+          var otherTotal = compHitCount;
           alert('ยังไม่มีงานใหม่ในแท็บ “' + curKindLbl + '” — แต่มีงานที่บันทึกหรือถ่ายภาพไว้ในแท็บ “' + otherKindLbl + '” จำนวน ' + otherTotal + ' รายการ\n\nกรุณาสลับไปแท็บ “' + otherKindLbl + '” ด้านบนแล้วกดส่งออกได้เลย');
           return;
         }
-        alert(salesOnlyDiscCount
-          ? ('ยังไม่มีรายการแปลงซื้อขายที่บันทึก แต่มีรายการพบใหม่หน้างาน ' + salesOnlyDiscCount + ' รายการ — กรุณากดปุ่ม “📤 ส่งออกแยก (.json)” ในส่วนพบใหม่หน้างาน')
-          : 'ยังไม่มีรายการของชุดสำรวจปัจจุบันที่บันทึกหรือภาพถ่ายบนมือถือ');
+        alert('ยังไม่มีรายการของชุดสำรวจปัจจุบันที่บันทึกหรือภาพถ่ายบนมือถือ');
         return;
       }
       if (skippedOld) alert('ข้ามผลสำรวจหรือภาพเก่าที่ไม่ตรงชุดปัจจุบัน ' + skippedOld + ' รายการ');
-      if (salesOnlyDiscCount) alert('หมายเหตุ: ชุดแปลงซื้อขายยังไม่รวมรายการพบใหม่หน้างาน ' + salesOnlyDiscCount + ' รายการ กรุณากดปุ่ม “📤 ส่งออกแยก (.json)” ในส่วนพบใหม่หน้างานด้วย');
       var unitFingerprints = {};
       for (var uf = 0; uf < allUnitIds.length; uf++) {
         var fUid = allUnitIds[uf];
