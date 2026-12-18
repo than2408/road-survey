@@ -418,7 +418,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v264</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v265</div>
       </nav>
     </details>
     </div>
@@ -13185,26 +13185,15 @@
       .slice(0, maxLen || 40)
       .replace(/^_+|_+$/g, '');
   }
-  function isHelperExportScope(branch) {
-    if (typeof teamConfig !== 'undefined' && teamConfig && teamConfig.version === 2 && String(teamConfig.branch || '') === String(branch || '')) {
-      if (teamConfig.role === 'helper') return true;
-      if (teamConfig.role === 'owner') return false;
-    }
-    try {
-      return Boolean(branch && typeof localStorage !== 'undefined' && localStorage.getItem('road_mobile_helper_branch_v1_' + String(branch)) === '1');
-    } catch (e) { return false; }
-  }
   function resolveExportGdriveFolderName(branch, options) {
     var opts = options || {};
     var explicitFolder = String(opts.folderName || '').trim();
     if (explicitFolder) return explicitFolder;
-    var isHelper = typeof opts.isHelper === 'boolean' ? opts.isHelper : isHelperExportScope(branch);
-    if (!isHelper) return 'ผลสำรวจส่งกลับPC';
     var revRaw = String(opts.reviewer || (typeof $ === 'function' && $('in-reviewer') ? $('in-reviewer').value : '') || '').trim();
     if (!revRaw && typeof teamConfig !== 'undefined' && teamConfig && teamConfig.label) revRaw = String(teamConfig.label).trim();
     var revSafe = sanitizeDriveFolderPart(revRaw, 36) || 'ไม่ระบุชื่อ';
     var brSafe = sanitizeDriveFolderPart(branch, 20) || 'ไม่ระบุสาขา';
-    return 'ผลสำรวจส่งกลับPC_ช่วยสาขา_' + brSafe + '_' + revSafe;
+    return 'ผลสำรวจส่งกลับPC_' + brSafe + '_' + revSafe;
   }
   async function uploadExportZipFile(blob, filename, options) {
     if (!blob || !blob.size || !filename) throw new Error('ไม่พบไฟล์ ZIP');
