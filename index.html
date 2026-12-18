@@ -418,7 +418,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v259</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v260</div>
       </nav>
     </details>
     </div>
@@ -1607,6 +1607,15 @@
   var currentUnit = null;
   var bootViewRestored = false;
   var currentTab = 'none';
+  var activeMapFilterIds = null;
+  var activeMapFilterKind = '';
+  var activeMapFilterKey = '';
+  function overviewFilterAllowsUnit(u) {
+    if (!activeMapFilterIds || !u) return true;
+    var uKind = u.sales ? 'sales' : (isVillageUnit(u) ? 'village' : 'road');
+    if (uKind !== activeMapFilterKind) return true;
+    return activeMapFilterIds.has(u.id);
+  }
   var showLimit = 40;
   var gpsPos = null;
   var gpsWatchId = null;
@@ -7438,6 +7447,18 @@
       list.sort(function (a, b) { return a.distKey - b.distKey; });
     }
     var salesMode = isSalesPack();
+    if (currentTab !== 'none' && currentTab !== 'all') {
+      var nextMapIds = new Set();
+      for (var fi2 = 0; fi2 < list.length; fi2++) nextMapIds.add(list[fi2].u.id);
+      activeMapFilterIds = nextMapIds;
+      activeMapFilterKind = salesMode ? 'sales' : (villageListMode ? 'village' : 'road');
+      activeMapFilterKey = currentTab + '|' + activeMapFilterKind + '|' + list.length + '|' + (q || '');
+      if (ovPickedUnit && !overviewFilterAllowsUnit(ovPickedUnit)) clearOverviewSelection();
+    } else {
+      activeMapFilterIds = null;
+      activeMapFilterKind = '';
+      activeMapFilterKey = '';
+    }
     var tabPrefillBtn = document.querySelector('#filter-tabs [data-tab="pc_prefill"]');
     var tabPartialBtn = document.querySelector('#filter-tabs [data-tab="pc_partial"]');
     if (tabPrefillBtn) {
@@ -7452,7 +7473,8 @@
     var teamSummary = teamDoneCount ? (' · 👥 ' + (firstTeammate ? firstTeammate + ' · ' : '') + 'ทีมสำรวจแล้ว ' + teamDoneCount + ' ' + itemWord) : '';
     if (pcHintCount) teamSummary += ' · PC มีข้อมูล ' + pcHintCount + ' ' + itemWord + ' (ยังไม่ยืนยันเสร็จงาน)';
     if(exportedCount||changedCount||receivedCount)teamSummary+=' · ส่งออกแล้ว (รอ PC) '+exportedCount+' · PC รับแล้ว '+receivedCount+' · รอส่งใหม่ '+changedCount;
-    var summaryLine = 'ทั้งหมด ' + total + ' ' + itemWord + ' · ยังไม่เริ่ม ' + progressCounts.todo + ' · เฉพาะภาพ ' + progressCounts.photo + ' · ร่าง ' + progressCounts.draft + ' · เสร็จบางส่วน ' + progressCounts.partial + ' · เสร็จครบ ' + progressCounts.ready + teamSummary;
+    var mapFilterHint = activeMapFilterIds ? (' · 🗺️ แผนที่แสดงเฉพาะหมวดนี้ (' + list.length + ' ' + itemWord + ')') : '';
+    var summaryLine = 'ทั้งหมด ' + total + ' ' + itemWord + ' · ยังไม่เริ่ม ' + progressCounts.todo + ' · เฉพาะภาพ ' + progressCounts.photo + ' · ร่าง ' + progressCounts.draft + ' · เสร็จบางส่วน ' + progressCounts.partial + ' · เสร็จครบ ' + progressCounts.ready + teamSummary + mapFilterHint;
     if (currentTab === 'none' && !q) {
       $('progress-text').textContent = summaryLine + ' (แตะเลือกหมวดด้านบนหรือพิมพ์ค้นหาเพื่อแสดงรายการ)';
       $('unit-list').innerHTML = '';
@@ -7781,11 +7803,13 @@
     // 1) When 12-16 satellite tiles finish loading one-by-one, reuse the rendered vectors in <0.2ms.
     // 2) During active drag/pinch (mapInteracting), GPU-blit (shift/scale) the cached vector canvas
     //    at locked 60fps with ZERO polygon loops, then re-render razor-sharp vectors on pointerup.
+    var isOverviewCanvas = (canvas === $('overview-map'));
     var vLayerKey = w + '|' + h +
       '|' + (mapBgMode === 'plain' ? 1 : 0) +
       '|' + (showRoadLayer ? 1 : 0) + (showVillageLayer ? 1 : 0) + (showSalesLayer ? 1 : 0) + (showGridLayer ? 1 : 0) +
       (showExcludedCats.a ? 1 : 0) + (showExcludedCats.w ? 1 : 0) + (showExcludedCats.o ? 1 : 0) +
       '|' + (highlightUnit ? highlightUnit.id : '') +
+      '|' + (isOverviewCanvas ? activeMapFilterKey : '') +
       '|' + vectorCacheRev;
     var vKey = vLayerKey + '|' + view.lng.toFixed(7) + '|' + view.lat.toFixed(7) + '|' + zoom.toFixed(3) + '|' + (mapInteracting ? 1 : 0);
     var vEntry = vectorLayerCache.get(canvas);
@@ -7857,6 +7881,7 @@
         var vMinY = (topLeftY - 16) / scale, vMaxY = (topLeftY + h + 16) / scale;
         for (var i = 0; i < visibleMapUnits.length; i++) {
           var u = visibleMapUnits[i];
+          if (isOverviewCanvas && !overviewFilterAllowsUnit(u)) continue;
           if (highlightUnit && u.id === highlightUnit.id) continue;
           if (!u.bbox || u.bbox[3] < viewWest || u.bbox[1] > viewEast || u.bbox[2] < viewSouth || u.bbox[0] > viewNorth) continue;
           var rBoxes = projectedUnitRingsWithBoxes(u);
@@ -8191,9 +8216,11 @@
     var tapWy = (topLeftY + py) / scale;
     var tolW = 22 / scale;
     var best = null, bestDist = 22;
+    var isOverviewTap = (canvas === $('overview-map'));
     var candidates = mapUnits();
     for (var i = 0; i < candidates.length; i++) {
       var u = candidates[i];
+      if (isOverviewTap && !overviewFilterAllowsUnit(u)) continue;
       if (u.bbox && (u.bbox[3] < tapWest || u.bbox[1] > tapEast || u.bbox[2] < tapSouth || u.bbox[0] > tapNorth)) continue;
       var rings = projectedUnitRingsWithBoxes(u);
       var inside = false, candidateDistance = 22;
@@ -13665,6 +13692,7 @@
     }
     showLimit = 40;
     renderList();
+    drawOverviewMap();
   };
   $('unit-list').onclick = function (ev) {
     var btn = ev.target && ev.target.closest ? ev.target.closest('[data-uid]') : null;
