@@ -284,6 +284,26 @@
             <div class="muted" style="font-size:12px;margin:3px 0 6px;">เลือกไฟล์ชุดงานจาก PC เมื่อเริ่มใช้เครื่องนี้หรืออัปเดตสาขาที่เปิดอยู่</div>
             <button type="button" class="btn btn-sec btn-sm" id="btn-menu-switch-branch" style="min-height:44px;">⇄ สลับสาขา (ไปช่วย / กลับสาขาเดิม)</button>
             <div class="muted" style="font-size:12px;margin:3px 0 6px;">เลือกไฟล์ของสาขาที่ต้องการเปิด ระบบเก็บผลสำรวจ ภาพ และการตั้งค่าทีมของแต่ละสาขาแยกไว้</div>
+            <div id="saved-branches-panel" hidden style="margin:8px 0;padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;">
+              <strong style="font-size:12.5px;color:#0f4c3a;">📌 สาขาที่เก็บไว้ในเครื่อง (แตะสลับได้ทันที)</strong>
+              <div class="muted" style="font-size:11.5px;margin:2px 0 6px;">ไม่ต้องกลับไปหาไฟล์ JSON เดิมซ้ำเมื่อต้องการสลับกลับ</div>
+              <div id="saved-branches-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+            </div>
+            <details id="drive-json-helper" style="margin:8px 0;padding:7px 9px;border:1px solid #cbd5e1;border-radius:10px;background:#f0f9ff;">
+              <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:#0369a1;">☁️ หาไฟล์ JSON จาก Google Drive ไม่เจอ? (iPhone / Android)</summary>
+              <div style="margin-top:6px;font-size:12px;line-height:1.45;color:#1e293b;">
+                <label for="drive-share-link-input" style="margin:0 0 3px;font-size:12px;color:#0f4c3a;">วางลิงก์ไฟล์ Drive ที่เจ้าของสาขาแชร์มา (ทางเลือก)</label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                  <input id="drive-share-link-input" type="url" placeholder="https://drive.google.com/file/d/..." autocomplete="off" spellcheck="false" style="flex:1 1 180px;min-height:44px;font-size:14px;" />
+                  <button type="button" class="btn btn-sec btn-sm" id="btn-drive-share-download" style="min-height:44px;white-space:nowrap;">เปิดลิงก์ดาวน์โหลด</button>
+                </div>
+                <div id="drive-share-link-status" class="muted" role="status" style="margin-top:4px;font-size:11.5px;"></div>
+                <div style="margin-top:6px;padding-top:6px;border-top:1px dashed #bae6fd;">
+                  <div><strong>📱 iPhone / iPad (iOS):</strong> เปิดแอป Google Drive → แตะ <code>...</code> ข้างไฟล์ → เลือก <strong>บันทึกไปยัง “ไฟล์ (Files)”</strong> → กลับมาหน้านี้กดปุ่มโหลดไฟล์แล้วเลือกจาก <strong>On My iPhone / Downloads</strong></div>
+                  <div style="margin-top:4px;"><strong>🤖 Android (Chrome):</strong> กดดาวน์โหลดไฟล์ก่อน → ตอนเลือกไฟล์ถ้าไม่เห็นในหน้าล่าสุด ให้แตะเมนู <code>☰</code> → <strong>ดาวน์โหลด</strong> หรือ <strong>Drive → แชร์กับฉัน</strong> (ถ้าไฟล์ <code>.gz</code>/<code>.json</code> เป็นสีเทา ให้กดบันทึกสำเนาลงเครื่องก่อน)</div>
+                </div>
+              </div>
+            </details>
             <button type="button" class="btn btn-sec btn-sm" id="btn-load-pack-toggle" hidden>เปิดหน้าต่างชุดงาน</button>
             <div style="margin-top:10px;padding-top:8px;border-top:1px dashed #cbd5e1;">
               <button type="button" class="btn btn-sec btn-sm" id="btn-menu-clear-mobile" style="color:#b91c1c;">🗑️ ล้างข้อมูลทั้งหมดในมือถือ เพื่อเริ่มงานใหม่</button>
@@ -424,7 +444,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v274</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v275</div>
       </nav>
     </details>
     </div>
@@ -458,6 +478,11 @@
     <p class="muted" style="margin:6px 0;">เลือกไฟล์ชุดงาน (<code>field-pack-*.json</code> หรือ <code>sales-pack-*.json</code>) ที่ส่งออกมาจากเครื่อง PC — เลือกพร้อมกัน 2 ไฟล์ได้</p>
     <p class="muted" style="margin:4px 0 8px;font-size:12px;">ใช้เมื่อเครื่องว่างหรืออัปเดตสาขาที่เปิดอยู่ หากจะเปิดสาขาอื่นและเก็บงานเดิมไว้ ให้ใช้ “⇄ สลับสาขา” ในเมนูชุดงานสำรวจ</p>
     <input type="file" id="pack-file-input" multiple aria-label="โหลดชุดหน่วยและแปลง เลือกได้พร้อมกันสองไฟล์" accept=".json,.gz,application/json,application/gzip,application/x-gzip,text/plain,application/octet-stream" />
+    <div class="muted" style="margin:6px 0;padding:7px 9px;border:1px solid #bae6fd;border-radius:9px;background:#f0f9ff;font-size:12px;line-height:1.45;">
+      <strong>หาไฟล์ที่เจ้าของสาขาแชร์ใน Drive ไม่เจอ?</strong><br>
+      • <strong>iPhone/iPad:</strong> เปิดแอป Google Drive → กด <code>...</code> ที่ไฟล์ → <strong>บันทึกไปยัง “ไฟล์ (Files)”</strong> ก่อนแล้วค่อยกดเลือกที่นี่<br>
+      • <strong>Android:</strong> ตอนเลือกไฟล์ แตะเมนู <code>☰</code> → <strong>ดาวน์โหลด</strong> หรือ <strong>Drive → แชร์กับฉัน</strong> (หากไฟล์สีเทา ให้ดาวน์โหลดลงเครื่องก่อน)
+    </div>
     <div class="row" style="margin:8px 0"><button type="button" class="btn btn-sec" id="btn-fresh-drive-restore">☁️ กู้คืนงานเดิมจาก Google Drive</button><button type="button" class="btn btn-sec" id="btn-fresh-zip-restore">📥 กู้คืนงานเดิมจากไฟล์สำรอง (ZIP)</button></div><p class="muted">หากมีไฟล์สำรองครบรุ่นใหม่ สามารถกู้คืนได้ทันทีโดยไม่ต้องหาไฟล์ชุดงานต้นฉบับ</p><div id="fresh-drive-status" role="status" class="muted"></div>
     <button type="button" class="btn btn-sec btn-sm" id="btn-clear-mobile">🗑️ ล้างข้อมูลทั้งหมดในมือถือ เพื่อเริ่มงานใหม่ (ไม่สำรองอัตโนมัติ)</button>
   </section>
@@ -1276,6 +1301,214 @@
       } catch (e) {}
     });
   }
+  var SAVED_BRANCH_PREFIX = 'savedBranch:';
+  var deletedBranchShortcutIds = new Set();
+  function branchSnapshotKey(p) {
+    var sc = scopeOf(p);
+    if (!sc) return '';
+    return SAVED_BRANCH_PREFIX + encodeURIComponent(String(sc.province || '') + '_' + String(sc.branch || '') + '|' + String((p && p.surveyRoundId) || ''));
+  }
+  function buildBranchSnapshotRecord(primary, companion, overlays) {
+    var key = branchSnapshotKey(primary);
+    if (!key) return null;
+    var scObj = scopeOf(primary);
+    var pClean = stripPackOverlays(primary);
+    var cClean = companion ? stripPackOverlays(companion) : null;
+    var roadCount = 0, villageCount = 0, salesCount = 0;
+    [pClean, cClean].filter(Boolean).forEach(function (item) {
+      if (salesPack(item)) salesCount += Array.isArray(item.units) ? item.units.length : 0;
+      else {
+        roadCount += Array.isArray(item.units) ? item.units.length : 0;
+        villageCount += Array.isArray(item.villages) ? item.villages.length : 0;
+      }
+    });
+    var bytes = 0;
+    try { bytes = new Blob([JSON.stringify({ p: pClean, c: cClean })]).size; } catch (e) {}
+    return {
+      id: key,
+      scopeKey: String(scObj.province || '') + '_' + String(scObj.branch || ''),
+      province: String(scObj.province || primary.province || ''),
+      branch: String(scObj.branch || primary.branch || ''),
+      round: String(primary.surveyRoundId || ''),
+      label: String(primary.branchName || primary.officeName || ('สาขา ' + primary.branch)),
+      updatedAt: new Date().toISOString(),
+      roadCount: roadCount,
+      villageCount: villageCount,
+      salesCount: salesCount,
+      bytes: bytes,
+      primary: pClean,
+      companion: cClean,
+      overlays: {
+        grid: (overlays && Array.isArray(overlays.grid)) ? overlays.grid : [],
+        excluded: (overlays && Array.isArray(overlays.excluded)) ? overlays.excluded : []
+      }
+    };
+  }
+  function saveBranchSnapshotToIdb(primary, companion, overlays) {
+    var rec = buildBranchSnapshotRecord(primary, companion, overlays);
+    if (!rec) return Promise.resolve(false);
+    return openPhotoDb().then(function (db) {
+      if (!db || !db.objectStoreNames || !db.objectStoreNames.contains('exports')) return false;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction('exports', 'readwrite');
+          tx.objectStore('exports').put(rec);
+          tx.oncomplete = function () { resolve(true); };
+          tx.onerror = function () { resolve(false); };
+          tx.onabort = function () { resolve(false); };
+        } catch (e) { resolve(false); }
+      });
+    }).catch(function () { return false; });
+  }
+  function listSavedBranchesFromIdb() {
+    return openPhotoDb().then(function (db) {
+      if (!db || !db.objectStoreNames || !db.objectStoreNames.contains('exports')) return [];
+      return new Promise(function (resolve) {
+        try {
+          var items = [];
+          var tx = db.transaction('exports', 'readonly');
+          var req = tx.objectStore('exports').openCursor(IDBKeyRange.bound(SAVED_BRANCH_PREFIX, SAVED_BRANCH_PREFIX + '\uffff'));
+          req.onsuccess = function () {
+            var cur = req.result;
+            if (!cur) {
+              items.sort(function (a, b) { return String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')); });
+              resolve(items);
+              return;
+            }
+            var v = cur.value;
+            if (v && v.id && v.primary && v.branch) {
+              items.push({
+                id: v.id,
+                scopeKey: v.scopeKey,
+                province: v.province,
+                branch: v.branch,
+                round: v.round || '',
+                label: v.label || ('สาขา ' + v.branch),
+                updatedAt: v.updatedAt || '',
+                roadCount: v.roadCount || 0,
+                villageCount: v.villageCount || 0,
+                salesCount: v.salesCount || 0,
+                bytes: v.bytes || 0
+              });
+            }
+            cur.continue();
+          };
+          req.onerror = function () { resolve([]); };
+        } catch (e) { resolve([]); }
+      });
+    }).catch(function () { return []; });
+  }
+  function formatCompactBytes(b) {
+    var n = Number(b) || 0;
+    if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+    if (n >= 1024) return Math.round(n / 1024) + ' KB';
+    return n + ' B';
+  }
+  function extractGoogleDriveFileId(input) {
+    var raw = String(input || '').trim();
+    if (!raw) return '';
+    if (/^[A-Za-z0-9_-]{10,120}$/.test(raw)) return raw;
+    var hm = raw.match(/^https?:\/\/(drive|docs)\.google\.com(\/[^\s?#]*)?(\?[^\s#]*)?(#.*)?$/i);
+    if (!hm) return '';
+    var pathPart = hm[2] || '';
+    var queryPart = hm[3] || '';
+    var m = pathPart.match(/\/d\/([A-Za-z0-9_-]{10,120})(?:\/|$)/);
+    if (m) return m[1];
+    var qm = queryPart.match(/[?&]id=([A-Za-z0-9_-]{10,120})(?:&|$)/);
+    if (qm) return qm[1];
+    return '';
+  }
+  function refreshSavedBranchesUi() {
+    var panel = $('saved-branches-panel');
+    var listEl = $('saved-branches-list');
+    if (!panel || !listEl) return Promise.resolve();
+    return listSavedBranchesFromIdb().then(function (items) {
+      if (!items.length) {
+        panel.hidden = true;
+        listEl.innerHTML = '';
+        return;
+      }
+      panel.hidden = false;
+      var activeKey = pack ? branchSnapshotKey(pack) : '';
+      listEl.innerHTML = items.map(function (it) {
+        var isActive = Boolean(activeKey && it.id === activeKey);
+        var parts = [];
+        if (it.roadCount) parts.push('ถนน ' + it.roadCount);
+        if (it.villageCount) parts.push('หมู่บ้าน ' + it.villageCount);
+        if (it.salesCount) parts.push('แปลงขาย ' + it.salesCount);
+        var sizeStr = it.bytes ? (' · ~' + formatCompactBytes(it.bytes)) : '';
+        var roundStr = it.round ? (' · รอบ ' + esc(it.round)) : '';
+        return '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:6px 8px;border:1px solid ' + (isActive ? '#0f766e' : '#cbd5e1') + ';border-radius:8px;background:' + (isActive ? '#f0fdfa' : '#fff') + ';">'
+          + '<div style="min-width:0;flex:1 1 150px;">'
+          + '<div style="font-size:12.5px;font-weight:700;color:#0f172a;">' + esc(it.label) + (isActive ? ' <span style="color:#0f766e;font-size:11px;">(เปิดอยู่)</span>' : '') + '</div>'
+          + '<div class="muted" style="font-size:11px;margin:1px 0 0;">' + esc(parts.join(' · ') || 'ชุดงานสำรวจ') + roundStr + sizeStr + '</div>'
+          + '</div>'
+          + '<div style="display:flex;gap:4px;flex:0 0 auto;">'
+          + (isActive ? '' : '<button type="button" class="btn btn-sec btn-sm" data-open-saved-branch="' + esc(it.id) + '" style="min-height:40px;padding:4px 10px;font-size:12px;">เปิดสาขานี้</button><button type="button" class="btn btn-sec btn-sm" data-del-saved-branch="' + esc(it.id) + '" data-del-branch-label="' + esc(it.label) + '" style="min-height:40px;padding:4px 8px;font-size:12px;color:#b91c1c;" aria-label="ลบชุดงานสาขา ' + esc(it.label) + '">ลบ</button>')
+          + '</div></div>';
+      }).join('');
+      Array.prototype.forEach.call(listEl.querySelectorAll('[data-open-saved-branch]'), function (btn) {
+        btn.onclick = function () { openSavedBranchById(btn.getAttribute('data-open-saved-branch')); };
+      });
+      Array.prototype.forEach.call(listEl.querySelectorAll('[data-del-saved-branch]'), function (btn) {
+        btn.onclick = function () { deleteSavedBranchById(btn.getAttribute('data-del-saved-branch'), btn.getAttribute('data-del-branch-label')); };
+      });
+    });
+  }
+  async function openSavedBranchById(snapshotId) {
+    if (!snapshotId || packImportBusy) return;
+    packImportBusy = true;
+    try {
+      var db = await openPhotoDb();
+      if (!db || !db.objectStoreNames || !db.objectStoreNames.contains('exports')) throw Error('เปิดที่เก็บข้อมูลในเครื่องไม่ได้');
+      var rec = await new Promise(function (resolve) {
+        try {
+          var req = db.transaction('exports', 'readonly').objectStore('exports').get(snapshotId);
+          req.onsuccess = function () { resolve(req.result || null); };
+          req.onerror = function () { resolve(null); };
+        } catch (e) { resolve(null); }
+      });
+      if (!rec || !rec.primary) throw Error('ไม่พบข้อมูลชุดงานสาขานี้ในเครื่อง กรุณาเลือกไฟล์ JSON ผ่านปุ่มสลับสาขา');
+      validatePack(rec.primary);
+      if (rec.companion) validatePack(rec.companion);
+      var msg = 'สลับไปเปิด ' + (rec.label || ('สาขา ' + rec.branch)) + ' ใช่หรือไม่?\n\nระบบจะเก็บผลสำรวจ ภาพถ่าย และการตั้งค่าทีมของสาขาอื่นแยกไว้ในเครื่องไม่หาย';
+      if (!window.confirm(msg)) return;
+      var primaryWithOverlays = rec.primary;
+      if (rec.overlays && ((Array.isArray(rec.overlays.grid) && rec.overlays.grid.length) || (Array.isArray(rec.overlays.excluded) && rec.overlays.excluded.length))) {
+        primaryWithOverlays = Object.assign({}, rec.primary, {
+          grid4000: rec.overlays.grid || [],
+          excludedUnits: rec.overlays.excluded || []
+        });
+      }
+      await replaceImportedPacks(primaryWithOverlays, rec.companion || null, true);
+      refreshPhotoCounts(function () { renderList(); });
+      refreshSavedBranchesUi();
+      alert('สลับมาเปิด ' + (rec.label || ('สาขา ' + rec.branch)) + ' เรียบร้อยแล้ว');
+    } catch (e) {
+      alert('เปิดสาขาที่เก็บไว้ไม่สำเร็จ: ' + e.message);
+    } finally {
+      packImportBusy = false;
+    }
+  }
+  async function deleteSavedBranchById(snapshotId, label) {
+    if (!snapshotId || packImportBusy) return;
+    var warn = 'ลบทางลัดชุดงาน “' + (label || snapshotId) + '” ออกจากรายการสาขาที่เก็บไว้ใช่หรือไม่? (ไม่มีการสำรองอัตโนมัติ)\n\nผลสำรวจและภาพถ่ายที่บันทึกไว้จะไม่ถูกลบ หากต้องการกลับมาเปิดสาขานี้ภายหลัง สามารถเลือกไฟล์ JSON ผ่านปุ่ม “⇄ สลับสาขา” ได้';
+    if (!window.confirm(warn)) return;
+    try {
+      var db = await openPhotoDb();
+      if (!db || !db.objectStoreNames || !db.objectStoreNames.contains('exports')) return;
+      await new Promise(function (resolve, reject) {
+        var tx = db.transaction('exports', 'readwrite');
+        tx.objectStore('exports').delete(snapshotId);
+        tx.oncomplete = resolve;
+        tx.onerror = function () { reject(tx.error || Error('ลบไม่สำเร็จ')); };
+      });
+      deletedBranchShortcutIds.add(snapshotId);
+      refreshSavedBranchesUi();
+    } catch (e) {
+      alert('ลบรายการสาขาไม่สำเร็จ: ' + e.message);
+    }
+  }
   function savePacksToIdb(primary, companion) {
     openPhotoDb().then(function (db) {
       if (!db || !db.objectStoreNames || !db.objectStoreNames.contains('exports')) return;
@@ -1285,6 +1518,10 @@
         if (primary) st.put({ id: 'pack:primary', data: primary });
         if (companion) st.put({ id: 'pack:companion', data: companion });
         else st.delete('pack:companion');
+        if (primary) {
+          var currentSnap = buildBranchSnapshotRecord(primary, companion, { grid: overlayGrid4000, excluded: overlayExcludedUnits });
+          if (currentSnap && !deletedBranchShortcutIds.has(currentSnap.id)) st.put(currentSnap);
+        }
       } catch (e) {}
     });
   }
@@ -5961,7 +6198,6 @@
   async function validateTeamConfig(data) {
     if (!pack || data.branch !== pack.branch) throw Error('กรุณาโหลดชุดงานสาขาเดียวกับทีมก่อน');
     if (data.province && pack.province && String(data.province) !== String(pack.province)) throw Error('รหัสจังหวัดของทีมไม่ตรงกับชุดงานที่เปิดอยู่');
-    if (data.packId && pack.packId && String(data.packId) !== String(pack.packId)) throw Error('ไฟล์ชุดงาน (.json) ในเครื่องนี้คนละชุดกับของเจ้าของทีม กรุณาให้เจ้าของสาขาส่งไฟล์ .json ล่าสุดตัวเดียวกันมาโหลดใหม่ (หรือกดสร้างทีมใหม่ด้วยไฟล์ล่าสุด)');
     var endpoint = new URL(data.endpoint);
     var isLocalHostPage = typeof location !== 'undefined' && (location.hostname === '127.0.0.1' || location.hostname === 'localhost');
     var isLocalEndpoint = isLocalHostPage && endpoint.protocol === 'http:' && (endpoint.hostname === '127.0.0.1' || endpoint.hostname === 'localhost');
@@ -7049,8 +7285,21 @@
         }
         var store = tx.objectStore('exports');
         if (!preserveOtherScopes) store.clear();
-        else store.delete('current');
-        if (primary) writeActiveOverlays(store, overlays && overlays.grid, overlays && overlays.excluded);
+        else {
+          store.delete('current');
+          if (pack) {
+            var outgoingSnap = buildBranchSnapshotRecord(pack, companionPack, { grid: overlayGrid4000, excluded: overlayExcludedUnits });
+            if (outgoingSnap && !deletedBranchShortcutIds.has(outgoingSnap.id)) store.put(outgoingSnap);
+          }
+        }
+        if (primary) {
+          writeActiveOverlays(store, overlays && overlays.grid, overlays && overlays.excluded);
+          var incomingSnap = buildBranchSnapshotRecord(primary, companion, overlays);
+          if (incomingSnap) {
+            deletedBranchShortcutIds.delete(incomingSnap.id);
+            store.put(incomingSnap);
+          }
+        }
         if (primary && !preserveOtherScopes) resetExportLedgerInTransaction(tx, primary, companion);
         if (primary) store.put({ id: 'pack:primary', data: primary });
         if (companion) store.put({ id: 'pack:companion', data: companion });
@@ -10838,6 +11087,28 @@
   $('btn-export-top').onclick = function() { if ($('tools-sec-export')) $('tools-sec-export').open = true; exportResultsJson(); };
   if($('btn-export-all'))$('btn-export-all').onclick=function(){if ($('tools-sec-export')) $('tools-sec-export').open = true; exportResultsJson(true);};
   if ($('btn-menu-pick-pack')) $('btn-menu-pick-pack').onclick = function () { if ($('pack-file-input')) { $('pack-file-input').value = ''; $('pack-file-input').click(); } };
+  if ($('btn-drive-share-download')) {
+    $('btn-drive-share-download').onclick = function () {
+      var inputEl = $('drive-share-link-input');
+      var statusEl = $('drive-share-link-status');
+      var fileId = extractGoogleDriveFileId(inputEl ? inputEl.value : '');
+      if (!fileId) {
+        if (statusEl) statusEl.textContent = '❌ ไม่พบรหัสไฟล์ในลิงก์ กรุณาวางลิงก์จาก Google Drive ให้ครบ (เช่น https://drive.google.com/file/d/...)';
+        return;
+      }
+      var dlUrl = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(fileId);
+      if (statusEl) {
+        statusEl.innerHTML = '✅ พร้อมดาวน์โหลด: <a href="' + esc(dlUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0369a1;font-weight:700;text-decoration:underline;">แตะที่นี่เพื่อดาวน์โหลดไฟล์ลงเครื่อง</a> แล้วกลับมากดปุ่มโหลดไฟล์ JSON ด้านบน';
+      }
+      try { window.open(dlUrl, '_blank', 'noopener,noreferrer'); } catch (e) {}
+    };
+  }
+  if ($('tools-sec-pack')) {
+    $('tools-sec-pack').addEventListener('toggle', function () {
+      if ($('tools-sec-pack').open) refreshSavedBranchesUi();
+    });
+  }
+  refreshSavedBranchesUi();
   if ($('btn-menu-clear-mobile')) $('btn-menu-clear-mobile').onclick = function () { if ($('btn-clear-mobile')) $('btn-clear-mobile').click(); };
   if (typeof document !== 'undefined' && document.querySelectorAll) {
     var accList = Array.prototype.slice.call(document.querySelectorAll('.tools-acc'));
@@ -13695,6 +13966,7 @@
       if (!window.confirm(replaceWarning + '\n\nหากกด “ตกลง” ชุดงาน ผลสำรวจ ภาพถ่าย และประวัติส่งออกของทุกสาขาในแอปนี้จะถูกลบถาวรโดยไม่มีการสำรองก่อนนำเข้า\n\nหากต้องการเก็บงานเดิม กด “ยกเลิก” แล้วเลือก “⇄ สลับสาขา” ในเมนูชุดงานสำรวจ')) return;
       await replaceImportedPacks(selected, other, false);
       refreshPhotoCounts(function() { renderList(); });
+      refreshSavedBranchesUi();
       if ($('reviewer-prompt-card')) {
         var prevRev = '';
         try { prevRev = ($('in-reviewer') && $('in-reviewer').value.trim()) || localStorage.getItem(REVIEWER_KEY) || ''; } catch (e) {}
@@ -15813,6 +16085,7 @@
         await replaceImportedPacks(selected, other, true);
         try { if (selected && selected.branch) localStorage.setItem('road_mobile_helper_branch_v1_' + String(selected.branch), '1'); } catch (e) {}
         refreshPhotoCounts(function () { renderList(); });
+        refreshSavedBranchesUi();
         alert('สลับชุดงานไปสาขา ' + selected.branch + ' แล้ว (ข้อมูลสาขาเดิมในเครื่องยังอยู่ครบ)');
       } catch (e) {
         alert('สลับชุดงานไม่สำเร็จ: ' + e.message);
@@ -15864,8 +16137,8 @@
     if ($('team-invite-status')) $('team-invite-status').textContent = 'กำลังสร้างรหัสเชิญเฉพาะบุคคล…';
     try {
       if (!teamConfig || teamConfig.version !== 2 || teamConfig.role !== 'owner') throw Error('เฉพาะผู้รับผิดชอบสาขาเท่านั้นที่เชิญผู้ช่วยได้');
-      if (teamConfig.packId && pack && pack.packId && String(teamConfig.packId) !== String(pack.packId)) {
-        throw Error('ทีมเดิมผูกกับไฟล์ชุดงานรุ่นเก่า กรุณากด “สร้างทีมสำหรับสาขานี้” ใหม่สำหรับชุดงานปัจจุบันก่อนสร้างรหัสเชิญ');
+      if (pack && teamConfig.branch !== pack.branch) {
+        throw Error('กรุณาเปิดชุดงานสาขาเดียวกับทีมก่อนสร้างรหัสเชิญ');
       }
       var label = ($('team-member-label').value || '').trim();
       if (!label) throw Error('กรุณาระบุชื่อผู้ช่วยก่อนสร้างรหัสเชิญ');
