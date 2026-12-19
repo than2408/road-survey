@@ -447,7 +447,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v279</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v280</div>
       </nav>
     </details>
     </div>
@@ -14409,10 +14409,13 @@
     var activeRec = null;
     var userStopped = false;
     var silenceTimer = null;
+    var restartTimer = null;
     var addedAny = false;
+    var lastFinalText = '';
     var SILENCE_MS = 4500;
     function clearSilenceTimer() {
       if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+      if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
     }
     function setVoiceUi(listening, msg) {
       if (voiceBtn) {
@@ -14465,6 +14468,7 @@
       }
       userStopped = false;
       addedAny = false;
+      lastFinalText = '';
       try {
         var rec = new SpeechRec();
         rec.lang = 'th-TH';
@@ -14487,7 +14491,8 @@
           }
           if (finals.length) {
             var spoken = finals.join(' ').trim();
-            if (spoken) {
+            if (spoken && spoken !== lastFinalText) {
+              lastFinalText = spoken;
               var cur = (targetInput.value || '').trim();
               targetInput.value = cur ? (cur + ' ' + spoken) : spoken;
               addedAny = true;
@@ -14513,8 +14518,17 @@
         };
         rec.onend = function () {
           if (activeRec === rec && !userStopped) {
-            // Some Android/iOS browsers auto-end early after a pause; keep listening until silenceTimer fires.
-            try { rec.start(); return; } catch (e) {}
+            // Brief backoff before restarting avoids Android Chrome rapid-fire replay loops.
+            restartTimer = setTimeout(function () {
+              restartTimer = null;
+              if (activeRec !== rec || userStopped) return;
+              try { rec.start(); } catch (e) {
+                clearSilenceTimer();
+                activeRec = null;
+                setVoiceUi(false, addedAny ? '✓ เพิ่มข้อความจากเสียงแล้ว' : '');
+              }
+            }, 120);
+            return;
           }
           if (activeRec === rec) {
             clearSilenceTimer();
@@ -14524,6 +14538,9 @@
             }
           }
         };
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+          window.addEventListener('pagehide', function () { if (activeRec === rec) stopVoice(''); }, { once: true });
+        }
         rec.start();
       } catch (e) {
         clearSilenceTimer();
