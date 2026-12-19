@@ -280,8 +280,10 @@
           <div class="tools-acc-body">
             <button type="button" class="btn" id="btn-gps-find">📍 เปิด GPS ดูตำแหน่งฉัน</button>
             <div id="gps-status" class="muted" style="margin:4px 0 8px;font-size:12px;">กดปุ่ม GPS เพื่อแสดงตำแหน่งคุณบนแผนที่และเรียงถนนใกล้ตัว</div>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-menu-pick-pack">📂 เลือกไฟล์ชุดงานใหม่ / อัปเดตชุดงาน</button>
-            <div class="muted" style="font-size:11.5px;margin:3px 0 6px;">เลือกไฟล์ <code>field-pack-*.json</code> หรือ <code>sales-pack-*.json</code> จาก PC — สาขาเดิมเก็บงานเดิมไว้ สาขาใหม่จะล้างของเดิมหลังยืนยัน</div>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-menu-pick-pack">📂 โหลดไฟล์ชุดงาน (เครื่องว่าง / อัปเดตสาขาเดิม)</button>
+            <div class="muted" style="font-size:12px;margin:3px 0 6px;">เลือกไฟล์ชุดงานจาก PC เมื่อเริ่มใช้เครื่องนี้หรืออัปเดตสาขาที่เปิดอยู่</div>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-menu-switch-branch" style="min-height:44px;">⇄ สลับสาขา (ไปช่วย / กลับสาขาเดิม)</button>
+            <div class="muted" style="font-size:12px;margin:3px 0 6px;">เลือกไฟล์ของสาขาที่ต้องการเปิด ระบบเก็บผลสำรวจ ภาพ และการตั้งค่าทีมของแต่ละสาขาแยกไว้</div>
             <button type="button" class="btn btn-sec btn-sm" id="btn-load-pack-toggle" hidden>เปิดหน้าต่างชุดงาน</button>
             <div style="margin-top:10px;padding-top:8px;border-top:1px dashed #cbd5e1;">
               <button type="button" class="btn btn-sec btn-sm" id="btn-menu-clear-mobile" style="color:#b91c1c;">🗑️ ล้างข้อมูลทั้งหมดในมือถือ เพื่อเริ่มงานใหม่</button>
@@ -347,11 +349,11 @@
             </div>
 
             <div id="team-helper-card" style="padding:10px;border:1px solid #cbd5e1;border-left:4px solid #0369a1;border-radius:10px;background:#f8fafc;margin-bottom:10px;">
-              <strong style="font-size:12.5px;color:#0369a1;">🤝 2) สำหรับผู้ช่วย (ไปช่วยสำรวจสาขาอื่น)</strong>
-              <button type="button" class="btn btn-sec btn-sm" id="btn-toggle-helper-section" hidden style="margin-top:6px;min-height:44px;font-size:12px;">🤝 ต้องการสลับไปเป็นผู้ช่วยสาขาอื่น? (แตะเพื่อเปิด)</button>
+              <strong style="font-size:12.5px;color:#0369a1;">🤝 2) สำหรับผู้ช่วยและการสลับสาขา</strong>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-toggle-helper-section" hidden style="margin-top:6px;min-height:44px;font-size:12px;">⇄ สลับสาขาหรือเข้าทีมผู้ช่วย</button>
               <div id="team-helper-body">
-              <div class="muted" style="margin-top:4px;font-size:12px;">ขั้นที่ 1 โหลดชุดงานของสาขาที่จะไปช่วย → ขั้นที่ 2 วางรหัสเชิญ (ขึ้นต้น roadteam2.) → ขั้นที่ 3 กดปุ่มเข้าทีมด้านล่าง</div>
-              <button type="button" class="btn btn-sec btn-sm" id="btn-helper-switch-pack" style="margin-top:6px;">🤝 สลับไปช่วยอีกสาขา (เก็บงานสาขาตัวเองไว้ไม่หาย)</button>
+              <div class="muted" style="margin-top:4px;font-size:12px;">เครื่องว่างหรืออัปเดตสาขาที่เปิดอยู่ ให้ใช้ “โหลดไฟล์ชุดงาน” ในเมนูชุดงานสำรวจ ไปช่วยหรือกลับสาขาเดิม ให้ใช้ปุ่มด้านล่างแล้วเลือกไฟล์ของสาขานั้น หากได้รับรหัสเชิญใหม่ ให้วางรหัสแล้วกด “เข้าทีมจากรหัส”</div>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-helper-switch-pack" style="margin-top:6px;min-height:44px;">⇄ สลับสาขา (ไปช่วย / กลับสาขาเดิม) — เก็บงานเดิมไว้</button>
               <input type="file" id="helper-pack-file-input" accept=".json,.gz,application/json,application/gzip,application/x-gzip,text/plain,application/octet-stream" multiple hidden />
               <div id="team-helper-joined-box" hidden style="margin-top:8px;padding:8px 10px;border:1.5px solid #16a34a;border-radius:8px;background:#f0fdf4;color:#166534;font-size:12px;line-height:1.45;">✅ เชื่อมต่อทีมในฐานะผู้ช่วยแล้ว · ไม่ต้องวางรหัสเชิญซ้ำ (ระบบบันทึกสิทธิ์ไว้ในเครื่องนี้และซ่อนรหัสเพื่อความปลอดภัย)</div>
               <button type="button" class="btn btn-sec btn-sm" id="btn-toggle-join-form" hidden style="margin-top:6px;min-height:44px;font-size:12px;">🔑 วางรหัสเชิญใหม่ / เปลี่ยนทีม</button>
@@ -422,7 +424,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v273</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v274</div>
       </nav>
     </details>
     </div>
@@ -454,7 +456,7 @@
   <section class="card" id="pack-loader-card" hidden>
     <strong>📂 นำเข้าชุดงานสำรวจจากเครื่อง PC / เริ่มงานใหม่</strong>
     <p class="muted" style="margin:6px 0;">เลือกไฟล์ชุดงาน (<code>field-pack-*.json</code> หรือ <code>sales-pack-*.json</code>) ที่ส่งออกมาจากเครื่อง PC — เลือกพร้อมกัน 2 ไฟล์ได้</p>
-    <p class="muted" style="margin:4px 0 8px;font-size:12px;">• <strong>ไฟล์สาขาเดิม:</strong> อัปเดตข้อมูลและเก็บผลสำรวจ/ภาพเดิมไว้ครบ<br>• <strong>ไฟล์สาขาใหม่ หรือกดปุ่มล้างข้อมูลด้านล่าง:</strong> ล้างงานและภาพเดิมทั้งหมดเพื่อเริ่มงานใหม่ (ระบบจะถามยืนยันก่อนทุกครั้ง ไม่มีสำรองอัตโนมัติ)</p>
+    <p class="muted" style="margin:4px 0 8px;font-size:12px;">ใช้เมื่อเครื่องว่างหรืออัปเดตสาขาที่เปิดอยู่ หากจะเปิดสาขาอื่นและเก็บงานเดิมไว้ ให้ใช้ “⇄ สลับสาขา” ในเมนูชุดงานสำรวจ</p>
     <input type="file" id="pack-file-input" multiple aria-label="โหลดชุดหน่วยและแปลง เลือกได้พร้อมกันสองไฟล์" accept=".json,.gz,application/json,application/gzip,application/x-gzip,text/plain,application/octet-stream" />
     <div class="row" style="margin:8px 0"><button type="button" class="btn btn-sec" id="btn-fresh-drive-restore">☁️ กู้คืนงานเดิมจาก Google Drive</button><button type="button" class="btn btn-sec" id="btn-fresh-zip-restore">📥 กู้คืนงานเดิมจากไฟล์สำรอง (ZIP)</button></div><p class="muted">หากมีไฟล์สำรองครบรุ่นใหม่ สามารถกู้คืนได้ทันทีโดยไม่ต้องหาไฟล์ชุดงานต้นฉบับ</p><div id="fresh-drive-status" role="status" class="muted"></div>
     <button type="button" class="btn btn-sec btn-sm" id="btn-clear-mobile">🗑️ ล้างข้อมูลทั้งหมดในมือถือ เพื่อเริ่มงานใหม่ (ไม่สำรองอัตโนมัติ)</button>
@@ -5862,7 +5864,7 @@
       if (helperBody) helperBody.hidden = !teamHelperExpandedOverride;
       if (toggleHelper) {
         toggleHelper.hidden = false;
-        toggleHelper.textContent = teamHelperExpandedOverride ? '▲ ซ่อนส่วนสำหรับผู้ช่วย' : '🤝 ต้องการสลับไปเป็นผู้ช่วยสาขาอื่น? (แตะเพื่อเปิด)';
+        toggleHelper.textContent = teamHelperExpandedOverride ? '▲ ซ่อนส่วนสำหรับผู้ช่วย' : '⇄ สลับสาขาหรือเข้าทีมผู้ช่วย';
       }
       if (joinedBox) joinedBox.hidden = true;
       if (toggleJoin) toggleJoin.hidden = true;
@@ -13689,7 +13691,8 @@
         try { savedState = JSON.parse(localStorage.getItem(PACK_STATE_KEY) || 'null'); } catch(e) { throw Error('สถานะชุดงานเดิมอ่านไม่ได้ กรุณาตรวจข้อมูลก่อนนำเข้า'); }
         if (savedState && savedState.mode === 'manual') throw Error('ชุดงานเดิมยังเปิดไม่สำเร็จ กรุณาเปิดแอปใหม่หรือกู้คืนก่อน ไม่ล้างข้อมูลเดิม');
       }
-      if (!window.confirm('นำเข้าชุดงานใหม่แทนที่ชุดเดิมใช่หรือไม่?\n\nชุดงาน ผลสำรวจ และภาพถ่ายเดิมทั้งหมดในแอปนี้จะถูกลบถาวรโดยไม่มีการสำรองก่อนนำเข้า (ไฟล์สำรองที่เก็บไว้ในเครื่องหรือ Google Drive จะยังอยู่เดิม)\n\nหากต้องการเก็บข้อมูลเดิมไว้ ให้กด “ยกเลิก”')) return;
+      var replaceWarning = pack ? 'ไฟล์ที่เลือกเป็นสาขา ' + selected.branch + ' แต่ตอนนี้เปิดสาขา ' + pack.branch + ' อยู่' : 'ยืนยันนำเข้าชุดงานสาขา ' + selected.branch + ' เพื่อเริ่มงานใหม่';
+      if (!window.confirm(replaceWarning + '\n\nหากกด “ตกลง” ชุดงาน ผลสำรวจ ภาพถ่าย และประวัติส่งออกของทุกสาขาในแอปนี้จะถูกลบถาวรโดยไม่มีการสำรองก่อนนำเข้า\n\nหากต้องการเก็บงานเดิม กด “ยกเลิก” แล้วเลือก “⇄ สลับสาขา” ในเมนูชุดงานสำรวจ')) return;
       await replaceImportedPacks(selected, other, false);
       refreshPhotoCounts(function() { renderList(); });
       if ($('reviewer-prompt-card')) {
@@ -15772,6 +15775,7 @@
   });
   if ($('btn-helper-switch-pack') && $('helper-pack-file-input')) {
     $('btn-helper-switch-pack').onclick = function () { $('helper-pack-file-input').click(); };
+    $('btn-menu-switch-branch').onclick = $('btn-helper-switch-pack').onclick;
     $('helper-pack-file-input').onchange = async function (ev) {
       var files = Array.from((ev.target && ev.target.files) || []);
       ev.target.value = '';
@@ -15779,7 +15783,9 @@
       if (files.length > 2) { alert('เลือกได้สูงสุด 2 ไฟล์ (ชุดหน่วยที่ดิน และชุดแปลงซื้อขายของสาขาเดียวกัน)'); return; }
       packImportBusy = true;
       var switchBtn = $('btn-helper-switch-pack');
+      var menuSwitchBtn = $('btn-menu-switch-branch');
       if (switchBtn) switchBtn.disabled = true;
+      if (menuSwitchBtn) menuSwitchBtn.disabled = true;
       try {
         var loaded = [];
         for (var i = 0; i < files.length; i++) {
@@ -15802,7 +15808,7 @@
           await updateImportedPacks(loaded);
           return;
         }
-        var msg = 'สลับชุดงานไปสาขา ' + selected.branch + ' (โหมดผู้ช่วย) ใช่หรือไม่?\n\nข้อมูลสำรวจ ภาพถ่าย และตั้งค่าทีมของสาขาเดิมจะถูกเก็บแยกไว้ในเครื่องครบถ้วน ไม่ถูกลบและไม่ปะปน';
+        var msg = 'เปิดชุดงานสาขา ' + selected.branch + ' ใช่หรือไม่?\n\nระบบจะเก็บผลสำรวจ ภาพถ่าย และการตั้งค่าทีมของสาขาอื่นแยกไว้ในเครื่อง';
         if (!window.confirm(msg)) return;
         await replaceImportedPacks(selected, other, true);
         try { if (selected && selected.branch) localStorage.setItem('road_mobile_helper_branch_v1_' + String(selected.branch), '1'); } catch (e) {}
@@ -15813,6 +15819,7 @@
       } finally {
         packImportBusy = false;
         if (switchBtn) switchBtn.disabled = false;
+        if (menuSwitchBtn) menuSwitchBtn.disabled = false;
       }
     };
   }
