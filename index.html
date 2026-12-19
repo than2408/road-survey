@@ -284,18 +284,20 @@
             <div class="muted" style="font-size:12px;margin:3px 0 6px;">เลือกไฟล์ชุดงานจาก PC เมื่อเริ่มใช้เครื่องนี้หรืออัปเดตสาขาที่เปิดอยู่</div>
             <button type="button" class="btn btn-sec btn-sm" id="btn-menu-switch-branch" style="min-height:44px;">⇄ สลับสาขา (ไปช่วย / กลับสาขาเดิม)</button>
             <div class="muted" style="font-size:12px;margin:3px 0 6px;">เลือกไฟล์ของสาขาที่ต้องการเปิด ระบบเก็บผลสำรวจ ภาพ และการตั้งค่าทีมของแต่ละสาขาแยกไว้</div>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-pick-pack" style="min-height:44px;margin-top:4px;border-color:#0284c7;color:#0369a1;">☁️ เลือกไฟล์ชุดงานจาก Google Drive (ของฉัน / แชร์กับฉัน)</button>
+            <div id="gdrive-picker-status" class="muted" role="status" style="font-size:11.5px;margin:2px 0 6px;"></div>
             <div id="saved-branches-panel" hidden style="margin:8px 0;padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;">
               <strong style="font-size:12.5px;color:#0f4c3a;">📌 สาขาที่เก็บไว้ในเครื่อง (แตะสลับได้ทันที)</strong>
               <div class="muted" style="font-size:11.5px;margin:2px 0 6px;">ไม่ต้องกลับไปหาไฟล์ JSON เดิมซ้ำเมื่อต้องการสลับกลับ</div>
               <div id="saved-branches-list" style="display:flex;flex-direction:column;gap:6px;"></div>
             </div>
             <details id="drive-json-helper" style="margin:8px 0;padding:7px 9px;border:1px solid #cbd5e1;border-radius:10px;background:#f0f9ff;">
-              <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:#0369a1;">☁️ หาไฟล์ JSON จาก Google Drive ไม่เจอ? (iPhone / Android)</summary>
+              <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:#0369a1;">🔗 วางลิงก์ Google Drive / วิธีหาไฟล์บน iPhone &amp; Android</summary>
               <div style="margin-top:6px;font-size:12px;line-height:1.45;color:#1e293b;">
-                <label for="drive-share-link-input" style="margin:0 0 3px;font-size:12px;color:#0f4c3a;">วางลิงก์ไฟล์ Drive ที่เจ้าของสาขาแชร์มา (ทางเลือก)</label>
+                <label for="drive-share-link-input" style="margin:0 0 3px;font-size:12px;color:#0f4c3a;">วางลิงก์ไฟล์หรือโฟลเดอร์ Drive ที่เจ้าของสาขาแชร์มา (ทางเลือก)</label>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                  <input id="drive-share-link-input" type="url" placeholder="https://drive.google.com/file/d/..." autocomplete="off" spellcheck="false" style="flex:1 1 180px;min-height:44px;font-size:14px;" />
-                  <button type="button" class="btn btn-sec btn-sm" id="btn-drive-share-download" style="min-height:44px;white-space:nowrap;">เปิดลิงก์ดาวน์โหลด</button>
+                  <input id="drive-share-link-input" type="url" placeholder="https://drive.google.com/file/d/... หรือ /drive/folders/..." autocomplete="off" spellcheck="false" style="flex:1 1 180px;min-height:44px;font-size:14px;" />
+                  <button type="button" class="btn btn-sec btn-sm" id="btn-drive-share-download" style="min-height:44px;white-space:nowrap;">เปิดลิงก์ Drive</button>
                 </div>
                 <div id="drive-share-link-status" class="muted" role="status" style="margin-top:4px;font-size:11.5px;"></div>
                 <div style="margin-top:6px;padding-top:6px;border-top:1px dashed #bae6fd;">
@@ -444,7 +446,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v275</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v276</div>
       </nav>
     </details>
     </div>
@@ -478,6 +480,8 @@
     <p class="muted" style="margin:6px 0;">เลือกไฟล์ชุดงาน (<code>field-pack-*.json</code> หรือ <code>sales-pack-*.json</code>) ที่ส่งออกมาจากเครื่อง PC — เลือกพร้อมกัน 2 ไฟล์ได้</p>
     <p class="muted" style="margin:4px 0 8px;font-size:12px;">ใช้เมื่อเครื่องว่างหรืออัปเดตสาขาที่เปิดอยู่ หากจะเปิดสาขาอื่นและเก็บงานเดิมไว้ ให้ใช้ “⇄ สลับสาขา” ในเมนูชุดงานสำรวจ</p>
     <input type="file" id="pack-file-input" multiple aria-label="โหลดชุดหน่วยและแปลง เลือกได้พร้อมกันสองไฟล์" accept=".json,.gz,application/json,application/gzip,application/x-gzip,text/plain,application/octet-stream" />
+    <div class="row" style="margin:6px 0;"><button type="button" class="btn btn-sec btn-sm" id="btn-fresh-gdrive-pick-pack" style="min-height:44px;border-color:#0284c7;color:#0369a1;">☁️ เลือกไฟล์ชุดงานจาก Google Drive (ของฉัน / แชร์กับฉัน)</button></div>
+    <div id="fresh-gdrive-picker-status" class="muted" role="status" style="font-size:11.5px;margin-bottom:4px;"></div>
     <div class="muted" style="margin:6px 0;padding:7px 9px;border:1px solid #bae6fd;border-radius:9px;background:#f0f9ff;font-size:12px;line-height:1.45;">
       <strong>หาไฟล์ที่เจ้าของสาขาแชร์ใน Drive ไม่เจอ?</strong><br>
       • <strong>iPhone/iPad:</strong> เปิดแอป Google Drive → กด <code>...</code> ที่ไฟล์ → <strong>บันทึกไปยัง “ไฟล์ (Files)”</strong> ก่อนแล้วค่อยกดเลือกที่นี่<br>
@@ -947,10 +951,11 @@
   </section>
   <section id="view-discovery" hidden>
     <div class="card" style="border:1.5px solid #f472b6;">
+      <fieldset id="disc-editor" style="border:0;margin:0;padding:0;min-width:0;">
       <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
         <strong id="disc-form-title" style="font-size:15px;color:#9d174d;">➕ รายการพบใหม่หน้างาน</strong>
       </div>
-      <div class="row" style="gap:6px;margin-bottom:8px;">
+      <div id="disc-kind-picker" class="row" style="gap:6px;margin-bottom:8px;">
         <button type="button" class="btn btn-sm" id="btn-disc-kind-sale" style="margin:0;">🏷️ แปลงประกาศขายใหม่ (ปักหมุด)</button>
         <button type="button" class="btn btn-sec btn-sm" id="btn-disc-kind-village" style="margin:0;">🏘️ หมู่บ้านจัดสรรใหม่ (ปักหมุด)</button>
         <button type="button" class="btn btn-sec btn-sm" id="btn-disc-kind-road" style="margin:0;">🛣️ ถนนตัดใหม่ (ขีดเส้น)</button>
@@ -1054,11 +1059,21 @@
         <div id="disc-photo-grid" class="photo-grid"></div>
       </div>
 
-      <div id="disc-save-msg" class="ok-box" hidden style="margin-top:8px;"></div>
       <div class="row" style="gap:6px;margin-top:10px;">
         <button type="button" class="btn btn-sec" id="btn-disc-save-draft">บันทึกร่าง</button>
         <button type="button" class="btn" id="btn-disc-save-ready" style="background:#be185d;">เสร็จหน้างาน</button>
         <button type="button" class="btn btn-sec btn-sm" id="btn-disc-delete" style="flex:0 0 auto;color:#dc2626;">🗑️ ลบ</button>
+      </div>
+      </fieldset>
+      <div id="disc-save-msg" class="ok-box" role="status" hidden style="margin-top:8px;"></div>
+      <div id="disc-after-save" hidden style="margin-top:10px;">
+        <strong>เพิ่มรายการพบใหม่ต่อจากตำแหน่งเดิม</strong>
+        <div class="row" style="gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" id="btn-disc-next-road" style="min-height:44px;">เพิ่มถนนตัดใหม่</button>
+          <button type="button" class="btn btn-sm" id="btn-disc-next-sale" style="min-height:44px;">เพิ่มแปลงประกาศขาย</button>
+          <button type="button" class="btn btn-sm" id="btn-disc-next-village" style="min-height:44px;">เพิ่มหมู่บ้านจัดสรร</button>
+        </div>
+        <button type="button" class="btn btn-sec btn-sm" id="btn-disc-edit-saved" style="min-height:44px;">แก้ไขรายการที่เพิ่งบันทึก</button>
       </div>
       <button type="button" class="btn btn-sec" id="btn-disc-back" style="width:100%;margin-top:6px;">← กลับแผนที่</button>
     </div>
@@ -1404,19 +1419,25 @@
     if (n >= 1024) return Math.round(n / 1024) + ' KB';
     return n + ' B';
   }
-  function extractGoogleDriveFileId(input) {
+  function extractGoogleDriveTarget(input) {
     var raw = String(input || '').trim();
-    if (!raw) return '';
-    if (/^[A-Za-z0-9_-]{10,120}$/.test(raw)) return raw;
+    if (!raw) return null;
+    if (/^[A-Za-z0-9_-]{10,120}$/.test(raw)) return { type: 'file', id: raw };
     var hm = raw.match(/^https?:\/\/(drive|docs)\.google\.com(\/[^\s?#]*)?(\?[^\s#]*)?(#.*)?$/i);
-    if (!hm) return '';
+    if (!hm) return null;
     var pathPart = hm[2] || '';
     var queryPart = hm[3] || '';
+    var fm = pathPart.match(/\/folders\/([A-Za-z0-9_-]{10,120})(?:\/|$)/);
+    if (fm) return { type: 'folder', id: fm[1] };
     var m = pathPart.match(/\/d\/([A-Za-z0-9_-]{10,120})(?:\/|$)/);
-    if (m) return m[1];
+    if (m) return { type: 'file', id: m[1] };
     var qm = queryPart.match(/[?&]id=([A-Za-z0-9_-]{10,120})(?:&|$)/);
-    if (qm) return qm[1];
-    return '';
+    if (qm) return { type: 'file', id: qm[1] };
+    return null;
+  }
+  function extractGoogleDriveFileId(input) {
+    var t = extractGoogleDriveTarget(input);
+    return t && t.type === 'file' ? t.id : '';
   }
   function refreshSavedBranchesUi() {
     var panel = $('saved-branches-panel');
@@ -10362,6 +10383,8 @@
             }
             var sz = tg.coordinates.length >= 2 ? fitZoomForBbox({ clientWidth: w, clientHeight: h }, sMinLat, sMinLng, sMaxLat, sMaxLng, 18.5) : 18;
             aerialView = { lat: (sMinLat + sMaxLat) / 2, lng: (sMinLng + sMaxLng) / 2, zoom: sz };
+          } else if (aerialEditSession.startCenter) {
+            aerialView = { lat: aerialEditSession.startCenter[1], lng: aerialEditSession.startCenter[0], zoom: 18 };
           } else if (aerialEditSession.disc && aerialEditSession.disc.passbyLat != null && aerialEditSession.disc.passbyLng != null) {
             aerialView = { lat: aerialEditSession.disc.passbyLat, lng: aerialEditSession.disc.passbyLng, zoom: 18 };
           } else if (gpsPos) {
@@ -11091,12 +11114,20 @@
     $('btn-drive-share-download').onclick = function () {
       var inputEl = $('drive-share-link-input');
       var statusEl = $('drive-share-link-status');
-      var fileId = extractGoogleDriveFileId(inputEl ? inputEl.value : '');
-      if (!fileId) {
-        if (statusEl) statusEl.textContent = '❌ ไม่พบรหัสไฟล์ในลิงก์ กรุณาวางลิงก์จาก Google Drive ให้ครบ (เช่น https://drive.google.com/file/d/...)';
+      var target = extractGoogleDriveTarget(inputEl ? inputEl.value : '');
+      if (!target) {
+        if (statusEl) statusEl.textContent = '❌ ไม่พบรหัสไฟล์หรือโฟลเดอร์ในลิงก์ กรุณาวางลิงก์จาก Google Drive ให้ครบ (เช่น /file/d/... หรือ /drive/folders/...)';
         return;
       }
-      var dlUrl = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(fileId);
+      if (target.type === 'folder') {
+        var folderUrl = 'https://drive.google.com/drive/folders/' + encodeURIComponent(target.id);
+        if (statusEl) {
+          statusEl.innerHTML = '📁 พบโฟลเดอร์ Drive: <a href="' + esc(folderUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0369a1;font-weight:700;text-decoration:underline;">แตะที่นี่เพื่อเปิดโฟลเดอร์ใน Google Drive</a> แล้วกดดาวน์โหลด 1 หรือ 2 ไฟล์ที่ต้องการ';
+        }
+        try { window.open(folderUrl, '_blank', 'noopener,noreferrer'); } catch (e) {}
+        return;
+      }
+      var dlUrl = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(target.id);
       if (statusEl) {
         statusEl.innerHTML = '✅ พร้อมดาวน์โหลด: <a href="' + esc(dlUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0369a1;font-weight:700;text-decoration:underline;">แตะที่นี่เพื่อดาวน์โหลดไฟล์ลงเครื่อง</a> แล้วกลับมากดปุ่มโหลดไฟล์ JSON ด้านบน';
       }
@@ -11638,7 +11669,132 @@
 
   // Phase 2: Optional Google Drive Auto-Sync (drive.file scope — officer's own Drive, idle-aware zero-lag queue)
   var GDRIVE_CLIENT_ID = '417405781462-1pb0b91fvhpd0bdldubgq2rsdgi9nf9i.apps.googleusercontent.com';
+  var GDRIVE_APP_ID = '417405781462';
+  var GDRIVE_PICKER_API_KEY = 'AIzaSyBJBOT8AtJYzxFrMr8-2_dFPNRQtAovmL4';
   var GDRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+  var gdrivePickerScriptPromise = null;
+  function setGdrivePickerStatus(msg) {
+    if ($('gdrive-picker-status')) $('gdrive-picker-status').textContent = msg || '';
+    if ($('fresh-gdrive-picker-status')) $('fresh-gdrive-picker-status').textContent = msg || '';
+  }
+  function loadGooglePickerApi() {
+    if (typeof window !== 'undefined' && window.google && window.google.picker) return Promise.resolve(window.google.picker);
+    if (gdrivePickerScriptPromise) return gdrivePickerScriptPromise;
+    gdrivePickerScriptPromise = new Promise(function (resolve, reject) {
+      function initPicker() {
+        try {
+          window.gapi.load('picker', {
+            callback: function () { resolve(window.google && window.google.picker); },
+            onerror: function () { gdrivePickerScriptPromise = null; reject(Error('โหลด Google Picker ไม่สำเร็จ')); }
+          });
+        } catch (e) { gdrivePickerScriptPromise = null; reject(e); }
+      }
+      if (typeof window !== 'undefined' && window.gapi && typeof window.gapi.load === 'function') { initPicker(); return; }
+      var s = document.createElement('script');
+      s.src = 'https://apis.google.com/js/api.js';
+      s.async = true;
+      s.onload = initPicker;
+      s.onerror = function () { gdrivePickerScriptPromise = null; reject(Error('เชื่อมต่อ Google Picker ไม่ได้ กรุณาตรวจอินเทอร์เน็ต')); };
+      document.head.appendChild(s);
+    });
+    return gdrivePickerScriptPromise;
+  }
+  async function importPacksFromGoogleDrivePicker() {
+    if (packImportBusy) return;
+    if (!GDRIVE_PICKER_API_KEY) {
+      setGdrivePickerStatus('⚠️ ยังไม่ได้ตั้งค่า Google Picker API Key — ผู้ดูแลระบบต้องเปิด Google Picker API ใน Google Cloud Console แล้วใส่คีย์ก่อนใช้งานปุ่มนี้ (ระหว่างนี้ใช้ “โหลดไฟล์จากเครื่อง” หรือ “วางลิงก์ Drive” ได้ตามปกติ)');
+      return;
+    }
+    try {
+      setGdrivePickerStatus('กำลังเปิดหน้าต่างเลือกไฟล์จาก Google Drive…');
+      var token = await requestGdriveToken(true);
+      await loadGooglePickerApi();
+      var g = window.google.picker;
+      var myDriveView = new g.DocsView(g.ViewId.DOCS)
+        .setIncludeFolders(true)
+        .setSelectFolderEnabled(false)
+        .setMimeTypes('application/json,application/gzip,application/x-gzip,text/plain,application/octet-stream');
+      var sharedView = new g.DocsView(g.ViewId.DOCS)
+        .setOwnedByMe(false)
+        .setIncludeFolders(true)
+        .setSelectFolderEnabled(false)
+        .setMimeTypes('application/json,application/gzip,application/x-gzip,text/plain,application/octet-stream');
+      var picker = new g.PickerBuilder()
+        .setAppId(GDRIVE_APP_ID)
+        .setOAuthToken(token)
+        .setDeveloperKey(GDRIVE_PICKER_API_KEY)
+        .enableFeature(g.Feature.MULTISELECT_ENABLED)
+        .setTitle('เลือกไฟล์ชุดงาน 1 หรือ 2 ไฟล์ (field-pack / sales-pack)')
+        .addView(sharedView)
+        .addView(myDriveView)
+        .setCallback(async function (data) {
+          if (!data || data.action !== g.Action.PICKED) {
+            if (data && data.action === g.Action.CANCEL) setGdrivePickerStatus('');
+            return;
+          }
+          var docs = Array.isArray(data.docs) ? data.docs : [];
+          if (!docs.length) return;
+          if (docs.length > 2) {
+            alert('เลือกได้สูงสุด 2 ไฟล์ (ชุดหน่วยที่ดิน และชุดแปลงซื้อขายของสาขาเดียวกัน)');
+            setGdrivePickerStatus('เลือกได้สูงสุด 2 ไฟล์ กรุณาเลือกใหม่');
+            return;
+          }
+          packImportBusy = true;
+          try {
+            setGdrivePickerStatus('กำลังดาวน์โหลด ' + docs.length + ' ไฟล์จาก Google Drive…');
+            var loaded = [];
+            for (var i = 0; i < docs.length; i++) {
+              var doc = docs[i];
+              var res = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(doc.id) + '?alt=media', {
+                headers: { Authorization: 'Bearer ' + token }
+              });
+              if (!res.ok) throw Error('โหลดไฟล์ “' + (doc.name || doc.id) + '” ไม่สำเร็จ (รหัส ' + res.status + ')');
+              var blob = await res.blob();
+              var txt = await readMaybeGzipText(blob);
+              var p = JSON.parse(String(txt || ''));
+              validatePack(p);
+              if (!scopeOf(p)) throw Error('รหัสสำนักงานหรือจังหวัดของไฟล์ “' + (doc.name || '') + '” ไม่ครบ');
+              loaded.push(p);
+            }
+            var selected = loaded.find(function (p) { return !salesPack(p); }) || loaded[0];
+            var other = loaded.length > 1 ? loaded.find(function (p) { return p !== selected; }) : null;
+            if (other && (!sameScope(selected, other) || salesPack(selected) === salesPack(other))) {
+              throw Error('สองไฟล์ต้องเป็นชุดหน่วยและชุดแปลงของสำนักงานเดียวกัน');
+            }
+            if (other) {
+              var ids = new Set(allUnitsInPack(selected).map(function (u) { return u.id; }));
+              if (allUnitsInPack(other).some(function (u) { return ids.has(u.id); })) throw Error('รหัสหน่วยและแปลงซ้ำกัน กรุณาตรวจไฟล์ ข้อมูลเดิมยังอยู่');
+            }
+            if (pack && sameScope(pack, selected)) {
+              await updateImportedPacks(loaded);
+              setGdrivePickerStatus('✅ อัปเดตชุดงานจาก Google Drive เรียบร้อยแล้ว');
+              return;
+            }
+            if (pack) {
+              var msg = 'สลับไปเปิดชุดงานสาขา ' + selected.branch + ' จาก Google Drive ใช่หรือไม่?\n\nระบบจะเก็บผลสำรวจ ภาพถ่าย และการตั้งค่าทีมของสาขาเดิมแยกไว้ในเครื่องไม่หาย';
+              if (!window.confirm(msg)) { setGdrivePickerStatus('ยกเลิกการสลับสาขาแล้ว'); return; }
+              await replaceImportedPacks(selected, other, true);
+            } else {
+              await replaceImportedPacks(selected, other, false);
+            }
+            refreshPhotoCounts(function () { renderList(); });
+            refreshSavedBranchesUi();
+            setGdrivePickerStatus('✅ นำเข้าชุดงานสาขา ' + selected.branch + ' จาก Google Drive เรียบร้อยแล้ว');
+          } catch (e) {
+            setGdrivePickerStatus('❌ นำเข้าจาก Drive ไม่สำเร็จ: ' + e.message);
+            alert('นำเข้าจาก Google Drive ไม่สำเร็จ: ' + e.message);
+          } finally {
+            packImportBusy = false;
+          }
+        })
+        .build();
+      picker.setVisible(true);
+    } catch (e) {
+      setGdrivePickerStatus('❌ ' + e.message);
+    }
+  }
+  if ($('btn-gdrive-pick-pack')) $('btn-gdrive-pick-pack').onclick = importPacksFromGoogleDrivePicker;
+  if ($('btn-fresh-gdrive-pick-pack')) $('btn-fresh-gdrive-pick-pack').onclick = importPacksFromGoogleDrivePicker;
   var GDRIVE_AUTO_PHOTO_KEY = 'road_mobile_gdrive_auto_photos_v1';
   var GDRIVE_SYNCED_PHOTOS_KEY = 'road_mobile_gdrive_synced_photos_v1';
   var GDRIVE_RESTORE_PENDING_KEY = 'road_mobile_gdrive_restore_pending_v1';
@@ -14314,6 +14470,7 @@
     var currentDisc = null;
     var discFormBaseJson = null;
     var discQueuedRecord = null;
+    var discStartCenter = null;
     var discMapView = null;
     var discDrawMode = 'free'; // 'free' | 'tap' | 'pan' | 'gps'
     var discTempGeom = null;
@@ -14945,7 +15102,7 @@
       }
     }
 
-    function openDiscoveryForm(disc) {
+    function openDiscoveryForm(disc, startCenter) {
       if (workspaceChangeInFlight) return;
       if (currentDisc && currentDisc.id !== disc.id) flushDiscoveryAutoSave();
       if (discAutoSaveTimer) clearTimeout(discAutoSaveTimer);
@@ -14953,6 +15110,13 @@
       discNeedsSave = false;
       customPin = null;
       currentDisc = Object.assign({}, disc);
+      discStartCenter = startCenter || null;
+      $('disc-editor').hidden = false;
+      $('disc-editor').disabled = false;
+      $('disc-after-save').hidden = true;
+      $('disc-kind-picker').hidden = currentDisc.status === 'ready';
+      $('btn-disc-save-draft').hidden = currentDisc.status === 'ready';
+      $('btn-disc-save-ready').textContent = currentDisc.status === 'ready' ? 'บันทึกการแก้ไข' : 'เสร็จหน้างาน';
       discFormBaseJson = JSON.stringify(discoveries[disc.id] || null);
       discQueuedRecord = null;
       syncDiscoveryViewUrl();
@@ -14984,7 +15148,7 @@
     }
 
     function saveCurrentDiscovery(ready, quiet) {
-      if (!currentDisc) return;
+      if (!currentDisc || $('disc-editor').disabled || !$('disc-after-save').hidden) return;
       var now = new Date().toISOString();
       var reviewer = '';
       try { reviewer = localStorage.getItem(REVIEWER_KEY) || ''; } catch (e) {}
@@ -15028,16 +15192,21 @@
         alert('ยังไม่ได้ระบุตำแหน่งจริงบนแผนที่ กรุณาปักหมุดหรือขีดเส้นก่อนกดเสร็จหน้างาน (หรือกด "บันทึกร่าง" ไว้ระบุทีหลัง)');
         return;
       }
-      currentDisc.status = !currentDisc.geometry ? 'pending_location' : (ready || (quiet && currentDisc.status === 'ready') ? 'ready' : 'draft');
+      var previousStatus = currentDisc.status;
+      currentDisc.status = !currentDisc.geometry ? 'pending_location' : (ready || (quiet && previousStatus === 'ready') ? 'ready' : 'draft');
       currentDisc.updatedAt = now;
       if (!currentDisc.createdAt) currentDisc.createdAt = now;
       currentUnit = makeVirtualDiscoveryUnit(currentDisc);
       var savedDisc = currentDisc, savedDiscRecord = Object.assign({}, currentDisc);
       var discExpected = discQueuedRecord && discQueuedRecord.form === savedDisc ? JSON.stringify(discQueuedRecord.record) : discFormBaseJson;
       var discAsync = pack && (scopeUsesIdb(currentScopeKey(pack)) || scopeMigrationPending(currentScopeKey(pack)));
-      if (!saveDiscoveries({ [savedDisc.id]: savedDiscRecord }, { expectedPreviousJsonById: { [savedDisc.id]: discExpected } })) return false;
+      if (!saveDiscoveries({ [savedDisc.id]: savedDiscRecord }, { expectedPreviousJsonById: { [savedDisc.id]: discExpected } })) {
+        savedDisc.status = previousStatus;
+        return false;
+      }
       var discJob = { form: savedDisc, record: savedDiscRecord };
       discQueuedRecord = discJob;
+      if (ready) $('disc-editor').disabled = true;
       if (discAutoSaveTimer) clearTimeout(discAutoSaveTimer);
       discAutoSaveTimer = null;
       discNeedsSave = false;
@@ -15050,10 +15219,17 @@
         if (ok) discFormBaseJson = JSON.stringify(savedDiscRecord);
         if (discQueuedRecord !== discJob) return;
         discQueuedRecord = null;
-        if (!ok) discNeedsSave = true;
+        $('disc-editor').disabled = false;
+        if (!ok) { savedDisc.status = previousStatus; discNeedsSave = true; }
         if (!quiet || !ok) {
-          $('disc-save-msg').textContent = ok ? (ready ? '✓ บันทึกเสร็จหน้างานแล้ว' : '✓ บันทึกร่างแล้ว') : '✕ ยังบันทึกข้อมูลในเครื่องไม่สำเร็จ (ร่างยังอยู่ กรุณาลองบันทึกอีกครั้ง)';
+          var kindLabel = savedDisc.kind === 'new_road_unit' ? 'ถนนตัดใหม่' : (savedDisc.kind === 'new_village' ? 'หมู่บ้านจัดสรร' : 'แปลงประกาศขาย');
+          $('disc-save-msg').textContent = ok ? (ready ? '✓ บันทึก' + kindLabel + 'เสร็จหน้างานแล้ว' : '✓ บันทึกร่างแล้ว') : '✕ ยังบันทึกข้อมูลในเครื่องไม่สำเร็จ (ร่างยังอยู่ กรุณาลองบันทึกอีกครั้ง)';
           $('disc-save-msg').hidden = false;
+        }
+        if (ok && ready) {
+          $('disc-editor').hidden = true;
+          $('disc-after-save').hidden = false;
+          window.scrollTo(0, 0);
         }
       }
       if (discAsync) {
@@ -15110,6 +15286,7 @@
         mode: isRoad ? 'road' : 'pin',
         drawMode: discDrawMode,
         disc: currentDisc,
+        startCenter: discStartCenter,
         tempGeom: discTempGeom,
         onRefreshToast: updateDrawModeButtons,
         onClose: stopDiscGpsTrack,
@@ -15262,11 +15439,11 @@
       renderDiscoveryList();
       openDiscoveryForm(d);
     };
-    if ($('btn-disc-new')) $('btn-disc-new').onclick = function () {
+    function startNewDiscovery(kind, startCenter) {
       var now = new Date().toISOString();
       var d = {
-        id: makeDiscId('new_sale_parcel'),
-        kind: 'new_sale_parcel',
+        id: makeDiscId(kind),
+        kind: kind,
         status: 'draft',
         locationOrigin: 'aerial_pin',
         geometry: null,
@@ -15275,7 +15452,17 @@
         createdAt: now,
         updatedAt: now
       };
-      openDiscoveryForm(d);
+      openDiscoveryForm(d, startCenter);
+    }
+    if ($('btn-disc-new')) $('btn-disc-new').onclick = function () { startNewDiscovery('new_sale_parcel'); };
+    [['road', 'new_road_unit'], ['sale', 'new_sale_parcel'], ['village', 'new_village']].forEach(function (choice) {
+      $('btn-disc-next-' + choice[0]).onclick = function () {
+        if (!currentDisc || $('disc-after-save').hidden) return;
+        startNewDiscovery(choice[1], makeVirtualDiscoveryUnit(currentDisc).c);
+      };
+    });
+    $('btn-disc-edit-saved').onclick = function () {
+      if (currentDisc && !$('disc-after-save').hidden) openDiscoveryForm(currentDisc);
     };
     if ($('btn-disc-list-toggle')) $('btn-disc-list-toggle').onclick = function () {
       if ($('disc-list-card')) $('disc-list-card').hidden = !$('disc-list-card').hidden;
@@ -15288,7 +15475,7 @@
       }
     });
     function changeDiscoveryKind(kind, geometryType) {
-      if (!currentDisc || currentDisc.kind === kind) return;
+      if (!currentDisc || currentDisc.kind === kind || $('disc-editor').disabled || currentDisc.status === 'ready') return;
       currentDisc.kind = kind;
       if (!discoveries[currentDisc.id] && !(photoCountsByUnit[currentDisc.id] > 0)) {
         var newPrefix = kind === 'new_road_unit' ? 'NEW-ROAD' : (kind === 'new_village' ? 'NEW-VILLAGE' : 'NEW-SALE');

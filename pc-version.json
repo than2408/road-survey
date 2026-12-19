@@ -1,9 +1,9 @@
 {
   "pcVersion": "V220",
   "pcBuild": 220,
-  "mobileVersion": "v275",
+  "mobileVersion": "v276",
   "releasedAt": "2026-12-19",
-  "notes": "v275: แก้ทีมข้าม road/sales เชิญและเข้าทีมได้, แก้รายการทางลัดสาขาที่เปิดอยู่, เพิ่มตัวช่วยลิงก์ Google Drive (iOS/Android), และปรับสีสถานะแผนที่ PC-มือถือให้สอดคล้องกัน",
+  "notes": "v276: เพิ่มตัวเลือกเลือกชุดงานจาก Google Drive (Google Picker — ของฉัน/แชร์กับฉัน) และรองรับวางลิงก์ทั้งไฟล์และโฟลเดอร์ Google Drive",
   "downloadUrl": ""
 }
 
