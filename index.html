@@ -1517,7 +1517,7 @@
     } catch (e) {
       alert('เปิดสาขาที่เก็บไว้ไม่สำเร็จ: ' + e.message);
     } finally {
-      packImportBusy = false;
+      if (didLock) packImportBusy = false;
     }
   }
   async function deleteSavedBranchById(snapshotId, label) {
@@ -11825,9 +11825,11 @@
       return false;
     }
     if (packImportBusy) return false;
-    await assertPackImportWorkspaceReadyAsync();
-    packImportBusy = true;
+    var didLock = false;
     try {
+      await assertPackImportWorkspaceReadyAsync();
+      packImportBusy = true;
+      didLock = true;
       setStatus('กำลังดาวน์โหลด ' + docs.length + ' ไฟล์จาก Google Drive…');
       var loaded = [];
       for (var i = 0; i < docs.length; i++) {
@@ -11888,7 +11890,7 @@
       if (e && e.needsGoogleAuth) throw e;
       return false;
     } finally {
-      packImportBusy = false;
+      if (didLock) packImportBusy = false;
     }
   }
   function renderDriveSingleFileBox(fileId, dlUrl, filesBox, setStatus) {
@@ -11923,6 +11925,8 @@
             }
           };
           filesBox.appendChild(loginBtn);
+        } else {
+          setStatus('❌ นำเข้าจาก Drive ไม่สำเร็จ: ' + e.message);
         }
       } finally {
         btn.disabled = false;
@@ -12039,6 +12043,8 @@
         importBtn.disabled = true;
         try {
           await importDriveDocsIntoApp(pickedDocs, authToken, setStatus);
+        } catch (e) {
+          if (!(e && e.needsGoogleAuth)) setStatus('❌ นำเข้าจาก Drive ไม่สำเร็จ: ' + e.message);
         } finally {
           updateBtnState();
         }
