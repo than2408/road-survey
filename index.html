@@ -422,7 +422,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v272</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v273</div>
       </nav>
     </details>
     </div>
@@ -5625,8 +5625,7 @@
     var matchesPack = function (cfg) {
       if (!cfg || cfg.branch !== p.branch) return false;
       if (cfg.province && p.province && String(cfg.province) !== String(p.province)) return false;
-      if (cfg.packId && p.packId && String(cfg.packId) !== String(p.packId)) return false;
-      if (p.surveyRoundId && cfg.round && String(cfg.round) !== String(p.surveyRoundId)) return false;
+      if (p.surveyRoundId && String(cfg.round || '') !== String(p.surveyRoundId)) return false;
       return true;
     };
     try {
@@ -5780,6 +5779,9 @@
   function teamUnitKey(u) {
     return (u.sales ? 'sales' : (isVillageUnit(u) ? 'village' : 'road')) + '|' + encodeURIComponent(u.id) + '|' + (u.gh || String(u.gv || 1));
   }
+  function pcTeamProgress(u) {
+    return u && teamProgressByUnit ? teamProgressByUnit[teamUnitKey(u).split('|')[0] + '|' + u.id] : null;
+  }
   function teamRow(u) { return teamConfig && teamClient && u ? teamClient.row(teamUnitKey(u)) : null; }
   function teamLabel(u) {
     var row = teamRow(u), text = '';
@@ -5813,7 +5815,7 @@
     if (live && live.status !== 'available' && live.device !== getDeviceId()) {
       return live.status === 'done' ? 'team_done' : 'team_working';
     }
-    if ((!live || live.status === 'available') && typeof teamProgressByUnit === 'object' && teamProgressByUnit && teamProgressByUnit[u.id]) {
+    if ((!live || live.status === 'available') && pcTeamProgress(u)) {
       return 'team_pc_hint'; // Legacy PC snapshot may be draft/photo-only, never proof of completion.
     }
     return '';
@@ -5929,6 +5931,7 @@
       if (mapInteracting) { teamRenderTimer = setTimeout(update, 250); return; }
       teamRenderTimer = null;
       renderList(); scheduleOverviewMap();
+      if (currentUnit && !$('view-form').hidden) scheduleMiniMap();
     }, 150);
   }
   function applyTeamConfig() {
@@ -7452,7 +7455,7 @@
     var total = activeList.length;
     var doneCount = 0;
     var draftCount = 0;
-    var teamDoneCount = 0;
+    var teamDoneCount = 0, teamWorkingCount = 0;
     var pcHintCount = 0, exportedCount=0, changedCount=0, receivedCount=0, pcPartialCount=0, pcNeedPhotoCount=0, pcPrefillCount=0, pcAll7DoneCount=0;
     var firstTeammate = '';
     var progressCounts={todo:0,photo:0,draft:0,partial:0,ready:0};
@@ -7464,7 +7467,10 @@
       if (teamConfig && live && live.status === 'done') {
         teamDoneCount++;
         if (!firstTeammate) firstTeammate = live.reviewer || '';
-      } else if ((!live || live.status === 'available') && teamProgressByUnit && teamProgressByUnit[u.id]) {
+      } else if (teamConfig && live && live.status === 'working') {
+        teamWorkingCount++;
+        if (!firstTeammate) firstTeammate = live.reviewer || '';
+      } else if ((!live || live.status === 'available') && pcTeamProgress(u)) {
         pcHintCount++;
       }
       var saved = surveyMatchesUnit(surveys[u.id], u) ? surveys[u.id] : null;
@@ -7551,7 +7557,7 @@
       tabReadyBtn.innerHTML = '<i class="lg-dot" style="background:#22c55e;margin-right:4px;vertical-align:middle;"></i>' + (isRoadListMode ? 'เสร็จครบ / PC ครบ+ภาพ' : 'เสร็จหน้างาน') + (readyTotal ? ' (' + readyTotal + ')' : '');
     }
     var itemWord = salesMode ? 'แปลง' : (villageListMode ? 'หมู่บ้าน' : 'หน่วย');
-    var teamSummary = teamDoneCount ? (' · 👥 ' + (firstTeammate ? firstTeammate + ' · ' : '') + 'ทีมสำรวจแล้ว ' + teamDoneCount + ' ' + itemWord) : '';
+    var teamSummary = teamDoneCount || teamWorkingCount ? (' · 👥 ' + (firstTeammate ? firstTeammate + ' · ' : '') + 'ทีมกำลังสำรวจ ' + teamWorkingCount + ' · สำรวจแล้ว ' + teamDoneCount + ' ' + itemWord) : '';
     if (pcHintCount) teamSummary += ' · PC มีข้อมูล ' + pcHintCount + ' ' + itemWord + ' (ยังไม่ยืนยันเสร็จงาน)';
     if(exportedCount||changedCount||receivedCount)teamSummary+=' · ส่งออกแล้ว (รอ PC) '+exportedCount+' · PC รับแล้ว '+receivedCount+' · รอส่งใหม่ '+changedCount;
     var mapFilterHint = activeMapFilterIds ? (' · 🗺️ แผนที่แสดงเฉพาะหมวดนี้ (' + list.length + ' ' + itemWord + ')') : '';
@@ -7581,7 +7587,7 @@
       var phCount = photoCountsByUnit[u2.id] || 0;
       var phHtml = phCount > 0 ? '<span class="pill p-part">📷 ' + phCount + '</span> ' : '';
       var mobHtml = item.status !== 'todo' ? '<span class="pill p-part">📱 บันทึกบนมือถือ</span> ' : '';
-      var tp = (typeof teamProgressByUnit === 'object' && teamProgressByUnit) ? teamProgressByUnit[u2.id] : null;
+      var tp = pcTeamProgress(u2);
       var liveTeamText = teamLabel(u2);
       var teamHtml = liveTeamText ? '<span class="pill" style="background:#ccfbf1;color:#115e59;">👥 ' + esc(liveTeamText) + '</span> ' : (tp ? '<span class="pill" style="background:#fef3c7;color:#854d0e;">PC มีข้อมูล (ยังไม่ยืนยันเสร็จงาน) · ' + esc((tp.reviewers && tp.reviewers[0]) || 'ไม่ระบุผู้สำรวจ') + '</span> ' : '');
       var metaLine = salesMode && u2.sales
@@ -8243,7 +8249,7 @@
       if ($('btn-map-center') && $('btn-map-center').disabled !== !hasSel) $('btn-map-center').disabled = !hasSel;
       if (ovPickedUnit) {
         var p = progressForUnit(ovPickedUnit);
-        var ovTp = (typeof teamProgressByUnit === 'object' && teamProgressByUnit) ? teamProgressByUnit[ovPickedUnit.id] : null;
+        var ovTp = pcTeamProgress(ovPickedUnit);
         var liveTeamText = teamLabel(ovPickedUnit);
         var ovTpTxt = liveTeamText ? (' · 👥 ' + liveTeamText) : (ovTp ? (' · PC มีข้อมูล (ยังไม่ยืนยันเสร็จงาน) · ' + (ovTp.reviewers && ovTp.reviewers.length ? ovTp.reviewers.join(', ') : 'ไม่ระบุผู้สำรวจ')) : '');
         var nextTxt = (ovPickedUnit.sales ? 'แปลง · ' + (ovPickedUnit.code || ovPickedUnit.id) : 'หน่วย · ' + unitDisplayName(ovPickedUnit, ovPickedUnit.id)) + ' · ' + p.label + ' ' + p.count + '/' + p.total + ' · ภาพ ' + p.photos + ovTpTxt + (handoffState(ovPickedUnit)?' · '+handoffLabel(handoffState(ovPickedUnit)):'');
@@ -13745,6 +13751,10 @@
       if (!raw) { if (st) st.textContent = ''; return; }
       var parsed = JSON.parse(raw);
       if (parsed && parsed.units && typeof parsed.units === 'object') {
+        if (Object.keys(parsed.units).some(function (key) { return !/^(road|village|sales)\|[^|]+$/.test(key); })) {
+          if (st) st.textContent = 'ไฟล์สถานะทีมจาก PC เป็นรุ่นเก่า กรุณาส่งออกไฟล์สถานะทีมใหม่จาก PC แล้วนำเข้าอีกครั้ง';
+          return;
+        }
         teamProgressByUnit = Object.assign(Object.create(null), parsed.units);
         var cnt = Object.keys(teamProgressByUnit).length;
         var atTxt = parsed.exportedAt ? (' · อัปเดต ' + new Date(parsed.exportedAt).toLocaleDateString('th-TH')) : '';
@@ -13766,6 +13776,9 @@
     }
     var cleanUnits = Object.create(null);
     var keys = Object.keys(data.units);
+    if (keys.some(function (key) { return !/^(road|village|sales)\|[^|]+$/.test(key); })) {
+      throw new Error('ไฟล์สถานะทีมจาก PC เป็นรุ่นเก่า กรุณาส่งออกไฟล์สถานะทีมใหม่จาก PC แล้วนำเข้าอีกครั้ง');
+    }
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i], row = data.units[k];
       if (!k || !row || typeof row !== 'object') continue;
