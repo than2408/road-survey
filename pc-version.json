@@ -1,9 +1,9 @@
 {
   "pcVersion": "V220",
   "pcBuild": 220,
-  "mobileVersion": "v276",
+  "mobileVersion": "v277",
   "releasedAt": "2026-12-19",
-  "notes": "v276: เพิ่มตัวเลือกเลือกชุดงานจาก Google Drive (Google Picker — ของฉัน/แชร์กับฉัน) และรองรับวางลิงก์ทั้งไฟล์และโฟลเดอร์ Google Drive",
+  "notes": "v277: แก้ป้ายหน่วยที่เลือกบนแผนที่ลอยทับเมนูใช้งานด้านขวาบนมือถือ",
   "downloadUrl": ""
 }
 
