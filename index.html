@@ -447,7 +447,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v278</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v279</div>
       </nav>
     </details>
     </div>
@@ -901,7 +901,10 @@
 
       <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px;margin-bottom:4px;">
         <label for="in-note" style="margin:0;">รายละเอียดเพิ่มเติม / หมายเหตุหน้างาน (พิมพ์หรือกดพูดใส่ได้)</label>
-        <button type="button" class="btn btn-sec btn-sm" id="btn-note-voice" style="flex:0 0 auto;padding:6px 10px;">🎤 พูดใส่ข้อความ</button>
+        <div style="display:flex;gap:6px;flex:0 0 auto;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sec btn-sm" id="btn-note-voice" style="padding:6px 10px;min-height:44px;">🎤 พูดใส่ข้อความ</button>
+          <button type="button" class="btn btn-sec btn-sm" id="btn-note-voice-clear" style="padding:6px 10px;min-height:44px;color:#b91c1c;" title="ล้างข้อความทั้งหมดในช่องหมายเหตุ">🗑️ ล้างข้อความ</button>
+        </div>
       </div>
       <textarea id="in-note" rows="3" style="width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;resize:vertical;" placeholder="เช่น เทคอนกรีตใหม่ตลอดซอย / ร้านค้า 2 ฝั่ง / ถามชาวบ้านเพิ่มเติม..."></textarea>
       <div class="muted" id="note-voice-status" hidden style="margin-top:3px;"></div>
@@ -1042,7 +1045,10 @@
 
       <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px;margin-bottom:4px;">
         <label for="disc-note" style="margin:0;">รายละเอียดเพิ่มเติม (พิมพ์หรือกดพูดใส่ได้)</label>
-        <button type="button" class="btn btn-sec btn-sm" id="btn-disc-voice" style="flex:0 0 auto;padding:6px 10px;">🎤 พูดใส่ข้อความ</button>
+        <div style="display:flex;gap:6px;flex:0 0 auto;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sec btn-sm" id="btn-disc-voice" style="padding:6px 10px;min-height:44px;">🎤 พูดใส่ข้อความ</button>
+          <button type="button" class="btn btn-sec btn-sm" id="btn-disc-voice-clear" style="padding:6px 10px;min-height:44px;color:#b91c1c;" title="ล้างข้อความทั้งหมดในช่องหมายเหตุ">🗑️ ล้างข้อความ</button>
+        </div>
       </div>
       <textarea id="disc-note" rows="3" style="width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;resize:vertical;" placeholder="เช่น ป้ายขายติดถนนใหญ่ หน้ากว้าง 20 ม. / ถนนคอนกรีตตัดใหม่เชื่อมซอย..."></textarea>
       <div class="muted" id="disc-voice-status" hidden style="margin-top:3px;"></div>
@@ -14398,9 +14404,16 @@
     $(id).addEventListener('input', updateVillageAreaPreview);
     $(id).addEventListener('change', updateVillageAreaPreview);
   });
-  function bindVoiceInput(voiceBtn, targetInput, voiceStatus, onAfterAppend) {
+  function bindVoiceInput(voiceBtn, targetInput, voiceStatus, onAfterAppend, clearBtn) {
     var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     var activeRec = null;
+    var userStopped = false;
+    var silenceTimer = null;
+    var addedAny = false;
+    var SILENCE_MS = 4500;
+    function clearSilenceTimer() {
+      if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+    }
     function setVoiceUi(listening, msg) {
       if (voiceBtn) {
         voiceBtn.textContent = listening ? '⏹ กำลังฟัง... (แตะหยุด)' : '🎤 พูดใส่ข้อความ';
@@ -14413,6 +14426,32 @@
         voiceStatus.hidden = !msg;
       }
     }
+    function stopVoice(msg) {
+      userStopped = true;
+      clearSilenceTimer();
+      var r = activeRec;
+      activeRec = null;
+      if (r) { try { r.stop(); } catch (e) {} }
+      setVoiceUi(false, msg != null ? msg : (addedAny ? '✓ เพิ่มข้อความจากเสียงแล้ว' : ''));
+    }
+    function armSilenceTimer() {
+      clearSilenceTimer();
+      silenceTimer = setTimeout(function () {
+        if (!activeRec || userStopped) return;
+        stopVoice(addedAny ? '✓ หยุดฟังอัตโนมัติ (เงียบเกิน 4.5 วินาที) · เพิ่มข้อความแล้ว' : 'หยุดฟังอัตโนมัติ (ไม่ได้ยินเสียงพูด) กดพูดใหม่ได้ครับ');
+      }, SILENCE_MS);
+    }
+    if (clearBtn && targetInput) {
+      clearBtn.onclick = function () {
+        var hadText = Boolean(String(targetInput.value || '').trim());
+        if (activeRec) stopVoice('');
+        if (hadText && !window.confirm('ล้างข้อความทั้งหมดในช่องหมายเหตุนี้ใช่หรือไม่?')) return;
+        targetInput.value = '';
+        if (typeof onAfterAppend === 'function') onAfterAppend();
+        setVoiceUi(false, hadText ? '✓ ล้างข้อความทั้งหมดแล้ว' : 'ยังไม่มีข้อความให้ล้าง');
+        try { targetInput.focus(); } catch (e) {}
+      };
+    }
     if (!voiceBtn || !targetInput) return;
     voiceBtn.onclick = function () {
       if (!SpeechRec) {
@@ -14421,55 +14460,80 @@
         return;
       }
       if (activeRec) {
-        try { activeRec.stop(); } catch (e) {}
-        activeRec = null;
-        setVoiceUi(false, '');
+        stopVoice(addedAny ? '✓ หยุดฟังและบันทึกข้อความแล้ว' : '');
         return;
       }
+      userStopped = false;
+      addedAny = false;
       try {
         var rec = new SpeechRec();
         rec.lang = 'th-TH';
-        rec.interimResults = false;
-        rec.continuous = false;
+        rec.interimResults = true;
+        rec.continuous = true;
         activeRec = rec;
-        setVoiceUi(true, 'กำลังฟังเสียงภาษาไทย... พูดได้เลยครับ');
+        setVoiceUi(true, 'กำลังฟังเสียงภาษาไทย... พูดเว้นจังหวะได้ครับ (หยุดเงียบ 4.5 วินาทีจึงจบ)');
+        armSilenceTimer();
         rec.onresult = function (ev) {
-          var parts = [];
-          for (var ri = 0; ri < ev.results.length; ri++) {
-            if (ev.results[ri] && ev.results[ri][0] && ev.results[ri][0].transcript) {
-              parts.push(ev.results[ri][0].transcript.trim());
+          if (userStopped || activeRec !== rec) return;
+          armSilenceTimer();
+          var finals = [];
+          var interim = '';
+          for (var ri = ev.resultIndex || 0; ri < ev.results.length; ri++) {
+            var res = ev.results[ri];
+            var txt = (res && res[0] && res[0].transcript) ? String(res[0].transcript).trim() : '';
+            if (!txt) continue;
+            if (res.isFinal) finals.push(txt);
+            else interim += (interim ? ' ' : '') + txt;
+          }
+          if (finals.length) {
+            var spoken = finals.join(' ').trim();
+            if (spoken) {
+              var cur = (targetInput.value || '').trim();
+              targetInput.value = cur ? (cur + ' ' + spoken) : spoken;
+              addedAny = true;
+              if (typeof onAfterAppend === 'function') onAfterAppend();
             }
           }
-          var spoken = parts.join(' ').trim();
-          if (spoken) {
-            var cur = (targetInput.value || '').trim();
-            targetInput.value = cur ? (cur + ' ' + spoken) : spoken;
-            if (typeof onAfterAppend === 'function') onAfterAppend();
-            setVoiceUi(false, '✓ เพิ่มข้อความจากเสียงแล้ว');
-          }
+          setVoiceUi(true, interim ? ('กำลังฟัง: ' + interim) : (addedAny ? '✓ เพิ่มข้อความแล้ว · พูดต่อได้เลยครับ' : 'กำลังฟังเสียงภาษาไทย... พูดเว้นจังหวะได้ครับ'));
         };
         rec.onerror = function (ev) {
-          activeRec = null;
           var errCode = ev && ev.error ? ev.error : '';
+          if (errCode === 'no-speech' && !userStopped && activeRec === rec) {
+            // Brief pause while thinking — let our silence timer decide when to stop (like Gboard).
+            setVoiceUi(true, 'ยังฟังอยู่ครับ... พูดต่อได้เลย');
+            return;
+          }
+          clearSilenceTimer();
+          userStopped = true;
+          activeRec = null;
           var msg = errCode === 'not-allowed'
             ? 'ยังไม่ได้อนุญาตไมโครโฟน กรุณากดอนุญาตหรือใช้ปุ่มไมค์ 🎤 บนแป้นพิมพ์มือถือแทน'
-            : 'ไม่ได้ยินเสียงหรือเกิดข้อผิดพลาด (' + (errCode || 'unknown') + ') ลองกดพูดใหม่หรือใช้ไมค์บนแป้นพิมพ์มือถือได้';
+            : (errCode === 'aborted' ? '' : 'ไม่ได้ยินเสียงหรือเกิดข้อผิดพลาด (' + (errCode || 'unknown') + ') ลองกดพูดใหม่หรือใช้ไมค์บนแป้นพิมพ์มือถือได้');
           setVoiceUi(false, msg);
         };
         rec.onend = function () {
+          if (activeRec === rec && !userStopped) {
+            // Some Android/iOS browsers auto-end early after a pause; keep listening until silenceTimer fires.
+            try { rec.start(); return; } catch (e) {}
+          }
           if (activeRec === rec) {
+            clearSilenceTimer();
             activeRec = null;
-            if (voiceBtn && voiceBtn.textContent.indexOf('กำลังฟัง') >= 0) setVoiceUi(false, '');
+            if (voiceBtn && voiceBtn.textContent.indexOf('กำลังฟัง') >= 0) {
+              setVoiceUi(false, addedAny ? '✓ เพิ่มข้อความจากเสียงแล้ว' : '');
+            }
           }
         };
         rec.start();
       } catch (e) {
+        clearSilenceTimer();
+        userStopped = true;
         activeRec = null;
         setVoiceUi(false, 'เปิดไมโครโฟนไม่ได้ — แตะในช่องข้อความแล้วกดไมค์ 🎤 บนแป้นพิมพ์มือถือแทนได้ครับ');
       }
     };
   }
-  bindVoiceInput($('btn-note-voice'), $('in-note'), $('note-voice-status'), scheduleDraftSave);
+  bindVoiceInput($('btn-note-voice'), $('in-note'), $('note-voice-status'), scheduleDraftSave, $('btn-note-voice-clear'));
 
   // =========================================================================
   // Field Discoveries (New Sale Parcels [Pin] & New Cut Roads [Draw/GPS])
@@ -15593,7 +15657,7 @@
     // Reuse exact same voice-to-text helper for discovery note!
     bindVoiceInput($('btn-disc-voice'), $('disc-note'), $('disc-voice-status'), function () {
       saveCurrentDiscovery(false, true);
-    });
+    }, $('btn-disc-voice-clear'));
 
     // Export Field Discoveries JSON (self-contained with original photos; auto-splits parts if >24MB so PC import never exceeds 64MB body limit)
     function blobToDataUrl(blob) {
