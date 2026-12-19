@@ -514,7 +514,7 @@
       <fieldset class="map-layer-controls">
         <legend>แสดงชั้นข้อมูล</legend>
         <label><input type="checkbox" id="layer-roads" checked> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
-        <label id="layer-villages-wrap" hidden><input type="checkbox" id="layer-villages"> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:3px solid #a855f7;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
+        <label id="layer-villages-wrap" hidden><input type="checkbox" id="layer-villages"> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:3px solid #f97316;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
         <label><input type="checkbox" id="layer-sales" checked> <span style="display:inline-block;flex-shrink:0;width:10px;border-top:3px solid #ef4444;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
         <label><input type="checkbox" id="layer-disc-sales"> <span class="legend-sale-tag" style="flex-shrink:0;" aria-hidden="true"></span> แปลงขายใหม่</label>
         <label><input type="checkbox" id="layer-disc-villages"> <span style="display:inline-block;flex-shrink:0;width:9px;height:9px;border-radius:99px;background:#7e22ce;border:1.5px solid #fff;box-shadow:0 0 0 1px #94a3b8;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านใหม่</label>
@@ -558,8 +558,8 @@
         <div class="map-legend" style="margin-top:4px;flex-direction:column;align-items:flex-start;gap:5px;">
           <div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;">
             <strong style="font-size:11px;color:#334155;">งานของฉัน:</strong>
-            <span><i class="lg-dot" style="background:#06b6d4;"></i>เฉพาะภาพ</span>
-            <span><i class="lg-dot" style="background:#991b1b;"></i>แก้ไขหลังส่ง · รอส่งใหม่</span>
+            <span><i class="lg-dot" style="background:#06b6d4;"></i>เฉพาะภาพ / รอส่งภาพให้ PC</span>
+            <span><i class="lg-dot" style="background:#991b1b;"></i>แก้ไขหลังส่ง · รอส่งใหม่ (ขอบแดงเลือดหมู · คงสีพื้น)</span>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;">
             <strong style="font-size:11px;color:#334155;">ทีมสำรวจ:</strong>
@@ -569,8 +569,8 @@
           <div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;">
             <strong style="font-size:11px;color:#334155;">ส่ง PC &amp; GPS:</strong>
             <span><i class="lg-dot" style="background:#a16207;"></i>PC มีข้อมูล (ยังไม่ยืนยัน)</span>
-            <span><i class="lg-dot" style="background:#2563eb;"></i>ส่งออกแล้ว · รอ PC ยืนยัน</span>
-            <span><i class="lg-dot" style="background:#1e293b;"></i>PC รับชุดนี้แล้ว</span>
+            <span><i style="display:inline-block;width:14px;height:0;border-top:2.5px dashed #334155;vertical-align:middle;" aria-hidden="true"></i>ส่งออกแล้ว · รอ PC ยืนยัน (เส้นประ · คงสีความคืบหน้า)</span>
+            <span><i class="lg-dot" style="background:#fff;border:2px solid #334155;"></i>PC รับชุดนี้แล้ว (ขอบขาวสว่าง · คงสีความคืบหน้า)</span>
             <span><i class="lg-dot" style="background:#2563eb;border-color:#fff;"></i>ตำแหน่งคุณ (GPS)</span>
           </div>
           <div class="muted" style="font-size:11px;padding-top:4px;border-top:1px dashed #cbd5e1;width:100%;">เคาะ 2 ครั้งซูมเข้า · เคาะ 3 ครั้งซูมออก · หุบ/กางนิ้วได้ · แนวหน่วยและ GPS ใช้ออฟไลน์ได้ (ภาพดาวเทียมใช้เน็ต)</div>
@@ -616,8 +616,8 @@
         <div class="filter-tabs-row filter-tabs-row--5" style="border-top:1px dashed #e2e8f0;padding-top:5px;">
           <button type="button" class="tab-btn" data-tab="photo"><i class="lg-dot" style="background:#06b6d4;"></i>เฉพาะภาพ</button>
           <button type="button" class="tab-btn" data-tab="draft"><i class="lg-dot" style="background:#f59e0b;"></i>ร่าง</button>
-          <button type="button" class="tab-btn" data-tab="exported"><i class="lg-dot" style="background:#2563eb;"></i>ส่งออกแล้ว</button>
-          <button type="button" class="tab-btn" data-tab="received"><i class="lg-dot" style="background:#1e293b;"></i>PC รับแล้ว</button>
+          <button type="button" class="tab-btn" data-tab="exported"><i style="display:inline-block;width:11px;height:0;border-top:2.5px dashed #334155;vertical-align:middle;" aria-hidden="true"></i>ส่งออกแล้ว</button>
+          <button type="button" class="tab-btn" data-tab="received"><i class="lg-dot" style="background:#fff;border:2px solid #334155;"></i>PC รับแล้ว</button>
           <button type="button" class="tab-btn" data-tab="changed"><i class="lg-dot" style="background:#991b1b;"></i>รอส่งใหม่</button>
         </div>
       </div>
@@ -654,7 +654,7 @@
       <fieldset class="map-layer-controls" id="mini-layer-box" style="margin-bottom:8px;">
         <legend>แสดงชั้นข้อมูล</legend>
         <label><input type="checkbox" id="mini-layer-roads" checked> <span style="display:inline-block;width:10px;border-top:3px solid #eab308;vertical-align:middle" aria-hidden="true"></span> หน่วยที่ดิน</label>
-        <label id="mini-layer-villages-wrap" hidden><input type="checkbox" id="mini-layer-villages" checked> <span style="display:inline-block;width:10px;border-top:3px solid #a855f7;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
+        <label id="mini-layer-villages-wrap" hidden><input type="checkbox" id="mini-layer-villages" checked> <span style="display:inline-block;width:10px;border-top:3px solid #f97316;vertical-align:middle" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
         <label><input type="checkbox" id="mini-layer-sales" checked> <span style="display:inline-block;width:10px;border-top:3px solid #ef4444;vertical-align:middle" aria-hidden="true"></span> แปลงซื้อขาย</label>
         <label id="mini-layer-grid-wrap" hidden><input type="checkbox" id="mini-layer-grid" checked> <span style="display:inline-block;width:10px;border-top:1.5px solid #94a3b8;vertical-align:middle" aria-hidden="true"></span> ระวาง</label>
         <label id="mini-layer-ex-a-wrap" hidden><input type="checkbox" id="mini-layer-ex-a"> <span style="display:inline-block;width:11px;border-top:2px dashed #ea580c;vertical-align:middle" aria-hidden="true"></span> ซอยทาง</label>
@@ -1045,7 +1045,7 @@
     <div class="aerial-layers" id="aerial-layers">
       <label id="aerial-layer-current-wrap" hidden><input type="checkbox" id="aerial-layer-current" checked> <span style="display:inline-block;width:12px;border-top:3px solid #f59e0b" aria-hidden="true"></span> <span id="aerial-layer-current-label">หน่วยที่ดินนี้</span></label>
       <label><input type="checkbox" id="aerial-layer-roads" checked> <span style="display:inline-block;width:12px;border-top:3px solid #facc15" aria-hidden="true"></span> หน่วยที่ดิน</label>
-      <label id="aerial-layer-villages-wrap" hidden><input type="checkbox" id="aerial-layer-villages" checked> <span style="display:inline-block;width:12px;border-top:3px solid #a855f7" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
+      <label id="aerial-layer-villages-wrap" hidden><input type="checkbox" id="aerial-layer-villages" checked> <span style="display:inline-block;width:12px;border-top:3px solid #f97316" aria-hidden="true"></span> หมู่บ้านจัดสรร</label>
       <label><input type="checkbox" id="aerial-layer-sales" checked> <span style="display:inline-block;width:12px;border-top:3px solid #ef4444" aria-hidden="true"></span> แปลงซื้อขาย</label>
       <label id="aerial-layer-grid-wrap" hidden><input type="checkbox" id="aerial-layer-grid" checked> <span style="display:inline-block;width:12px;border-top:1.5px solid #cbd5e1" aria-hidden="true"></span> ระวาง</label>
       <label id="aerial-layer-ex-a-wrap" hidden><input type="checkbox" id="aerial-layer-ex-a"> <span style="display:inline-block;width:12px;border-top:2px dashed #ea580c" aria-hidden="true"></span> ซอยทาง</label>
@@ -7626,15 +7626,17 @@
         : (teamVisual === 'team_done' ? '#0d9488'
         : (teamVisual === 'team_working' ? '#14b8a6'
         : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcAll7Done ? '#16a34a'
+        : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcAll7LocalPhotoPending ? '#06b6d4'
         : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcAll7NeedPhoto ? '#9333ea'
         : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcPartialNeedField ? '#ec4899'
-        : (item.status === 'todo' && !item.handoff && pcpInfo ? '#0ea5e9' : (pcfInfo && pcfInfo.mode === 'field_and_pc' ? '#1e293b' : item.progress.stroke)))))));
+        : (item.status === 'todo' && !item.handoff && pcpInfo ? '#0ea5e9' : (pcfInfo && pcfInfo.mode === 'field_and_pc' ? '#1e293b' : item.progress.stroke))))))));
       var cardBgStyle = teamVisual === 'team_done' ? ';background:#f1f5f9'
         : (teamVisual === 'team_working' ? ';background:#f0fdfa'
         : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcAll7Done ? ';background:#f0fdf4'
+        : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcAll7LocalPhotoPending ? ';background:#ecfeff'
         : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcAll7NeedPhoto ? ';background:#faf5ff'
         : (item.status === 'todo' && !item.handoff && cardPcSt && cardPcSt.isPcPartialNeedField ? ';background:#fdf2f8'
-        : (item.status === 'todo' && !item.handoff && pcpInfo ? ';background:#f0f9ff' : '')))));
+        : (item.status === 'todo' && !item.handoff && pcpInfo ? ';background:#f0f9ff' : ''))))));
       html.push(
         '<button type="button" class="unit-item ' + cls + '" style="border-left-color:' + cardBorder + cardBgStyle + '" data-uid="' + esc(u2.id) + '">' +
         '<div class="unit-item-top"><span class="unit-code">' + esc(u2.code || (isVillageUnit(u2) ? ('BLOCK_FIX #' + (u2.village.sourceFid || '')) : u2.id)) + '</span><span>' + distHtml + phHtml + pcpHtml + pcfHtml + teamHtml + mobHtml + (item.handoff?'<span class="pill" style="background:#ede9fe;color:#4c1d95">'+esc(handoffLabel(item.handoff))+'</span> ':'') + '<span class="pill ' + pillCls + '" style="background:' + item.progress.fill + ';color:#0f172a">' + pillTxt + '</span></span></div>' +
@@ -7794,7 +7796,7 @@
     var pcpKey = (u && u.pcp && u.pcp.count > 0) ? String(u.pcp.count) : '';
     var c=progressCache.get(u);if(c && c.saved===saved && c.photos===photos && c.tState===tState && c.hState===hState && c.pcfKey===pcfKey && c.pcpKey===pcpKey)return c.progress;
     var p=unitProgress(u,saved,photos);
-    var roadPcSt = (u && !isSalesPack() && !isVillageUnit(u) && u.pcf && u.pcf.count > 0) ? roadPcFieldStatus(u) : null;
+    var roadPcSt = (u && !isSalesPack() && !isVillageUnit(u) && u.pcf && u.pcf.count > 0) ? roadPcFieldStatus(u, photos) : null;
     if (p.kind === 'todo' && tState) {
       p = Object.assign({}, p, tState === 'team_done'
         ? { stroke: '#94a3b8', fill: 'rgba(100,116,139,.42)' }
@@ -7802,6 +7804,8 @@
         : { stroke: '#0d9488', fill: 'rgba(13,148,136,.30)' });
     } else if (p.kind === 'todo' && !hState && roadPcSt && roadPcSt.isPcAll7Done) {
       p = Object.assign({}, p, { stroke: '#16a34a', fill: 'rgba(34,197,94,.42)' });
+    } else if (p.kind === 'todo' && !hState && roadPcSt && roadPcSt.isPcAll7LocalPhotoPending) {
+      p = Object.assign({}, p, { stroke: '#06b6d4', fill: 'rgba(6,182,212,.34)' });
     } else if (p.kind === 'todo' && !hState && roadPcSt && roadPcSt.isPcAll7NeedPhoto) {
       p = Object.assign({}, p, { stroke: '#9333ea', fill: 'rgba(168,85,247,.38)' });
     } else if (p.kind === 'todo' && !hState && roadPcSt && roadPcSt.isPcPartialNeedField) {
@@ -7811,9 +7815,9 @@
     } else if (p.kind === 'todo' && !hState && u && u.pcf && u.pcf.mode === 'field_and_pc' && u.pcf.count > 0) {
       p = Object.assign({}, p, { stroke: '#1e293b', fill: 'rgba(30,41,59,.50)', lightHalo: true });
     }
-    if(hState==='received')p=Object.assign({},p,{stroke:'#1e293b',fill:'rgba(30,41,59,.55)',lightHalo:true});
-    else if(hState==='exported')p=Object.assign({},p,{stroke:'#2563eb',fill:'rgba(37,99,235,.38)'});
-    else if(hState==='changed')p=Object.assign({},p,{stroke:'#991b1b',fill:'rgba(153,27,27,.38)'});
+    if(hState==='received')p=Object.assign({},p,{lightHalo:true});
+    else if(hState==='exported')p=Object.assign({},p,{dashed:true});
+    else if(hState==='changed')p=Object.assign({},p,{stroke:'#991b1b'});
     progressCache.set(u,{saved:saved,photos:photos,tState:tState,hState:hState,pcfKey:pcfKey,pcpKey:pcpKey,progress:p});return p;
   }
   function renderMercatorMap(canvas, view, highlightUnit, redrawFn) {
@@ -10312,10 +10316,10 @@
               if (appendFastRings(vu)) hasVil = true;
             }
             if (hasVil) {
-              avCtx.fillStyle = 'rgba(168, 85, 247, 0.24)';
+              avCtx.fillStyle = 'rgba(249, 115, 22, 0.24)';
               avCtx.fill('evenodd');
               avCtx.lineWidth = drawHalo ? 2.4 : 1.8;
-              avCtx.strokeStyle = '#a855f7';
+              avCtx.strokeStyle = '#f97316';
               avCtx.stroke();
             }
           }
