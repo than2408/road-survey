@@ -447,7 +447,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v277</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v278</div>
       </nav>
     </details>
     </div>
@@ -11767,11 +11767,12 @@
               if (allUnitsInPack(other).some(function (u) { return ids.has(u.id); })) throw Error('รหัสหน่วยและแปลงซ้ำกัน กรุณาตรวจไฟล์ ข้อมูลเดิมยังอยู่');
             }
             if (pack && sameScope(pack, selected)) {
-              await updateImportedPacks(loaded);
-              setGdrivePickerStatus('✅ อัปเดตชุดงานจาก Google Drive เรียบร้อยแล้ว');
+              var updated = await updateImportedPacks(loaded);
+              setGdrivePickerStatus(updated ? '✅ อัปเดตชุดงานจาก Google Drive เรียบร้อยแล้ว' : 'ยกเลิกการอัปเดตชุดงานแล้ว');
               return;
             }
-            if (pack) {
+            var hadPack = Boolean(pack);
+            if (hadPack) {
               var msg = 'สลับไปเปิดชุดงานสาขา ' + selected.branch + ' จาก Google Drive ใช่หรือไม่?\n\nระบบจะเก็บผลสำรวจ ภาพถ่าย และการตั้งค่าทีมของสาขาเดิมแยกไว้ในเครื่องไม่หาย';
               if (!window.confirm(msg)) { setGdrivePickerStatus('ยกเลิกการสลับสาขาแล้ว'); return; }
               await replaceImportedPacks(selected, other, true);
@@ -11780,6 +11781,13 @@
             }
             refreshPhotoCounts(function () { renderList(); });
             refreshSavedBranchesUi();
+            if (!hadPack && $('reviewer-prompt-card')) {
+              var prevRevPicker = '';
+              try { prevRevPicker = ($('in-reviewer') && $('in-reviewer').value.trim()) || localStorage.getItem(REVIEWER_KEY) || ''; } catch (e) {}
+              if ($('in-reviewer-prompt')) $('in-reviewer-prompt').value = prevRevPicker;
+              $('reviewer-prompt-card').hidden = false;
+              window.scrollTo(0, 0);
+            }
             setGdrivePickerStatus('✅ นำเข้าชุดงานสาขา ' + selected.branch + ' จาก Google Drive เรียบร้อยแล้ว');
           } catch (e) {
             setGdrivePickerStatus('❌ นำเข้าจาก Drive ไม่สำเร็จ: ' + e.message);
