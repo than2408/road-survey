@@ -298,9 +298,10 @@
                 <label for="drive-share-link-input" style="margin:0 0 3px;font-size:12px;color:#0f4c3a;">วางลิงก์ไฟล์หรือโฟลเดอร์ Drive ที่เจ้าของสาขาแชร์มา (ทางเลือก)</label>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                   <input id="drive-share-link-input" type="url" placeholder="https://drive.google.com/file/d/... หรือ /drive/folders/..." autocomplete="off" spellcheck="false" style="flex:1 1 180px;min-height:44px;font-size:14px;" />
-                  <button type="button" class="btn btn-sec btn-sm" id="btn-drive-share-download" style="min-height:44px;white-space:nowrap;">เปิดลิงก์ Drive</button>
+                  <button type="button" class="btn btn-sec btn-sm" id="btn-drive-share-download" style="min-height:44px;white-space:nowrap;">ดึงไฟล์จากลิงก์</button>
                 </div>
                 <div id="drive-share-link-status" class="muted" role="status" style="margin-top:4px;font-size:11.5px;"></div>
+                <div id="drive-share-files-box" hidden style="margin-top:6px;padding:8px;border:1px solid #bae6fd;border-radius:8px;background:#fff;"></div>
                 <div style="margin-top:6px;padding-top:6px;border-top:1px dashed #bae6fd;">
                   <div><strong>📱 iPhone / iPad (iOS):</strong> เปิดแอป Google Drive → แตะ <code>...</code> ข้างไฟล์ → เลือก <strong>บันทึกไปยัง “ไฟล์ (Files)”</strong> → กลับมาหน้านี้กดปุ่มโหลดไฟล์แล้วเลือกจาก <strong>On My iPhone / Downloads</strong></div>
                   <div style="margin-top:4px;"><strong>🤖 Android (Chrome):</strong> กดดาวน์โหลดไฟล์ก่อน → ตอนเลือกไฟล์ถ้าไม่เห็นในหน้าล่าสุด ให้แตะเมนู <code>☰</code> → <strong>ดาวน์โหลด</strong> หรือ <strong>Drive → แชร์กับฉัน</strong> (ถ้าไฟล์ <code>.gz</code>/<code>.json</code> เป็นสีเทา ให้กดบันทึกสำเนาลงเครื่องก่อน)</div>
@@ -11207,24 +11208,36 @@
     $('btn-drive-share-download').onclick = function () {
       var inputEl = $('drive-share-link-input');
       var statusEl = $('drive-share-link-status');
+      var filesBox = $('drive-share-files-box');
+      var setShareStatus = function (msg, isHtml) {
+        if (!statusEl) return;
+        if (isHtml) statusEl.innerHTML = msg;
+        else statusEl.textContent = msg;
+      };
+      var clearFilesBox = function () {
+        if (!filesBox) return;
+        filesBox.hidden = true;
+        filesBox.innerHTML = '';
+      };
       var target = extractGoogleDriveTarget(inputEl ? inputEl.value : '');
       if (!target) {
-        if (statusEl) statusEl.textContent = '❌ ไม่พบรหัสไฟล์หรือโฟลเดอร์ในลิงก์ กรุณาวางลิงก์จาก Google Drive ให้ครบ (เช่น /file/d/... หรือ /drive/folders/...)';
+        clearFilesBox();
+        setShareStatus('❌ ไม่พบรหัสไฟล์หรือโฟลเดอร์ในลิงก์ กรุณาวางลิงก์จาก Google Drive ให้ครบ (เช่น /file/d/... หรือ /drive/folders/...)');
         return;
       }
       if (target.type === 'folder') {
         var folderUrl = 'https://drive.google.com/drive/folders/' + encodeURIComponent(target.id);
-        if (statusEl) {
-          statusEl.innerHTML = '📁 พบโฟลเดอร์ Drive: <a href="' + esc(folderUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0369a1;font-weight:700;text-decoration:underline;">แตะที่นี่เพื่อเปิดโฟลเดอร์ใน Google Drive</a> แล้วกดดาวน์โหลด 1 หรือ 2 ไฟล์ที่ต้องการ';
+        setShareStatus('📁 พบโฟลเดอร์ Drive: <a href="' + esc(folderUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0369a1;font-weight:700;text-decoration:underline;">แตะที่นี่เพื่อเปิดโฟลเดอร์ใน Google Drive</a> · กำลังดึงรายการไฟล์ให้เลือกด้านล่าง…', true);
+        if (filesBox && typeof fetch === 'function') {
+          loadDriveFolderIntoShareBox(target.id, folderUrl, '', filesBox, setShareStatus);
         }
-        try { window.open(folderUrl, '_blank', 'noopener,noreferrer'); } catch (e) {}
         return;
       }
       var dlUrl = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(target.id);
-      if (statusEl) {
-        statusEl.innerHTML = '✅ พร้อมดาวน์โหลด: <a href="' + esc(dlUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0369a1;font-weight:700;text-decoration:underline;">แตะที่นี่เพื่อดาวน์โหลดไฟล์ลงเครื่อง</a> แล้วกลับมากดปุ่มโหลดไฟล์ JSON ด้านบน';
+      setShareStatus('✅ พร้อมดาวน์โหลด: <a href="' + esc(dlUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0369a1;font-weight:700;text-decoration:underline;">แตะที่นี่เพื่อดาวน์โหลดไฟล์ลงเครื่อง</a> หรือกดปุ่มด้านล่างเพื่อโหลดเข้าแอปเลย', true);
+      if (filesBox && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+        renderDriveSingleFileBox(target.id, dlUrl, filesBox, setShareStatus);
       }
-      try { window.open(dlUrl, '_blank', 'noopener,noreferrer'); } catch (e) {}
     };
   }
   if ($('tools-sec-pack')) {
@@ -11792,6 +11805,276 @@
     });
     return gdrivePickerScriptPromise;
   }
+  function formatDriveFileSize(bytes) {
+    var n = Number(bytes || 0);
+    if (!Number.isFinite(n) || n <= 0) return '';
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(0) + ' KB';
+    return (n / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+  function buildDriveFileDownloadUrl(fileId, authToken) {
+    var url = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '?alt=media&supportsAllDrives=true';
+    if (!authToken && GDRIVE_PICKER_API_KEY) url += '&key=' + encodeURIComponent(GDRIVE_PICKER_API_KEY);
+    return url;
+  }
+  async function importDriveDocsIntoApp(docs, authToken, setStatus) {
+    if (!Array.isArray(docs) || !docs.length) return false;
+    if (docs.length > 2) {
+      alert('เลือกได้สูงสุด 2 ไฟล์ (ชุดหน่วยที่ดิน และชุดแปลงซื้อขายของสาขาเดียวกัน)');
+      setStatus('เลือกได้สูงสุด 2 ไฟล์ กรุณาเลือกใหม่');
+      return false;
+    }
+    if (packImportBusy) return false;
+    await assertPackImportWorkspaceReadyAsync();
+    packImportBusy = true;
+    try {
+      setStatus('กำลังดาวน์โหลด ' + docs.length + ' ไฟล์จาก Google Drive…');
+      var loaded = [];
+      for (var i = 0; i < docs.length; i++) {
+        var doc = docs[i];
+        var reqHeaders = authToken ? { Authorization: 'Bearer ' + authToken } : undefined;
+        var res = await fetch(buildDriveFileDownloadUrl(doc.id, authToken), reqHeaders ? { headers: reqHeaders } : undefined);
+        if (!res.ok) {
+          if (!authToken && (res.status === 401 || res.status === 403 || res.status === 404)) {
+            var authErr = Error('ไฟล์นี้ไม่ได้เปิดแชร์สาธารณะ กรุณากด “เข้าสู่ระบบ Google” แล้วลองใหม่ (รหัส ' + res.status + ')');
+            authErr.needsGoogleAuth = true;
+            throw authErr;
+          }
+          throw Error('โหลดไฟล์ “' + (doc.name || doc.id) + '” ไม่สำเร็จ (รหัส ' + res.status + ')');
+        }
+        var blob = await res.blob();
+        var txt = await readMaybeGzipText(blob);
+        var p = JSON.parse(String(txt || ''));
+        validatePack(p);
+        if (!scopeOf(p)) throw Error('รหัสสำนักงานหรือจังหวัดของไฟล์ “' + (doc.name || '') + '” ไม่ครบ');
+        loaded.push(p);
+      }
+      var selected = loaded.find(function (p) { return !salesPack(p); }) || loaded[0];
+      var other = loaded.length > 1 ? loaded.find(function (p) { return p !== selected; }) : null;
+      if (other && (!sameScope(selected, other) || salesPack(selected) === salesPack(other))) {
+        throw Error('สองไฟล์ต้องเป็นชุดหน่วยและชุดแปลงของสำนักงานเดียวกัน');
+      }
+      if (other) {
+        var ids = new Set(allUnitsInPack(selected).map(function (u) { return u.id; }));
+        if (allUnitsInPack(other).some(function (u) { return ids.has(u.id); })) throw Error('รหัสหน่วยและแปลงซ้ำกัน กรุณาตรวจไฟล์ ข้อมูลเดิมยังอยู่');
+      }
+      if (pack && sameScope(pack, selected)) {
+        var updated = await updateImportedPacks(loaded);
+        setStatus(updated ? '✅ อัปเดตชุดงานจาก Google Drive เรียบร้อยแล้ว' : 'ยกเลิกการอัปเดตชุดงานแล้ว');
+        return updated;
+      }
+      var hadPack = Boolean(pack);
+      if (hadPack) {
+        var msg = 'สลับไปเปิดชุดงานสาขา ' + selected.branch + ' จาก Google Drive ใช่หรือไม่?\n\nระบบจะเก็บผลสำรวจ ภาพถ่าย และการตั้งค่าทีมของสาขาเดิมแยกไว้ในเครื่องไม่หาย';
+        if (!window.confirm(msg)) { setStatus('ยกเลิกการสลับสาขาแล้ว'); return false; }
+        await replaceImportedPacks(selected, other, true);
+      } else {
+        await replaceImportedPacks(selected, other, false);
+      }
+      refreshPhotoCounts(function () { renderList(); });
+      refreshSavedBranchesUi();
+      if (!hadPack && $('reviewer-prompt-card')) {
+        var prevRevPicker = '';
+        try { prevRevPicker = ($('in-reviewer') && $('in-reviewer').value.trim()) || localStorage.getItem(REVIEWER_KEY) || ''; } catch (e) {}
+        if ($('in-reviewer-prompt')) $('in-reviewer-prompt').value = prevRevPicker;
+        $('reviewer-prompt-card').hidden = false;
+        window.scrollTo(0, 0);
+      }
+      setStatus('✅ นำเข้าชุดงานสาขา ' + selected.branch + ' จาก Google Drive เรียบร้อยแล้ว');
+      return true;
+    } catch (e) {
+      setStatus('❌ นำเข้าจาก Drive ไม่สำเร็จ: ' + e.message);
+      alert('นำเข้าจาก Google Drive ไม่สำเร็จ: ' + e.message);
+      if (e && e.needsGoogleAuth) throw e;
+      return false;
+    } finally {
+      packImportBusy = false;
+    }
+  }
+  function renderDriveSingleFileBox(fileId, dlUrl, filesBox, setStatus) {
+    filesBox.hidden = false;
+    filesBox.innerHTML = '';
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-pri btn-sm';
+    btn.style.cssText = 'width:100%;min-height:44px;margin:0;';
+    btn.textContent = '📥 โหลดไฟล์นี้เข้าแอปทันที';
+    var activeToken = '';
+    btn.onclick = async function () {
+      btn.disabled = true;
+      try {
+        await importDriveDocsIntoApp([{ id: fileId, name: 'ไฟล์ชุดงานจาก Drive' }], activeToken, setStatus);
+      } catch (e) {
+        if (e && e.needsGoogleAuth) {
+          var loginBtn = document.createElement('button');
+          loginBtn.type = 'button';
+          loginBtn.className = 'btn btn-sec btn-sm';
+          loginBtn.style.cssText = 'width:100%;min-height:44px;margin-top:6px;border-color:#0284c7;color:#0369a1;';
+          loginBtn.textContent = '🔑 เข้าสู่ระบบ Google แล้วโหลดไฟล์นี้';
+          loginBtn.onclick = async function () {
+            loginBtn.disabled = true;
+            try {
+              activeToken = await requestGdriveToken(true);
+              await importDriveDocsIntoApp([{ id: fileId, name: 'ไฟล์ชุดงานจาก Drive' }], activeToken, setStatus);
+            } catch (err) {
+              setStatus('❌ ' + err.message);
+            } finally {
+              loginBtn.disabled = false;
+            }
+          };
+          filesBox.appendChild(loginBtn);
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    };
+    filesBox.appendChild(btn);
+    var hint = document.createElement('div');
+    hint.className = 'muted';
+    hint.style.cssText = 'font-size:11px;margin-top:4px;';
+    hint.innerHTML = 'หากโหลดไม่สำเร็จ สามารถ <a href="' + esc(dlUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0369a1;text-decoration:underline;">เปิดดาวน์โหลดเอง</a> ได้';
+    filesBox.appendChild(hint);
+  }
+  async function loadDriveFolderIntoShareBox(folderId, folderUrl, authToken, filesBox, setStatus) {
+    filesBox.hidden = false;
+    filesBox.innerHTML = '<div class="muted" style="font-size:12px;">⏳ กำลังอ่านรายชื่อไฟล์ในโฟลเดอร์…</div>';
+    try {
+      if (!authToken && !GDRIVE_PICKER_API_KEY) {
+        throw Object.assign(Error('ยังไม่ได้ตั้งค่าคีย์อ่านโฟลเดอร์ กรุณาเข้าสู่ระบบ Google'), { needsGoogleAuth: true });
+      }
+      var query = "'" + String(folderId).replace(/'/g, "\'") + "' in parents and trashed=false";
+      var listUrl = 'https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(query) +
+        '&fields=' + encodeURIComponent('files(id,name,mimeType,size,modifiedTime)') +
+        '&pageSize=100&supportsAllDrives=true&includeItemsFromAllDrives=true' +
+        (!authToken && GDRIVE_PICKER_API_KEY ? '&key=' + encodeURIComponent(GDRIVE_PICKER_API_KEY) : '');
+      var res = await fetch(listUrl, authToken ? { headers: { Authorization: 'Bearer ' + authToken } } : undefined);
+      if (!res.ok) {
+        if (!authToken && (res.status === 401 || res.status === 403 || res.status === 404)) {
+          throw Object.assign(Error('โฟลเดอร์นี้แชร์แบบจำกัดสิทธิ์ กดปุ่มด้านล่างเพื่อเข้าสู่ระบบ Google แล้วอ่านรายชื่อไฟล์ได้เลย'), { needsGoogleAuth: true });
+        }
+        throw Error('อ่านรายชื่อไฟล์ในโฟลเดอร์ไม่สำเร็จ (รหัส ' + res.status + ')');
+      }
+      var data = await res.json();
+      var allFiles = Array.isArray(data && data.files) ? data.files : [];
+      var selectable = allFiles.filter(function (f) {
+        return f && f.id && f.mimeType !== 'application/vnd.google-apps.folder';
+      }).sort(function (a, b) {
+        var isPack = function (n) { return /.(json|gz)$/i.test(String(n || '')) ? 0 : 1; };
+        var pa = isPack(a.name), pb = isPack(b.name);
+        if (pa !== pb) return pa - pb;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'th');
+      });
+      filesBox.innerHTML = '';
+      if (!selectable.length) {
+        filesBox.innerHTML = '<div class="muted" style="font-size:12px;">ไม่พบไฟล์ในโฟลเดอร์นี้ (หากไฟล์อยู่ในโฟลเดอร์ย่อย กรุณาวางลิงก์โฟลเดอร์ย่อยนั้น)</div>';
+        return;
+      }
+      var header = document.createElement('div');
+      header.style.cssText = 'font-size:12px;font-weight:700;color:#0f4c3a;margin-bottom:6px;';
+      header.textContent = 'เลือกไฟล์ชุดงาน 1 หรือ 2 ไฟล์ (field-pack / sales-pack):';
+      filesBox.appendChild(header);
+
+      var selectedMap = Object.create(null);
+      var importBtn = document.createElement('button');
+      importBtn.type = 'button';
+      importBtn.className = 'btn btn-pri btn-sm';
+      importBtn.disabled = true;
+      importBtn.style.cssText = 'width:100%;min-height:44px;margin-top:8px;';
+      importBtn.textContent = '📥 โหลดไฟล์ที่เลือกเข้าแอป (0/2)';
+
+      var listWrap = document.createElement('div');
+      listWrap.style.cssText = 'display:flex;flex-direction:column;gap:5px;max-height:240px;overflow:auto;';
+
+      var updateBtnState = function () {
+        var count = Object.keys(selectedMap).length;
+        importBtn.disabled = count === 0;
+        importBtn.textContent = '📥 โหลดไฟล์ที่เลือกเข้าแอป (' + count + '/2)';
+      };
+
+      selectable.forEach(function (f) {
+        var row = document.createElement('label');
+        row.style.cssText = 'display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 8px;margin:0;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;cursor:pointer;font-weight:400;';
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.style.cssText = 'width:20px;height:20px;flex:0 0 auto;margin:0;';
+        cb.onchange = function () {
+          if (cb.checked) {
+            if (Object.keys(selectedMap).length >= 2) {
+              cb.checked = false;
+              alert('เลือกได้สูงสุด 2 ไฟล์ (ชุดหน่วยที่ดิน และชุดแปลงซื้อขายของสาขาเดียวกัน)');
+              return;
+            }
+            selectedMap[f.id] = { id: f.id, name: f.name || f.id };
+            row.style.borderColor = '#0284c7';
+            row.style.background = '#e0f2fe';
+          } else {
+            delete selectedMap[f.id];
+            row.style.borderColor = '#cbd5e1';
+            row.style.background = '#f8fafc';
+          }
+          updateBtnState();
+        };
+        var textWrap = document.createElement('div');
+        textWrap.style.cssText = 'min-width:0;flex:1;line-height:1.3;';
+        var nameEl = document.createElement('div');
+        nameEl.style.cssText = 'font-size:12.5px;color:#0f172a;word-break:break-word;font-weight:600;';
+        nameEl.textContent = f.name || f.id;
+        textWrap.appendChild(nameEl);
+        var metaText = formatDriveFileSize(f.size);
+        if (metaText) {
+          var metaEl = document.createElement('div');
+          metaEl.style.cssText = 'font-size:11px;color:#475569;';
+          metaEl.textContent = metaText;
+          textWrap.appendChild(metaEl);
+        }
+        row.appendChild(cb);
+        row.appendChild(textWrap);
+        listWrap.appendChild(row);
+      });
+      filesBox.appendChild(listWrap);
+
+      importBtn.onclick = async function () {
+        var pickedDocs = Object.keys(selectedMap).map(function (id) { return selectedMap[id]; });
+        if (!pickedDocs.length) return;
+        importBtn.disabled = true;
+        try {
+          await importDriveDocsIntoApp(pickedDocs, authToken, setStatus);
+        } finally {
+          updateBtnState();
+        }
+      };
+      filesBox.appendChild(importBtn);
+      setStatus('📁 พบ ' + selectable.length + ' ไฟล์ในโฟลเดอร์ · ติ๊กเลือก 1–2 ไฟล์แล้วกด “โหลดไฟล์ที่เลือกเข้าแอป” ได้เลย (<a href="' + esc(folderUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0369a1;text-decoration:underline;">เปิดใน Drive</a>)', true);
+    } catch (e) {
+      filesBox.innerHTML = '';
+      var msgEl = document.createElement('div');
+      msgEl.style.cssText = 'font-size:12px;color:#9a3412;margin-bottom:6px;';
+      msgEl.textContent = e.message;
+      filesBox.appendChild(msgEl);
+      if (e && e.needsGoogleAuth) {
+        var authBtn = document.createElement('button');
+        authBtn.type = 'button';
+        authBtn.className = 'btn btn-pri btn-sm';
+        authBtn.style.cssText = 'width:100%;min-height:44px;margin:0;';
+        authBtn.textContent = '🔑 เข้าสู่ระบบ Google เพื่อดึงรายชื่อไฟล์';
+        authBtn.onclick = async function () {
+          authBtn.disabled = true;
+          try {
+            var token = await requestGdriveToken(true);
+            await loadDriveFolderIntoShareBox(folderId, folderUrl, token, filesBox, setStatus);
+          } catch (err) {
+            setStatus('❌ เข้าสู่ระบบ Google ไม่สำเร็จ: ' + err.message);
+            authBtn.disabled = false;
+          }
+        };
+        filesBox.appendChild(authBtn);
+      }
+      var fallbackLink = document.createElement('div');
+      fallbackLink.style.cssText = 'font-size:11.5px;margin-top:6px;';
+      fallbackLink.innerHTML = '<a href="' + esc(folderUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0369a1;font-weight:700;text-decoration:underline;">เปิดโฟลเดอร์ใน Google Drive เพื่อดาวน์โหลดเอง</a>';
+      filesBox.appendChild(fallbackLink);
+    }
+  }
   async function importPacksFromGoogleDrivePicker() {
     if (packImportBusy) return;
     if (!GDRIVE_PICKER_API_KEY) {
@@ -11828,66 +12111,9 @@
           }
           var docs = Array.isArray(data.docs) ? data.docs : [];
           if (!docs.length) return;
-          if (docs.length > 2) {
-            alert('เลือกได้สูงสุด 2 ไฟล์ (ชุดหน่วยที่ดิน และชุดแปลงซื้อขายของสาขาเดียวกัน)');
-            setGdrivePickerStatus('เลือกได้สูงสุด 2 ไฟล์ กรุณาเลือกใหม่');
-            return;
-          }
-          packImportBusy = true;
           try {
-            setGdrivePickerStatus('กำลังดาวน์โหลด ' + docs.length + ' ไฟล์จาก Google Drive…');
-            var loaded = [];
-            for (var i = 0; i < docs.length; i++) {
-              var doc = docs[i];
-              var res = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(doc.id) + '?alt=media', {
-                headers: { Authorization: 'Bearer ' + token }
-              });
-              if (!res.ok) throw Error('โหลดไฟล์ “' + (doc.name || doc.id) + '” ไม่สำเร็จ (รหัส ' + res.status + ')');
-              var blob = await res.blob();
-              var txt = await readMaybeGzipText(blob);
-              var p = JSON.parse(String(txt || ''));
-              validatePack(p);
-              if (!scopeOf(p)) throw Error('รหัสสำนักงานหรือจังหวัดของไฟล์ “' + (doc.name || '') + '” ไม่ครบ');
-              loaded.push(p);
-            }
-            var selected = loaded.find(function (p) { return !salesPack(p); }) || loaded[0];
-            var other = loaded.length > 1 ? loaded.find(function (p) { return p !== selected; }) : null;
-            if (other && (!sameScope(selected, other) || salesPack(selected) === salesPack(other))) {
-              throw Error('สองไฟล์ต้องเป็นชุดหน่วยและชุดแปลงของสำนักงานเดียวกัน');
-            }
-            if (other) {
-              var ids = new Set(allUnitsInPack(selected).map(function (u) { return u.id; }));
-              if (allUnitsInPack(other).some(function (u) { return ids.has(u.id); })) throw Error('รหัสหน่วยและแปลงซ้ำกัน กรุณาตรวจไฟล์ ข้อมูลเดิมยังอยู่');
-            }
-            if (pack && sameScope(pack, selected)) {
-              var updated = await updateImportedPacks(loaded);
-              setGdrivePickerStatus(updated ? '✅ อัปเดตชุดงานจาก Google Drive เรียบร้อยแล้ว' : 'ยกเลิกการอัปเดตชุดงานแล้ว');
-              return;
-            }
-            var hadPack = Boolean(pack);
-            if (hadPack) {
-              var msg = 'สลับไปเปิดชุดงานสาขา ' + selected.branch + ' จาก Google Drive ใช่หรือไม่?\n\nระบบจะเก็บผลสำรวจ ภาพถ่าย และการตั้งค่าทีมของสาขาเดิมแยกไว้ในเครื่องไม่หาย';
-              if (!window.confirm(msg)) { setGdrivePickerStatus('ยกเลิกการสลับสาขาแล้ว'); return; }
-              await replaceImportedPacks(selected, other, true);
-            } else {
-              await replaceImportedPacks(selected, other, false);
-            }
-            refreshPhotoCounts(function () { renderList(); });
-            refreshSavedBranchesUi();
-            if (!hadPack && $('reviewer-prompt-card')) {
-              var prevRevPicker = '';
-              try { prevRevPicker = ($('in-reviewer') && $('in-reviewer').value.trim()) || localStorage.getItem(REVIEWER_KEY) || ''; } catch (e) {}
-              if ($('in-reviewer-prompt')) $('in-reviewer-prompt').value = prevRevPicker;
-              $('reviewer-prompt-card').hidden = false;
-              window.scrollTo(0, 0);
-            }
-            setGdrivePickerStatus('✅ นำเข้าชุดงานสาขา ' + selected.branch + ' จาก Google Drive เรียบร้อยแล้ว');
-          } catch (e) {
-            setGdrivePickerStatus('❌ นำเข้าจาก Drive ไม่สำเร็จ: ' + e.message);
-            alert('นำเข้าจาก Google Drive ไม่สำเร็จ: ' + e.message);
-          } finally {
-            packImportBusy = false;
-          }
+            await importDriveDocsIntoApp(docs, token, setGdrivePickerStatus);
+          } catch (e) {}
         })
         .build();
       picker.setVisible(true);
