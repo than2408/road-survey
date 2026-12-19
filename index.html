@@ -447,7 +447,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v280</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v281</div>
       </nav>
     </details>
     </div>
@@ -1234,6 +1234,7 @@
   var restoreDiscoveryView = function () { return false; };
   var mergeRestoredDiscoveries = function () { return 0; };
   var flushDiscoveryAutoSave = function () { return true; };
+  var cancelFormVoice = function () {};
   var onGpsFixForDiscovery = function () {};
   var ensureCurrentDiscoverySaved = function () {};
   var showExcludedCats = { a: false, w: false, o: false };
@@ -1839,6 +1840,7 @@
       try { readPackSurveys(pack); readPackSurveys(companionPack); }
       catch(e) { alert(e.message); return false; }
     }
+    cancelFormVoice();
     var prevPack = pack;
     pack = companionPack;
     companionPack = prevPack;
@@ -7286,6 +7288,7 @@
     return changes;
   }
   async function commitWorkspaceChange(state, primary, companion, preserveOtherScopes, overlays) {
+    cancelFormVoice();
     workspaceChangeInFlight = true;
     localBackupBusy = true;
     try {
@@ -7358,7 +7361,79 @@
       cb(null);
     }, function (error) { cb(new Error('ล้างข้อมูลในเครื่องไม่สำเร็จ: ' + error.message)); });
   }
+  function assertPackImportWorkspaceReady() {
+    if (pack) return;
+    var state;
+    try { state = JSON.parse(localStorage.getItem(PACK_STATE_KEY) || 'null'); }
+    catch (e) { throw Error('สถานะชุดงานเดิมอ่านไม่ได้ กรุณาเปิดแอปใหม่หรือกู้คืนก่อน ข้อมูลเดิมยังอยู่'); }
+    if (state && state.mode === 'manual') throw Error('ชุดงานเดิมยังเปิดไม่สำเร็จ กรุณาเปิดแอปใหม่หรือกู้คืนก่อน ข้อมูลเดิมยังอยู่');
+    if (mobileBackup.hasPendingRestore()) throw Error('มีงานกู้คืนค้างอยู่ กรุณากู้คืนให้เสร็จก่อนนำเข้าชุดงาน');
+  }
+  function readIdbWorkspaceTrace() {
+    return openPhotoDb().then(function (db) {
+      if (!db) throw Error('เปิดที่เก็บข้อมูลเดิมไม่ได้ จึงยังไม่นำเข้าชุดงาน เพื่อป้องกันข้อมูลเดิมหาย กรุณาเปิดแอปใหม่');
+      var checkExports = db.objectStoreNames && db.objectStoreNames.contains('exports');
+      var countStores = ['photos', 'originals', 'thumbnails'];
+      if (recordStore.hasRecordStores(db)) {
+        countStores.push(recordStore.SURVEY_STORE, recordStore.DISCOVERY_STORE, recordStore.STAGE_STORE);
+      }
+      var existingCountStores = countStores.filter(function (name) {
+        return db.objectStoreNames && db.objectStoreNames.contains(name);
+      });
+      var storeNames = checkExports ? ['exports'].concat(existingCountStores) : existingCountStores.slice();
+      if (!storeNames.length) return false;
+      return new Promise(function (resolve, reject) {
+        try {
+          var tx = db.transaction(storeNames, 'readonly');
+          var hasData = false;
+          var failed = false;
+          var markData = function () { hasData = true; };
+          if (checkExports) {
+            var expStore = tx.objectStore('exports');
+            if (typeof expStore.getAllKeys === 'function') {
+              var keysReq = expStore.getAllKeys();
+              keysReq.onsuccess = function () {
+                var keys = Array.isArray(keysReq.result) ? keysReq.result : [];
+                if (keys.some(function (k) {
+                  var s = String(k || '');
+                  return s === 'pack:primary' || s === 'pack:companion' || s === 'current' || s.indexOf(SAVED_BRANCH_PREFIX) === 0;
+                })) markData();
+              };
+            } else {
+              var rp = expStore.get('pack:primary');
+              rp.onsuccess = function () { if (rp.result) markData(); };
+              var rc = expStore.get('pack:companion');
+              rc.onsuccess = function () { if (rc.result) markData(); };
+              var rcur = expStore.get('current');
+              rcur.onsuccess = function () { if (rcur.result) markData(); };
+            }
+          }
+          existingCountStores.forEach(function (name) {
+            var req = tx.objectStore(name).count();
+            req.onsuccess = function () { if ((req.result || 0) > 0) markData(); };
+          });
+          tx.oncomplete = function () { if (!failed) resolve(hasData); };
+          tx.onerror = tx.onabort = function () {
+            failed = true;
+            reject(tx.error || Error('ตรวจที่เก็บข้อมูลเดิมไม่สำเร็จ'));
+          };
+        } catch (e) {
+          reject(e);
+        }
+      });
+    });
+  }
+  async function assertPackImportWorkspaceReadyAsync() {
+    assertPackImportWorkspaceReady();
+    if (pack) return;
+    var hasTrace = await readIdbWorkspaceTrace();
+    if (hasTrace) {
+      throw Error('พบข้อมูลชุดงานหรือผลสำรวจเดิมอยู่ในเครื่อง แต่สถานะการเปิดชุดงานหายไป จึงหยุดการนำเข้าเพื่อป้องกันข้อมูลเดิมหาย กรุณาเปิดแอปใหม่หรือกู้คืนจากสำรองข้อมูลก่อน');
+    }
+  }
+
   async function replaceImportedPacks(primary, companion, preserveOtherScopes) {
+    await assertPackImportWorkspaceReadyAsync();
     validatePack(primary);
     if (companion) {
       validatePack(companion);
@@ -7368,9 +7443,17 @@
     await mobilePhotos.restore();
     if (mobilePhotos.isBusy() || gdriveBusy) throw new Error('กรุณารอให้เก็บภาพหรือส่งไฟล์เสร็จก่อนนำเข้า JSON');
     if (preserveOtherScopes) {
-      if (typeof flushAutoSave === 'function') flushAutoSave();
-      await pendingIdbSavePromise.catch(function(){});
+      var previousPack = pack;
+      if (!flushAutoSave())
+        throw Error('ยังบันทึกฟอร์มไม่สำเร็จ กรุณาตรวจช่องที่แจ้งเตือนและบันทึกก่อนสลับสาขา');
+      var settledSave = pendingIdbSavePromise;
+      if (await settledSave !== true)
+        throw Error('ยังบันทึกฟอร์มลงเครื่องไม่สำเร็จ กรุณาตรวจพื้นที่ว่างแล้วลองบันทึกใหม่ก่อนสลับสาขา');
+      if (pack !== previousPack || !flushAutoSave() || settledSave !== pendingIdbSavePromise)
+        throw Error('มีการแก้ไขระหว่างสลับสาขา กรุณาบันทึกฟอร์มแล้วลองใหม่');
     }
+    await assertPackImportWorkspaceReadyAsync();
+    cancelFormVoice();
     setActiveJob('กำลังนำเข้าชุดงานใหม่ลงเครื่อง…');
     var grid = selectPackOverlay(primary, companion, 'grid4000');
     var excluded = selectPackOverlay(primary, companion, 'excludedUnits');
@@ -7598,6 +7681,7 @@
       if (!overlayGrid4000.length || !overlayExcludedUnits.length) loadOverlaysFromIdb(nextPack, candidateCompanion);
     }
     invalidateHandoff();
+    cancelFormVoice();
     pack = nextPack;
     companionPack = candidateCompanion;
     vectorCacheRev++;
@@ -8792,6 +8876,7 @@
     if (shared && shared.status !== 'available' && shared.device !== getDeviceId()) {
       if (!window.confirm(teamLabel(u) + '\nเปิดดูหรือสำรวจซ้ำหน่วยนี้หรือไม่?')) return;
     }
+    cancelFormVoice();
     setMobileViewUrl(u.id);
     currentUnit = u;
     var saved = surveys[u.id] || null;
@@ -9376,6 +9461,7 @@
       if (savedRec.f6EvidenceStatus === 'pending') { $('f-save-msg').className = 'warn-box'; $('f-save-msg').textContent += ' · ข้อ 6 รอตรวจสอบหลักฐาน (ส่งออกข้อมูลและภาพได้)'; }
       if (savedRec.f7EvidenceStatus === 'pending') { $('f-save-msg').className = 'warn-box'; $('f-save-msg').textContent += ' · ข้อ 7 เก็บสถานะที่เลือกไว้ รอตรวจสอบหลักฐาน (ส่งออกได้)'; }
       if (goBack) {
+        cancelFormVoice();
         customPin = null;
         ovPickedUnit = unit;
         setMobileViewUrl('');
@@ -11713,6 +11799,7 @@
       return;
     }
     try {
+      await assertPackImportWorkspaceReadyAsync();
       setGdrivePickerStatus('กำลังเปิดหน้าต่างเลือกไฟล์จาก Google Drive…');
       var token = await requestGdriveToken(true);
       await loadGooglePickerApi();
@@ -14128,11 +14215,7 @@
         await updateImportedPacks(packs);
         return;
       }
-      if (!pack) {
-        var savedState = null;
-        try { savedState = JSON.parse(localStorage.getItem(PACK_STATE_KEY) || 'null'); } catch(e) { throw Error('สถานะชุดงานเดิมอ่านไม่ได้ กรุณาตรวจข้อมูลก่อนนำเข้า'); }
-        if (savedState && savedState.mode === 'manual') throw Error('ชุดงานเดิมยังเปิดไม่สำเร็จ กรุณาเปิดแอปใหม่หรือกู้คืนก่อน ไม่ล้างข้อมูลเดิม');
-      }
+      await assertPackImportWorkspaceReadyAsync();
       var replaceWarning = pack ? 'ไฟล์ที่เลือกเป็นสาขา ' + selected.branch + ' แต่ตอนนี้เปิดสาขา ' + pack.branch + ' อยู่' : 'ยืนยันนำเข้าชุดงานสาขา ' + selected.branch + ' เพื่อเริ่มงานใหม่';
       if (!window.confirm(replaceWarning + '\n\nหากกด “ตกลง” ชุดงาน ผลสำรวจ ภาพถ่าย และประวัติส่งออกของทุกสาขาในแอปนี้จะถูกลบถาวรโดยไม่มีการสำรองก่อนนำเข้า\n\nหากต้องการเก็บงานเดิม กด “ยกเลิก” แล้วเลือก “⇄ สลับสาขา” ในเมนูชุดงานสำรวจ')) return;
       await replaceImportedPacks(selected, other, false);
@@ -14308,6 +14391,7 @@
   $('btn-show-more').onclick = function () { showLimit += 40; renderList(); };
   $('btn-back').onclick = function () {
     if (!flushAutoSave()) { alert('ยังบันทึกฟอร์มไม่สำเร็จ กรุณาตรวจข้อมูลก่อนกลับ'); return; }
+    cancelFormVoice();
     customPin = null;
     ovPickedUnit=currentUnit;
     setMobileViewUrl('');
@@ -14353,6 +14437,7 @@
     return (saved === true || saved === 'pending' || saved === 'queued' || saved === 'pending_migration') && discOk;
   }
   window.addEventListener('pagehide', function () {
+    cancelFormVoice();
     if (draftNeedsSave && currentUnit && pack && !(formSurveyBase && formSurveyBase.unitId === currentUnit.id && formSurveyBase.changedInAnotherTab)) {
       try { savePendingFormDraft(currentUnit); } catch (e) {}
     }
@@ -14404,153 +14489,142 @@
     $(id).addEventListener('input', updateVillageAreaPreview);
     $(id).addEventListener('change', updateVillageAreaPreview);
   });
-  function bindVoiceInput(voiceBtn, targetInput, voiceStatus, onAfterAppend, clearBtn) {
+  function bindVoiceInput(voiceBtn, targetInput, voiceStatus, onAfterAppend, clearBtn, formId) {
+    if (!voiceBtn || !targetInput) return;
     var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    var activeRec = null;
-    var userStopped = false;
-    var silenceTimer = null;
-    var restartTimer = null;
-    var addedAny = false;
-    var lastFinalText = '';
+    var session = null;
     var SILENCE_MS = 4500;
-    function clearSilenceTimer() {
-      if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
-      if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
-    }
-    function setVoiceUi(listening, msg) {
-      if (voiceBtn) {
-        voiceBtn.textContent = listening ? '⏹ กำลังฟัง... (แตะหยุด)' : '🎤 พูดใส่ข้อความ';
-        voiceBtn.style.background = listening ? '#dc2626' : '';
-        voiceBtn.style.color = listening ? '#fff' : '';
-        voiceBtn.style.borderColor = listening ? '#dc2626' : '';
-      }
+    var FINAL_WAIT_MS = 2000;
+
+    function setVoiceUi(listening, msg, finishing) {
+      voiceBtn.disabled = Boolean(finishing);
+      voiceBtn.textContent = finishing ? 'กำลังรับข้อความสุดท้าย…' : (listening ? '⏹ กำลังฟัง... (แตะหยุด)' : '🎤 พูดใส่ข้อความ');
+      voiceBtn.style.background = listening ? '#dc2626' : '';
+      voiceBtn.style.color = listening ? '#fff' : '';
+      voiceBtn.style.borderColor = listening ? '#dc2626' : '';
       if (voiceStatus) {
         voiceStatus.textContent = msg || '';
         voiceStatus.hidden = !msg;
       }
     }
-    function stopVoice(msg) {
-      userStopped = true;
-      clearSilenceTimer();
-      var r = activeRec;
-      activeRec = null;
-      if (r) { try { r.stop(); } catch (e) {} }
-      setVoiceUi(false, msg != null ? msg : (addedAny ? '✓ เพิ่มข้อความจากเสียงแล้ว' : ''));
+    function sameForm(s) {
+      return session === s && !workspaceChangeInFlight && pack === s.pack &&
+        currentUnit && currentUnit.id === s.unitId && !$(formId).hidden &&
+        (formId !== 'view-discovery' || $('disc-after-save').hidden);
     }
-    function armSilenceTimer() {
-      clearSilenceTimer();
-      silenceTimer = setTimeout(function () {
-        if (!activeRec || userStopped) return;
-        stopVoice(addedAny ? '✓ หยุดฟังอัตโนมัติ (เงียบเกิน 4.5 วินาที) · เพิ่มข้อความแล้ว' : 'หยุดฟังอัตโนมัติ (ไม่ได้ยินเสียงพูด) กดพูดใหม่ได้ครับ');
-      }, SILENCE_MS);
+    function completionMessage(s) {
+      if (s.interim) return 'ยังไม่ได้ข้อความช่วงท้าย กรุณาตรวจหมายเหตุแล้วพูดช่วงนั้นใหม่';
+      return s.added ? '✓ เพิ่มข้อความจากเสียงแล้ว' : 'ยังไม่ได้ข้อความจากเสียง กดพูดใหม่ได้';
     }
-    if (clearBtn && targetInput) {
-      clearBtn.onclick = function () {
-        var hadText = Boolean(String(targetInput.value || '').trim());
-        if (activeRec) stopVoice('');
-        if (hadText && !window.confirm('ล้างข้อความทั้งหมดในช่องหมายเหตุนี้ใช่หรือไม่?')) return;
-        targetInput.value = '';
-        if (typeof onAfterAppend === 'function') onAfterAppend();
-        setVoiceUi(false, hadText ? '✓ ล้างข้อความทั้งหมดแล้ว' : 'ยังไม่มีข้อความให้ล้าง');
-        try { targetInput.focus(); } catch (e) {}
-      };
-    }
-    if (!voiceBtn || !targetInput) return;
-    voiceBtn.onclick = function () {
-      if (!SpeechRec) {
-        setVoiceUi(false, 'เบราว์เซอร์นี้ไม่รองรับปุ่มไมค์ในหน้าเว็บ — แตะในช่องข้อความแล้วกดปุ่มไมค์ 🎤 บนแป้นพิมพ์มือถือเพื่อพูดใส่ได้เลย');
-        targetInput.focus();
-        return;
+    function closeSession(s, message, abort) {
+      if (session !== s) return;
+      clearTimeout(s.silenceTimer);
+      clearTimeout(s.restartTimer);
+      clearTimeout(s.finalTimer);
+      session = null;
+      if (cancelFormVoice === s.cancel) cancelFormVoice = function () {};
+      if (abort && s.rec) {
+        try { if (s.rec.abort) s.rec.abort(); else s.rec.stop(); } catch (e) {}
       }
-      if (activeRec) {
-        stopVoice(addedAny ? '✓ หยุดฟังและบันทึกข้อความแล้ว' : '');
-        return;
-      }
-      userStopped = false;
-      addedAny = false;
-      lastFinalText = '';
+      setVoiceUi(false, message);
+    }
+    function requestFinal(s) {
+      if (!sameForm(s)) { closeSession(s, '', true); return; }
+      if (s.finishing) return;
+      s.finishing = true;
+      clearTimeout(s.silenceTimer);
+      clearTimeout(s.restartTimer);
+      if (!s.rec) { closeSession(s, completionMessage(s), false); return; }
+      setVoiceUi(false, 'รอระบบแปลงเสียงช่วงท้าย กรุณาอยู่ในรายการนี้', true);
+      s.finalTimer = setTimeout(function () { closeSession(s, completionMessage(s), true); }, FINAL_WAIT_MS);
+      try { s.rec.stop(); } catch (e) { closeSession(s, completionMessage(s), true); }
+    }
+    function armSilenceTimer(s) {
+      clearTimeout(s.silenceTimer);
+      s.silenceTimer = setTimeout(function () { requestFinal(s); }, SILENCE_MS);
+    }
+    function startRecognition(s) {
+      if (!sameForm(s)) { closeSession(s, '', true); return; }
       try {
         var rec = new SpeechRec();
+        var finalSlots = new Set();
+        s.rec = rec;
         rec.lang = 'th-TH';
         rec.interimResults = true;
         rec.continuous = true;
-        activeRec = rec;
-        setVoiceUi(true, 'กำลังฟังเสียงภาษาไทย... พูดเว้นจังหวะได้ครับ (หยุดเงียบ 4.5 วินาทีจึงจบ)');
-        armSilenceTimer();
         rec.onresult = function (ev) {
-          if (userStopped || activeRec !== rec) return;
-          armSilenceTimer();
-          var finals = [];
-          var interim = '';
+          if (session !== s || s.rec !== rec) return;
+          if (!sameForm(s)) { closeSession(s, '', true); return; }
+          if (!s.finishing) armSilenceTimer(s);
+          var finals = [], interim = [];
           for (var ri = ev.resultIndex || 0; ri < ev.results.length; ri++) {
             var res = ev.results[ri];
-            var txt = (res && res[0] && res[0].transcript) ? String(res[0].transcript).trim() : '';
+            var txt = res && res[0] ? String(res[0].transcript || '').trim() : '';
             if (!txt) continue;
-            if (res.isFinal) finals.push(txt);
-            else interim += (interim ? ' ' : '') + txt;
-          }
-          if (finals.length) {
-            var spoken = finals.join(' ').trim();
-            if (spoken && spoken !== lastFinalText) {
-              lastFinalText = spoken;
-              var cur = (targetInput.value || '').trim();
-              targetInput.value = cur ? (cur + ' ' + spoken) : spoken;
-              addedAny = true;
-              if (typeof onAfterAppend === 'function') onAfterAppend();
+            if (!res.isFinal) interim.push(txt);
+            else if (!finalSlots.has(ri)) {
+              finalSlots.add(ri);
+              finals.push(txt);
             }
           }
-          setVoiceUi(true, interim ? ('กำลังฟัง: ' + interim) : (addedAny ? '✓ เพิ่มข้อความแล้ว · พูดต่อได้เลยครับ' : 'กำลังฟังเสียงภาษาไทย... พูดเว้นจังหวะได้ครับ'));
+          s.interim = interim.join(' ');
+          if (finals.length) {
+            var cur = String(targetInput.value || '').trim();
+            targetInput.value = (cur ? cur + ' ' : '') + finals.join(' ');
+            s.added = true;
+            if (typeof onAfterAppend === 'function') onAfterAppend();
+          }
+          if (!s.finishing) setVoiceUi(true, s.interim ? 'กำลังฟัง: ' + s.interim : (s.added ? '✓ เพิ่มข้อความแล้ว · พูดต่อได้' : 'กำลังฟังเสียงภาษาไทย…'));
         };
         rec.onerror = function (ev) {
-          var errCode = ev && ev.error ? ev.error : '';
-          if (errCode === 'no-speech' && !userStopped && activeRec === rec) {
-            // Brief pause while thinking — let our silence timer decide when to stop (like Gboard).
-            setVoiceUi(true, 'ยังฟังอยู่ครับ... พูดต่อได้เลย');
-            return;
-          }
-          clearSilenceTimer();
-          userStopped = true;
-          activeRec = null;
-          var msg = errCode === 'not-allowed'
-            ? 'ยังไม่ได้อนุญาตไมโครโฟน กรุณากดอนุญาตหรือใช้ปุ่มไมค์ 🎤 บนแป้นพิมพ์มือถือแทน'
-            : (errCode === 'aborted' ? '' : 'ไม่ได้ยินเสียงหรือเกิดข้อผิดพลาด (' + (errCode || 'unknown') + ') ลองกดพูดใหม่หรือใช้ไมค์บนแป้นพิมพ์มือถือได้');
-          setVoiceUi(false, msg);
+          if (session !== s || s.rec !== rec) return;
+          if (!sameForm(s)) { closeSession(s, '', true); return; }
+          var code = ev && ev.error;
+          if (code === 'no-speech' && !s.finishing) return;
+          closeSession(s, code === 'not-allowed'
+            ? 'ยังไม่ได้อนุญาตไมโครโฟน กรุณากดอนุญาตหรือใช้ไมค์บนแป้นพิมพ์'
+            : completionMessage(s), true);
         };
         rec.onend = function () {
-          if (activeRec === rec && !userStopped) {
-            // Brief backoff before restarting avoids Android Chrome rapid-fire replay loops.
-            restartTimer = setTimeout(function () {
-              restartTimer = null;
-              if (activeRec !== rec || userStopped) return;
-              try { rec.start(); } catch (e) {
-                clearSilenceTimer();
-                activeRec = null;
-                setVoiceUi(false, addedAny ? '✓ เพิ่มข้อความจากเสียงแล้ว' : '');
-              }
-            }, 120);
-            return;
-          }
-          if (activeRec === rec) {
-            clearSilenceTimer();
-            activeRec = null;
-            if (voiceBtn && voiceBtn.textContent.indexOf('กำลังฟัง') >= 0) {
-              setVoiceUi(false, addedAny ? '✓ เพิ่มข้อความจากเสียงแล้ว' : '');
-            }
-          }
+          if (session !== s || s.rec !== rec) return;
+          if (!sameForm(s)) { closeSession(s, '', false); return; }
+          s.rec = null;
+          if (s.finishing) closeSession(s, completionMessage(s), false);
+          else s.restartTimer = setTimeout(function () { startRecognition(s); }, 120);
         };
-        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-          window.addEventListener('pagehide', function () { if (activeRec === rec) stopVoice(''); }, { once: true });
-        }
         rec.start();
       } catch (e) {
-        clearSilenceTimer();
-        userStopped = true;
-        activeRec = null;
-        setVoiceUi(false, 'เปิดไมโครโฟนไม่ได้ — แตะในช่องข้อความแล้วกดไมค์ 🎤 บนแป้นพิมพ์มือถือแทนได้ครับ');
+        closeSession(s, 'เปิดไมโครโฟนไม่ได้ กรุณาลองใหม่หรือใช้ไมค์บนแป้นพิมพ์', true);
       }
+    }
+    if (clearBtn) clearBtn.onclick = function () {
+      var hadText = Boolean(String(targetInput.value || '').trim());
+      if (hadText && !window.confirm('ล้างข้อความทั้งหมดในช่องหมายเหตุนี้ใช่หรือไม่?')) return;
+      if (session) session.cancel();
+      targetInput.value = '';
+      if (typeof onAfterAppend === 'function') onAfterAppend();
+      setVoiceUi(false, hadText ? '✓ ล้างข้อความทั้งหมดแล้ว' : 'ยังไม่มีข้อความให้ล้าง');
+      try { targetInput.focus(); } catch (e) {}
+    };
+    voiceBtn.onclick = function () {
+      if (!SpeechRec) {
+        setVoiceUi(false, 'เบราว์เซอร์นี้ไม่รองรับไมค์ในหน้าเว็บ ให้ใช้ไมค์บนแป้นพิมพ์มือถือ');
+        targetInput.focus();
+        return;
+      }
+      if (session) { requestFinal(session); return; }
+      if (!currentUnit || $(formId).hidden || workspaceChangeInFlight) return;
+      cancelFormVoice();
+      var s = { pack: pack, unitId: currentUnit.id, rec: null, finishing: false, added: false, interim: '' };
+      s.cancel = function () { closeSession(s, '', true); };
+      session = s;
+      cancelFormVoice = s.cancel;
+      setVoiceUi(true, 'กำลังฟังเสียงภาษาไทย… หยุดเงียบ 4.5 วินาทีเพื่อจบ');
+      armSilenceTimer(s);
+      startRecognition(s);
     };
   }
-  bindVoiceInput($('btn-note-voice'), $('in-note'), $('note-voice-status'), scheduleDraftSave, $('btn-note-voice-clear'));
+  bindVoiceInput($('btn-note-voice'), $('in-note'), $('note-voice-status'), scheduleDraftSave, $('btn-note-voice-clear'), 'view-form');
 
   // =========================================================================
   // Field Discoveries (New Sale Parcels [Pin] & New Cut Roads [Draw/GPS])
@@ -15195,6 +15269,7 @@
     function openDiscoveryForm(disc, startCenter) {
       if (workspaceChangeInFlight) return;
       if (currentDisc && currentDisc.id !== disc.id) flushDiscoveryAutoSave();
+      cancelFormVoice();
       if (discAutoSaveTimer) clearTimeout(discAutoSaveTimer);
       discAutoSaveTimer = null;
       discNeedsSave = false;
@@ -15317,6 +15392,7 @@
           $('disc-save-msg').hidden = false;
         }
         if (ok && ready) {
+          cancelFormVoice();
           $('disc-editor').hidden = true;
           $('disc-after-save').hidden = false;
           window.scrollTo(0, 0);
@@ -15649,6 +15725,7 @@
         alert('ยังบันทึกร่างไม่สำเร็จ กรุณาตรวจข้อมูลและพื้นที่ว่างก่อนกลับแผนที่');
         return;
       }
+      cancelFormVoice();
       releaseDiscThumbs();
       currentDisc = null; currentUnit = null;
       setMobileViewUrl('');
@@ -15674,7 +15751,7 @@
     // Reuse exact same voice-to-text helper for discovery note!
     bindVoiceInput($('btn-disc-voice'), $('disc-note'), $('disc-voice-status'), function () {
       saveCurrentDiscovery(false, true);
-    }, $('btn-disc-voice-clear'));
+    }, $('btn-disc-voice-clear'), 'view-discovery');
 
     // Export Field Discoveries JSON (self-contained with original photos; auto-splits parts if >24MB so PC import never exceeds 64MB body limit)
     function blobToDataUrl(blob) {
