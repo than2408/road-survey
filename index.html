@@ -11817,6 +11817,85 @@
     if (!authToken && GDRIVE_PICKER_API_KEY) url += '&key=' + encodeURIComponent(GDRIVE_PICKER_API_KEY);
     return url;
   }
+  async function readDriveApiErrorInfo(res) {
+    var reasons = [];
+    var message = '';
+    try {
+      var data = null;
+      if (res && typeof res.json === 'function') {
+        data = await res.json();
+      } else if (res && typeof res.text === 'function') {
+        var raw = await res.text();
+        data = raw ? JSON.parse(raw) : null;
+      }
+      var errObj = data && data.error && typeof data.error === 'object' ? data.error : null;
+      if (errObj) {
+        if (errObj.message) message = String(errObj.message);
+        if (Array.isArray(errObj.details)) {
+          errObj.details.forEach(function (d) { if (d && d.reason) reasons.push(String(d.reason)); });
+        }
+        if (Array.isArray(errObj.errors)) {
+          errObj.errors.forEach(function (e) { if (e && e.reason) reasons.push(String(e.reason)); });
+        }
+        if (errObj.status) reasons.push(String(errObj.status));
+      }
+    } catch (e) {}
+    var reasonUpper = reasons.map(function (r) { return r.toUpperCase(); });
+    var isApiKeyConfigError = reasonUpper.some(function (r) {
+      return r === 'API_KEY_SERVICE_BLOCKED' ||
+        r === 'ACCESS_DENIED' ||
+        r === 'API_KEY_HTTP_REFERRER_BLOCKED' ||
+        r === 'API_KEY_INVALID' ||
+        r === 'SERVICE_DISABLED';
+    }) || /API drive method .* blocked|Permission denied on the service|has not been used|API key not valid|requests from referer .* blocked/i.test(message);
+    var isQuotaError = (res && res.status === 429) || reasons.some(function (r) {
+      return /rateLimitExceeded|userRateLimitExceeded|dailyLimitExceeded|quotaExceeded/i.test(r);
+    });
+    return {
+      status: res ? res.status : 0,
+      reasons: reasons,
+      message: message,
+      isApiKeyConfigError: isApiKeyConfigError,
+      isQuotaError: isQuotaError
+    };
+  }
+  function createDriveLinkError(kind, status, targetLabel) {
+    var isFolder = targetLabel === 'โฟลเดอร์';
+    var msg = '';
+    var err;
+    if (kind === 'apikey') {
+      msg = 'คีย์เชื่อมต่อ Google Drive API ของระบบถูกจำกัดสิทธิ์อยู่ จึงดึง' + targetLabel + 'จากลิงก์ตรง ๆ ยังไม่ได้ (รหัส ' + status + ') — ใช้ปุ่ม “เลือกไฟล์ชุดงานจาก Google Drive” ด้านบน หรือ' + (isFolder ? 'เปิดโฟลเดอร์ใน Drive แล้วโหลดไฟล์ลงเครื่อง' : 'กด “เปิดดาวน์โหลดเอง” แล้วเลือกไฟล์จากเครื่อง') + 'แทน (ผู้ดูแล: เพิ่มสิทธิ์ Google Drive API ให้คีย์ใน Google Cloud Console)';
+      err = Error(msg);
+      err.isApiKeyConfigError = true;
+      err.suggestPicker = true;
+      return err;
+    }
+    if (kind === 'quota') {
+      msg = 'เรียก Google Drive เกินโควตาชั่วคราว (รหัส ' + status + ') — กรุณารอสักครู่แล้วลองใหม่ หรือใช้ปุ่ม “เลือกไฟล์ชุดงานจาก Google Drive” / ดาวน์โหลดไฟล์ลงเครื่องแทน';
+      err = Error(msg);
+      err.isQuotaError = true;
+      err.suggestPicker = true;
+      return err;
+    }
+    if (kind === 'restricted_link') {
+      msg = 'เปิดอ่าน' + targetLabel + 'จากลิงก์โดยตรงไม่ได้ (อาจไม่ได้แชร์แบบ “ทุกคนที่มีลิงก์” · รหัส ' + status + ') — แนะนำใช้ปุ่ม “เลือกไฟล์ชุดงานจาก Google Drive” ด้านบน (ระบบใช้สิทธิ์แบบจำกัดความปลอดภัย จึงอ่านลิงก์ที่คนอื่นแชร์ตรง ๆ ไม่ได้) หรือ' + (isFolder ? 'เปิดโฟลเดอร์ใน Drive เพื่อดาวน์โหลดเอง' : 'กด “เปิดดาวน์โหลดเอง” แล้วเลือกไฟล์จากเครื่อง');
+      err = Error(msg);
+      err.needsGooglePicker = true;
+      err.suggestPicker = true;
+      return err;
+    }
+    err = Error('โหลด' + targetLabel + 'ไม่สำเร็จ (รหัส ' + status + ')');
+    return err;
+  }
+  function makeOpenPickerButton(label) {
+    var pickerBtn = document.createElement('button');
+    pickerBtn.type = 'button';
+    pickerBtn.className = 'btn btn-sec btn-sm';
+    pickerBtn.style.cssText = 'width:100%;min-height:44px;margin-top:6px;border-color:#0284c7;color:#0369a1;';
+    pickerBtn.textContent = label || '☁️ เลือกไฟล์ชุดงานจาก Google Drive (ของฉัน / แชร์กับฉัน)';
+    pickerBtn.onclick = function () { importPacksFromGoogleDrivePicker(); };
+    return pickerBtn;
+  }
   async function importDriveDocsIntoApp(docs, authToken, setStatus) {
     if (!Array.isArray(docs) || !docs.length) return false;
     if (docs.length > 2) {
@@ -11837,10 +11916,14 @@
         var reqHeaders = authToken ? { Authorization: 'Bearer ' + authToken } : undefined;
         var res = await fetch(buildDriveFileDownloadUrl(doc.id, authToken), reqHeaders ? { headers: reqHeaders } : undefined);
         if (!res.ok) {
+          var errInfo = await readDriveApiErrorInfo(res);
+          if (!authToken && errInfo.isApiKeyConfigError) throw createDriveLinkError('apikey', res.status, 'ไฟล์');
+          if (errInfo.isQuotaError) throw createDriveLinkError('quota', res.status, 'ไฟล์');
           if (!authToken && (res.status === 401 || res.status === 403 || res.status === 404)) {
-            var authErr = Error('ไฟล์นี้ไม่ได้เปิดแชร์สาธารณะ กรุณากด “เข้าสู่ระบบ Google” แล้วลองใหม่ (รหัส ' + res.status + ')');
-            authErr.needsGoogleAuth = true;
-            throw authErr;
+            throw createDriveLinkError('restricted_link', res.status, 'ไฟล์');
+          }
+          if (authToken && (res.status === 403 || res.status === 404)) {
+            throw Error('บัญชี Google นี้เปิดอ่านไฟล์ “' + (doc.name || doc.id) + '” ไม่ได้ (รหัส ' + res.status + ') — ตรวจสิทธิ์การแชร์หรือเลือกไฟล์ผ่านปุ่ม “เลือกไฟล์ชุดงานจาก Google Drive”');
           }
           throw Error('โหลดไฟล์ “' + (doc.name || doc.id) + '” ไม่สำเร็จ (รหัส ' + res.status + ')');
         }
@@ -11887,7 +11970,7 @@
     } catch (e) {
       setStatus('❌ นำเข้าจาก Drive ไม่สำเร็จ: ' + e.message);
       alert('นำเข้าจาก Google Drive ไม่สำเร็จ: ' + e.message);
-      if (e && e.needsGoogleAuth) throw e;
+      if (e && (e.needsGoogleAuth || e.suggestPicker || e.isApiKeyConfigError || e.needsGooglePicker)) throw e;
       return false;
     } finally {
       if (didLock) packImportBusy = false;
@@ -11901,30 +11984,24 @@
     btn.className = 'btn btn-pri btn-sm';
     btn.style.cssText = 'width:100%;min-height:44px;margin:0;';
     btn.textContent = '📥 โหลดไฟล์นี้เข้าแอปทันที';
-    var activeToken = '';
+    var actionWrap = document.createElement('div');
+    actionWrap.style.cssText = 'margin-top:0;';
+    var hint = document.createElement('div');
+    hint.className = 'muted';
+    hint.style.cssText = 'font-size:11px;margin-top:6px;';
+    hint.innerHTML = 'หากโหลดไม่สำเร็จ สามารถ <a href="' + esc(dlUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0369a1;text-decoration:underline;">เปิดดาวน์โหลดเอง</a> ได้';
     btn.onclick = async function () {
       btn.disabled = true;
+      actionWrap.innerHTML = '';
       try {
-        await importDriveDocsIntoApp([{ id: fileId, name: 'ไฟล์ชุดงานจาก Drive' }], activeToken, setStatus);
+        await importDriveDocsIntoApp([{ id: fileId, name: 'ไฟล์ชุดงานจาก Drive' }], '', setStatus);
       } catch (e) {
-        if (e && e.needsGoogleAuth) {
-          var loginBtn = document.createElement('button');
-          loginBtn.type = 'button';
-          loginBtn.className = 'btn btn-sec btn-sm';
-          loginBtn.style.cssText = 'width:100%;min-height:44px;margin-top:6px;border-color:#0284c7;color:#0369a1;';
-          loginBtn.textContent = '🔑 เข้าสู่ระบบ Google แล้วโหลดไฟล์นี้';
-          loginBtn.onclick = async function () {
-            loginBtn.disabled = true;
-            try {
-              activeToken = await requestGdriveToken(true);
-              await importDriveDocsIntoApp([{ id: fileId, name: 'ไฟล์ชุดงานจาก Drive' }], activeToken, setStatus);
-            } catch (err) {
-              setStatus('❌ ' + err.message);
-            } finally {
-              loginBtn.disabled = false;
-            }
-          };
-          filesBox.appendChild(loginBtn);
+        if (e && (e.suggestPicker || e.isApiKeyConfigError || e.needsGooglePicker)) {
+          var noteEl = document.createElement('div');
+          noteEl.style.cssText = 'font-size:12px;color:#9a3412;margin-top:6px;line-height:1.4;';
+          noteEl.textContent = e.message;
+          actionWrap.appendChild(noteEl);
+          actionWrap.appendChild(makeOpenPickerButton());
         } else {
           setStatus('❌ นำเข้าจาก Drive ไม่สำเร็จ: ' + e.message);
         }
@@ -11933,10 +12010,7 @@
       }
     };
     filesBox.appendChild(btn);
-    var hint = document.createElement('div');
-    hint.className = 'muted';
-    hint.style.cssText = 'font-size:11px;margin-top:4px;';
-    hint.innerHTML = 'หากโหลดไม่สำเร็จ สามารถ <a href="' + esc(dlUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0369a1;text-decoration:underline;">เปิดดาวน์โหลดเอง</a> ได้';
+    filesBox.appendChild(actionWrap);
     filesBox.appendChild(hint);
   }
   async function loadDriveFolderIntoShareBox(folderId, folderUrl, authToken, filesBox, setStatus) {
@@ -11944,7 +12018,7 @@
     filesBox.innerHTML = '<div class="muted" style="font-size:12px;">⏳ กำลังอ่านรายชื่อไฟล์ในโฟลเดอร์…</div>';
     try {
       if (!authToken && !GDRIVE_PICKER_API_KEY) {
-        throw Object.assign(Error('ยังไม่ได้ตั้งค่าคีย์อ่านโฟลเดอร์ กรุณาเข้าสู่ระบบ Google'), { needsGoogleAuth: true });
+        throw createDriveLinkError('apikey', 0, 'โฟลเดอร์');
       }
       var query = "'" + String(folderId).replace(/'/g, "\'") + "' in parents and trashed=false";
       var listUrl = 'https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(query) +
@@ -11953,8 +12027,11 @@
         (!authToken && GDRIVE_PICKER_API_KEY ? '&key=' + encodeURIComponent(GDRIVE_PICKER_API_KEY) : '');
       var res = await fetch(listUrl, authToken ? { headers: { Authorization: 'Bearer ' + authToken } } : undefined);
       if (!res.ok) {
+        var errInfo = await readDriveApiErrorInfo(res);
+        if (!authToken && errInfo.isApiKeyConfigError) throw createDriveLinkError('apikey', res.status, 'โฟลเดอร์');
+        if (errInfo.isQuotaError) throw createDriveLinkError('quota', res.status, 'โฟลเดอร์');
         if (!authToken && (res.status === 401 || res.status === 403 || res.status === 404)) {
-          throw Object.assign(Error('โฟลเดอร์นี้แชร์แบบจำกัดสิทธิ์ กดปุ่มด้านล่างเพื่อเข้าสู่ระบบ Google แล้วอ่านรายชื่อไฟล์ได้เลย'), { needsGoogleAuth: true });
+          throw createDriveLinkError('restricted_link', res.status, 'โฟลเดอร์');
         }
         throw Error('อ่านรายชื่อไฟล์ในโฟลเดอร์ไม่สำเร็จ (รหัส ' + res.status + ')');
       }
@@ -11970,7 +12047,18 @@
       });
       filesBox.innerHTML = '';
       if (!selectable.length) {
-        filesBox.innerHTML = '<div class="muted" style="font-size:12px;">ไม่พบไฟล์ในโฟลเดอร์นี้ (หากไฟล์อยู่ในโฟลเดอร์ย่อย กรุณาวางลิงก์โฟลเดอร์ย่อยนั้น)</div>';
+        var emptyEl = document.createElement('div');
+        emptyEl.className = 'muted';
+        emptyEl.style.cssText = 'font-size:12px;line-height:1.45;';
+        emptyEl.textContent = authToken
+          ? 'ไม่พบไฟล์ที่แอปมีสิทธิ์อ่านในโฟลเดอร์นี้ (หากมีไฟล์อยู่จริง แนะนำกดปุ่มเลือกผ่าน Google Drive ด้านล่าง หรือเปิดโฟลเดอร์เพื่อดาวน์โหลดเอง)'
+          : 'ไม่พบไฟล์ในโฟลเดอร์นี้ (หากไฟล์อยู่ในโฟลเดอร์ย่อย กรุณาวางลิงก์โฟลเดอร์ย่อยนั้น)';
+        filesBox.appendChild(emptyEl);
+        if (authToken) filesBox.appendChild(makeOpenPickerButton());
+        var emptyLink = document.createElement('div');
+        emptyLink.style.cssText = 'font-size:11.5px;margin-top:6px;';
+        emptyLink.innerHTML = '<a href="' + esc(folderUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0369a1;font-weight:700;text-decoration:underline;">เปิดโฟลเดอร์ใน Google Drive เพื่อดาวน์โหลดเอง</a>';
+        filesBox.appendChild(emptyLink);
         return;
       }
       var header = document.createElement('div');
@@ -12054,31 +12142,17 @@
     } catch (e) {
       filesBox.innerHTML = '';
       var msgEl = document.createElement('div');
-      msgEl.style.cssText = 'font-size:12px;color:#9a3412;margin-bottom:6px;';
+      msgEl.style.cssText = 'font-size:12px;color:#9a3412;margin-bottom:6px;line-height:1.45;';
       msgEl.textContent = e.message;
       filesBox.appendChild(msgEl);
-      if (e && e.needsGoogleAuth) {
-        var authBtn = document.createElement('button');
-        authBtn.type = 'button';
-        authBtn.className = 'btn btn-pri btn-sm';
-        authBtn.style.cssText = 'width:100%;min-height:44px;margin:0;';
-        authBtn.textContent = '🔑 เข้าสู่ระบบ Google เพื่อดึงรายชื่อไฟล์';
-        authBtn.onclick = async function () {
-          authBtn.disabled = true;
-          try {
-            var token = await requestGdriveToken(true);
-            await loadDriveFolderIntoShareBox(folderId, folderUrl, token, filesBox, setStatus);
-          } catch (err) {
-            setStatus('❌ เข้าสู่ระบบ Google ไม่สำเร็จ: ' + err.message);
-            authBtn.disabled = false;
-          }
-        };
-        filesBox.appendChild(authBtn);
+      if (e && (e.suggestPicker || e.isApiKeyConfigError || e.needsGooglePicker)) {
+        filesBox.appendChild(makeOpenPickerButton());
       }
       var fallbackLink = document.createElement('div');
       fallbackLink.style.cssText = 'font-size:11.5px;margin-top:6px;';
       fallbackLink.innerHTML = '<a href="' + esc(folderUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0369a1;font-weight:700;text-decoration:underline;">เปิดโฟลเดอร์ใน Google Drive เพื่อดาวน์โหลดเอง</a>';
       filesBox.appendChild(fallbackLink);
+      setStatus('❌ ' + e.message);
     }
   }
   async function importPacksFromGoogleDrivePicker() {
