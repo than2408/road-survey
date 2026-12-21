@@ -12237,6 +12237,8 @@
       await loadGooglePickerApi();
       var g = window.google.picker;
       var myDriveView = new g.DocsView(g.ViewId.DOCS)
+        .setParent('root')
+        .setOwnedByMe(true)
         .setIncludeFolders(true)
         .setSelectFolderEnabled(false)
         .setMimeTypes('application/json,application/gzip,application/x-gzip,text/plain,application/octet-stream');
