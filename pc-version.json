@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V226",
-  "pcBuild": 226,
+  "pcVersion": "V227",
+  "pcBuild": 227,
   "mobileVersion": "v281",
   "releasedAt": "2026-12-21",
-  "notes": "เปลี่ยนการอัปเดตออนไลน์เป็นหน้าเว็บแจ้งเตือน + ดับเบิลคลิก Update-Online.cmd (เสถียรกว่า เห็นขั้นตอนภาษาไทยชัดเจน ไม่รีสตาร์ตตัวเองขณะเปิดโปรแกรม) และคง Update-PC.cmd แบบออฟไลน์ไว้เหมือนเดิม",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v226/road-survey-pc-V226.zip",
-  "downloadSha256": "c12b8ff7cce0dbce73c08aa2193107285f881d104fc1d33873f6ec3946882fb7"
+  "notes": "เพิ่มแถบเตือนแท็บเก่า/แท็บซ้อนอัตโนมัติ (BroadcastChannel + เช็กรุ่นเซิร์ฟเวอร์ผ่าน /api/health) พร้อมปุ่มรีเฟรช โดยไม่บังคับปิดแท็บหรือลบร่างที่พิมพ์ค้าง",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v227/road-survey-pc-V227.zip",
+  "downloadSha256": "1cd6ffde3dbecf71c92fa3734502fd6de40aea9e12742dc74282d4cad895721b"
 }
