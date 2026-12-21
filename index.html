@@ -8969,14 +8969,50 @@
       return s;
     };
     var applyPcFactors = function (src) {
-      if (!src) return;
-      if (src.f1) $('in-f1').value = normPcfVal('f1', src.f1);
-      if (src.f2) $('in-f2').value = normPcfVal('f2', src.f2);
-      if (src.f3) $('in-f3').value = normPcfVal('f3', src.f3);
-      if (src.f4 != null) $('in-f4').value = src.f4;
-      if (src.f5 != null) $('in-f5').value = src.f5;
-      if (src.f6) $('in-f6').value = normPcfVal('f6', src.f6);
+      var applied = [];
+      var unmatched = [];
+      if (!src) return { applied: applied, unmatched: unmatched };
+      for (var ai = 0; ai < ROAD_FIELD_FACTORS.length; ai++) {
+        var af = ROAD_FIELD_FACTORS[ai];
+        var rawVal = src[af.key];
+        var hasVal = af.num ? (rawVal != null && rawVal !== '' && Number.isFinite(Number(rawVal))) : Boolean(rawVal != null && String(rawVal).trim() !== '');
+        if (!hasVal) continue;
+        var el = $('in-' + af.key);
+        if (!el) continue;
+        var nextVal = af.num ? String(Number(rawVal)) : normPcfVal(af.key, rawVal);
+        el.value = nextVal;
+        if (el.tagName === 'SELECT' && el.value !== nextVal) {
+          unmatched.push('ข้อ ' + af.no + ' (' + String(rawVal).trim() + ')');
+        } else {
+          applied.push('ข้อ ' + af.no);
+        }
+      }
       // Never populate hidden #in-f7 from PC pre-fill (Factor 7 is PC-only on mobile)
+      return { applied: applied, unmatched: unmatched };
+    };
+    var countEditablePcFactors = function (src) {
+      var n = 0;
+      if (!src) return 0;
+      for (var ci = 0; ci < ROAD_FIELD_FACTORS.length; ci++) {
+        var cf = ROAD_FIELD_FACTORS[ci];
+        var rv = src[cf.key];
+        if (cf.num ? (rv != null && rv !== '' && Number.isFinite(Number(rv))) : Boolean(rv != null && String(rv).trim() !== '')) n++;
+      }
+      return n;
+    };
+    var buildMergedPcFactors = function (prelim, confirmed) {
+      if (!prelim && !confirmed) return null;
+      var out = {};
+      for (var mi = 0; mi < ROAD_FIELD_FACTORS.length; mi++) {
+        var mf = ROAD_FIELD_FACTORS[mi];
+        var cv = confirmed ? confirmed[mf.key] : undefined;
+        var pv = prelim ? prelim[mf.key] : undefined;
+        var hasC = mf.num ? (cv != null && cv !== '' && Number.isFinite(Number(cv))) : Boolean(cv != null && String(cv).trim() !== '');
+        var hasP = mf.num ? (pv != null && pv !== '' && Number.isFinite(Number(pv))) : Boolean(pv != null && String(pv).trim() !== '');
+        if (hasC) out[mf.key] = cv;
+        else if (hasP) out[mf.key] = pv;
+      }
+      return out;
     };
     var usePcPrefill = Boolean(!saved && pcp && pcp.count > 0);
     var defaultF1ByName = (function defaultF1ByUnitName(name) {
@@ -9044,6 +9080,22 @@
     var pcfBanner = $('f-pc-prefill-banner');
     if (pcfBanner) {
       var bannerSections = [];
+      var mergedPc = buildMergedPcFactors(pcp, pcf);
+      var mergedCount = countEditablePcFactors(mergedPc);
+      var pcpEditableCount = countEditablePcFactors(pcp);
+      var pcfEditableCount = countEditablePcFactors(pcf);
+      if (mergedCount > 0) {
+        var mergedHint = (pcf && pcp)
+          ? 'รวมค่าที่ PC ยืนยันแล้ว + ส่วนที่เหลือจากค่าเบื้องต้น (ไม่เติมข้อ 7)'
+          : (pcf ? 'นำค่าที่ PC ยืนยันแล้วใส่ฟอร์มเพื่อแก้ไข/บันทึก (ไม่เติมข้อ 7)' : 'นำค่าเบื้องต้นจาก PC ใส่ฟอร์มใหม่ได้ทุกเมื่อ (ไม่เติมข้อ 7)');
+        bannerSections.push(
+          '<div style="display:flex;flex-direction:column;gap:4px;">' +
+          '<button type="button" class="btn btn-pri btn-sm" id="btn-apply-pc-all" style="width:100%;min-height:44px;margin:0;background:#0369a1;border-color:#0369a1;color:#fff;font-weight:700;">📥 นำค่าจาก PC ใส่ฟอร์มนี้ (' + mergedCount + '/6 ข้อ)</button>' +
+          '<div class="muted" style="font-size:11.5px;color:#334155;">' + esc(mergedHint) + '</div>' +
+          '<div id="f-pc-apply-msg" role="status" hidden style="font-size:12px;font-weight:600;padding:5px 8px;border-radius:6px;background:#dcfce7;color:#166534;border:1px solid #86efac;"></div>' +
+          '</div>'
+        );
+      }
       if (formPcSt && formPcSt.isPcPartialNeedField) {
         var doneList = formPcSt.approved.map(function (x) { return 'ข้อ ' + x.no; });
         if (pcf && pcf.f7) doneList.push('ข้อ 7');
@@ -9056,7 +9108,7 @@
         );
       } else if (formPcSt && formPcSt.isPcAll7Done) {
         bannerSections.push(
-          '<div style="padding:7px 9px;border-radius:8px;background:#dcfce7;border:1px solid #22c55e;color:#166534;font-weight:700;">✅ หน่วยนี้ PC ยืนยันครบ 7/7 ข้อ และมีภาพถ่ายแล้ว (' + formPcSt.pcfPhotoCount + ' ภาพ) — ไม่ต้องเก็บเพิ่ม (หากหน้างานจริงเปลี่ยนไป สามารถแก้ไข/ถ่ายภาพส่งกลับให้ PC ตรวจได้)</div>'
+          '<div style="padding:7px 9px;border-radius:8px;background:#dcfce7;border:1px solid #22c55e;color:#166534;font-weight:700;">✅ หน่วยนี้ PC ยืนยันครบ 7/7 ข้อ และมีภาพถ่ายแล้ว (' + formPcSt.pcfPhotoCount + ' ภาพ) — ไม่ต้องเก็บเพิ่ม (หากหน้างานจริงเปลี่ยนไป สามารถกดนำค่าจาก PC มาแก้ไข/ถ่ายภาพส่งกลับให้ PC ตรวจได้)</div>'
         );
       } else if (formPcSt && formPcSt.isPcAll7LocalPhotoPending) {
         bannerSections.push(
@@ -9087,7 +9139,7 @@
           (usePcPrefill
             ? 'เติมค่าตั้งต้นให้แล้วเพื่อตรวจเช็กหน้างาน · แก้ไขตามสภาพจริงและถ่ายภาพแล้วกด “บันทึก” (ถ้ายังไม่กดบันทึกจะไม่ส่งกลับ PC ซ้ำ)'
             : 'ข้อมูลเบื้องต้นไม่ได้เขียนทับผลสำรวจที่บันทึกไว้ในเครื่อง; ใช้ปุ่มด้านล่างได้เมื่อตรวจสอบแล้ว') +
-          (saved ? '<div style="margin-top:6px;"><button type="button" class="btn btn-sec btn-sm" id="btn-apply-pcp-factors" style="min-height:36px;">🔄 ใช้ค่าเบื้องต้นจาก PC ในฟอร์ม</button></div>' : ''));
+          (pcpEditableCount > 0 ? '<div style="margin-top:6px;"><button type="button" class="btn btn-sec btn-sm" id="btn-apply-pcp-factors" style="min-height:44px;">🔄 ใช้ค่าเบื้องต้นจาก PC ในฟอร์ม</button></div>' : ''));
       }
       if (pcf) {
         var pcfLines = [];
@@ -9101,30 +9153,47 @@
         var pcfWho = pcf.reviewer ? (' · โดย ' + pcf.reviewer) : '';
         bannerSections.push('<strong>' + (pcf.mode === 'field_and_pc' ? '✓ ข้อมูลล่าสุดบน PC หลังรับงานแล้ว' : '✓ PC ยืนยันแล้ว (ไม่ใช่ข้อมูลเบื้องต้น)') + ' (' + pcf.count + '/7 ข้อ' + esc(pcfWho) + ')</strong><br>' +
           '<span style="font-size:12px;">' + esc(pcfLines.join(' · ')) + '</span>' +
-          '<div style="margin-top:6px;"><button type="button" class="btn btn-sec btn-sm" id="btn-apply-pc-factors" style="min-height:36px;">🔄 ดึงค่าที่ PC ยืนยันแล้วมาใส่ในฟอร์ม</button></div>');
+          (pcfEditableCount > 0 ? '<div style="margin-top:6px;"><button type="button" class="btn btn-sec btn-sm" id="btn-apply-pc-factors" style="min-height:44px;">🔄 ดึงค่าที่ PC ยืนยันแล้วมาใส่ในฟอร์ม</button></div>' : ''));
       }
       if (bannerSections.length) {
         pcfBanner.style.background = pcp ? '#eff6ff' : '#f1f5f9';
         pcfBanner.style.borderColor = pcp ? '#93c5fd' : '#94a3b8';
         pcfBanner.style.color = '#0f172a';
         pcfBanner.innerHTML = bannerSections.join('<div style="height:1px;background:#cbd5e1;margin:8px 0;"></div>');
+        var runApplyFromPc = function (src, sourceLabel) {
+          var res = applyPcFactors(src);
+          updateScoresAndSanity();
+          updateFormProgress(u);
+          scheduleDraftSave();
+          var msgEl = $('f-pc-apply-msg');
+          if (msgEl) {
+            msgEl.hidden = false;
+            var parts = [];
+            if (res.applied.length) {
+              parts.push('✓ ใส่' + sourceLabel + 'ลงฟอร์มแล้ว ' + res.applied.length + ' ข้อ (' + res.applied.join(', ') + ') — ตรวจให้ตรงหน้างานแล้วกด “บันทึก”');
+            } else {
+              parts.push('ไม่พบค่าปัจจัยข้อ 1–6 ที่ตรงกับตัวเลือกในฟอร์ม');
+            }
+            if (res.unmatched.length) {
+              parts.push('⚠️ จับคู่ตัวเลือกไม่ได้: ' + res.unmatched.join(', '));
+            }
+            msgEl.style.background = res.unmatched.length ? '#fef3c7' : (res.applied.length ? '#dcfce7' : '#fee2e2');
+            msgEl.style.color = res.unmatched.length ? '#92400e' : (res.applied.length ? '#166534' : '#991b1b');
+            msgEl.style.borderColor = res.unmatched.length ? '#f59e0b' : (res.applied.length ? '#86efac' : '#fca5a5');
+            msgEl.textContent = parts.join(' · ');
+          }
+        };
+        var applyAllBtn = $('btn-apply-pc-all');
+        if (applyAllBtn) {
+          applyAllBtn.onclick = function () { runApplyFromPc(mergedPc, 'ค่าจาก PC '); };
+        }
         var applyPcpBtn = $('btn-apply-pcp-factors');
         if (applyPcpBtn) {
-          applyPcpBtn.onclick = function () {
-            applyPcFactors(pcp);
-            updateScoresAndSanity();
-            updateFormProgress(u);
-            scheduleDraftSave();
-          };
+          applyPcpBtn.onclick = function () { runApplyFromPc(pcp, 'ค่าเบื้องต้นจาก PC '); };
         }
         var applyBtn = $('btn-apply-pc-factors');
         if (applyBtn) {
-          applyBtn.onclick = function () {
-            applyPcFactors(pcf);
-            updateScoresAndSanity();
-            updateFormProgress(u);
-            scheduleDraftSave();
-          };
+          applyBtn.onclick = function () { runApplyFromPc(pcf, 'ค่าที่ PC ยืนยันแล้ว'); };
         }
         pcfBanner.hidden = false;
       } else {
