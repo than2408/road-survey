@@ -448,7 +448,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v281</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v282</div>
       </nav>
     </details>
     </div>
@@ -9041,6 +9041,7 @@
         if (/ดิน|น้ำ|ไม้|dirt|earth/i.test(s)) return 'ดิน/น้ำ/ไม้';
         return 'อื่นๆ';
       }
+      if (k === 'f6' && s === 'อื่น ๆ') return 'อื่นๆ';
       return s;
     };
     var applyPcFactors = function (src) {
@@ -9053,7 +9054,7 @@
         var hasVal = af.num ? (rawVal != null && rawVal !== '' && Number.isFinite(Number(rawVal))) : Boolean(rawVal != null && String(rawVal).trim() !== '');
         if (!hasVal) continue;
         var el = $('in-' + af.key);
-        if (!el) continue;
+        if (!el || el.disabled) continue;
         var nextVal = af.num ? String(Number(rawVal)) : normPcfVal(af.key, rawVal);
         el.value = nextVal;
         if (el.tagName === 'SELECT' && el.value !== nextVal) {
@@ -9065,11 +9066,12 @@
       // Never populate hidden #in-f7 from PC pre-fill (Factor 7 is PC-only on mobile)
       return { applied: applied, unmatched: unmatched };
     };
-    var countEditablePcFactors = function (src) {
+    var countEditablePcFactors = function (src, skipF6) {
       var n = 0;
       if (!src) return 0;
       for (var ci = 0; ci < ROAD_FIELD_FACTORS.length; ci++) {
         var cf = ROAD_FIELD_FACTORS[ci];
+        if (skipF6 && cf.key === 'f6') continue;
         var rv = src[cf.key];
         if (cf.num ? (rv != null && rv !== '' && Number.isFinite(Number(rv))) : Boolean(rv != null && String(rv).trim() !== '')) n++;
       }
@@ -9097,18 +9099,26 @@
   return '';
 });
     var nameF1 = !salesMode && !villageMode ? defaultF1ByName(u && u.name) : '';
-    $('in-f1').value = (saved && saved.f1) || (usePcPrefill && normPcfVal('f1', pcp.f1)) || '';
-    $('in-f1').options[0].textContent = nameF1 ? '— แนะนำตามชื่อ: ' + nameF1 + ' (เลือกเอง) —' : '— เลือกประเภท —';
+    $('in-f1').value = (saved && saved.f1) || (usePcPrefill && normPcfVal('f1', pcp.f1)) || nameF1 || '';
+    $('in-f1').options[0].textContent = '— เลือกประเภท —';
     var nameF1Hint = $('f1-name-default-hint');
     if (nameF1Hint) {
-      nameF1Hint.hidden = !nameF1;
-      nameF1Hint.textContent = nameF1 ? 'ค่าเริ่มต้นตามชื่อทางหลวง: ' + nameF1 + ' · เลือกประเภทเองเพื่อบันทึก ยังไม่ใช่ผลยืนยัน' : '';
+      nameF1Hint.hidden = !nameF1 || Boolean(saved && saved.f1);
+      nameF1Hint.textContent = (nameF1 && !(saved && saved.f1)) ? ('ค่าเริ่มต้นตามชื่อทางหลวง: ' + nameF1 + ' (เปลี่ยนได้ก่อนกดบันทึก)') : '';
     }
     $('in-f2').value = (saved && saved.f2) || (usePcPrefill && normPcfVal('f2', pcp.f2)) || '';
     $('in-f3').value = (saved && saved.f3) || (usePcPrefill && normPcfVal('f3', pcp.f3)) || '';
     $('in-f4').value = saved && saved.f4 != null ? saved.f4 : (usePcPrefill && pcp.f4 != null ? pcp.f4 : '');
     $('in-f5').value = saved && saved.f5 != null ? saved.f5 : (usePcPrefill && pcp.f5 != null ? pcp.f5 : '');
-    $('in-f6').value = (saved && saved.f6) || (usePcPrefill && normPcfVal('f6', pcp.f6)) || '';
+    var f6LockedByDpt = Boolean(!salesMode && !villageMode && pcf && pcf.f6Locked && pcf.f6);
+    var f6El = $('in-f6');
+    if (f6LockedByDpt) {
+      f6El.value = normPcfVal('f6', pcf.f6);
+      f6El.disabled = true;
+    } else {
+      f6El.disabled = false;
+      f6El.value = (saved && saved.f6) || (usePcPrefill && normPcfVal('f6', pcp.f6)) || '';
+    }
     $('in-f7').value = (saved && saved.f7) || '';
     var formPcSt = (!salesMode && !villageMode) ? roadPcFieldStatus(u) : null;
     for (var fi = 0; fi < ROAD_FIELD_FACTORS.length; fi++) {
@@ -9117,6 +9127,15 @@
       var fBadge = $('badge-' + rf.key);
       if (fInput) { fInput.classList.remove('field-need-collect', 'field-pc-approved'); }
       if (fBadge) { fBadge.hidden = true; fBadge.textContent = ''; fBadge.className = 'field-pc-badge'; }
+      if (rf.key === 'f6' && f6LockedByDpt) {
+        if (fInput) fInput.classList.add('field-pc-approved');
+        if (fBadge) {
+          fBadge.hidden = false;
+          fBadge.className = 'field-pc-badge is-done';
+          fBadge.textContent = '🔒 ยืนยันจากผังเมือง DPT แล้ว (' + normPcfVal('f6', pcf.f6) + ' · ใช้ค่านี้เลย)';
+        }
+        continue;
+      }
       if (formPcSt && (formPcSt.hasPcf || formPcSt.hasPcp)) {
         var apprItem = formPcSt.approved.find(function (x) { return x.key === rf.key; });
         var prelimItem = formPcSt.prelimOnly.find(function (x) { return x.key === rf.key; });
@@ -9156,16 +9175,16 @@
     if (pcfBanner) {
       var bannerSections = [];
       var mergedPc = buildMergedPcFactors(pcp, pcf);
-      var mergedCount = countEditablePcFactors(mergedPc);
-      var pcpEditableCount = countEditablePcFactors(pcp);
-      var pcfEditableCount = countEditablePcFactors(pcf);
+      var mergedCount = countEditablePcFactors(mergedPc, f6LockedByDpt);
+      var pcpEditableCount = countEditablePcFactors(pcp, f6LockedByDpt);
+      var pcfEditableCount = countEditablePcFactors(pcf, f6LockedByDpt);
       if (mergedCount > 0) {
         var mergedHint = (pcf && pcp)
           ? 'รวมค่าที่ PC ยืนยันแล้ว + ส่วนที่เหลือจากค่าเบื้องต้น (ไม่เติมข้อ 7)'
           : (pcf ? 'นำค่าที่ PC ยืนยันแล้วใส่ฟอร์มเพื่อแก้ไข/บันทึก (ไม่เติมข้อ 7)' : 'นำค่าเบื้องต้นจาก PC ใส่ฟอร์มใหม่ได้ทุกเมื่อ (ไม่เติมข้อ 7)');
         bannerSections.push(
           '<div style="display:flex;flex-direction:column;gap:4px;">' +
-          '<button type="button" class="btn btn-pri btn-sm" id="btn-apply-pc-all" style="width:100%;min-height:44px;margin:0;background:#0369a1;border-color:#0369a1;color:#fff;font-weight:700;">📥 นำค่าจาก PC ใส่ฟอร์มนี้ (' + mergedCount + '/6 ข้อ)</button>' +
+          '<button type="button" class="btn btn-pri btn-sm" id="btn-apply-pc-all" style="width:100%;min-height:44px;margin:0;background:#0369a1;border-color:#0369a1;color:#fff;font-weight:700;">📥 นำค่าจาก PC ใส่ฟอร์มนี้ (' + mergedCount + '/' + (f6LockedByDpt ? 5 : 6) + ' ข้อ)</button>' +
           '<div class="muted" style="font-size:11.5px;color:#334155;">' + esc(mergedHint) + '</div>' +
           '<div id="f-pc-apply-msg" role="status" hidden style="font-size:12px;font-weight:600;padding:5px 8px;border-radius:6px;background:#dcfce7;color:#166534;border:1px solid #86efac;"></div>' +
           '</div>'
@@ -9349,6 +9368,8 @@
     var rawF4 = salesMode ? '' : ($('in-f4').value || '').trim();
     var rawF5 = salesMode ? '' : ($('in-f5').value || '').trim();
     var rawMarket = ($('in-sales-market-price') && $('in-sales-market-price').value || '').trim();
+    var f6El = $('in-f6');
+    var f6Locked = Boolean(f6El && f6El.disabled);
     return {
       salesMode: salesMode,
       villageMode: villageMode,
@@ -9357,9 +9378,9 @@
       f3: salesMode ? '' : ($('in-f3').value || ''),
       f4: rawF4 !== '' ? Number(rawF4) : '',
       f5: rawF5 !== '' ? Number(rawF5) : '',
-      f6: salesMode ? '' : ($('in-f6').value || ''),
+      f6: (salesMode || f6Locked) ? '' : ($('in-f6').value || ''),
       f7: salesMode ? '' : ($('in-f7').value || ''),
-      hasF6: !salesMode && Boolean($('in-f6').value),
+      hasF6: !salesMode && !f6Locked && Boolean($('in-f6').value),
       hasF7: !salesMode && Boolean($('in-f7').value),
       villageFactors: villageMode ? readVillageFactorInputs() : null,
       landCondition: salesMode && $('in-sales-land-cond') ? $('in-sales-land-cond').value : '',
