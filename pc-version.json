@@ -1,9 +1,9 @@
 {
-    "pcBuild":  222,
-    "downloadSha256":  "185443bfd232649f6b336b13ebe3a7cd202fcf708cb6fcecc79953932fdfda38",
-    "releasedAt":  "2026-12-21",
-    "downloadUrl":  "https://github.com/than2408/road-survey-pc-releases/releases/download/v222/road-survey-pc-V222.zip",
-    "notes":  "เพิ่มปุ่มอัปเดต PC ออนไลน์อัตโนมัติ (ตรวจ SHA-256 ก่อนติดตั้ง), ปุ่มนำค่าจาก PC ใส่ฟอร์มมือถือครบ 4 แบบ, แก้ตัวสลับสาขาและไม่แจ้งเตือนภาพข้ามสาขาตอนส่งออก",
-    "mobileVersion":  "v281",
-    "pcVersion":  "V222"
+  "pcVersion": "V223",
+  "pcBuild": 223,
+  "mobileVersion": "v281",
+  "releasedAt": "2026-12-21",
+  "notes": "ตั้งค่าเริ่มต้นแผนที่ PC ไม่ติ๊กชั้น “ซอยทาง” และ “แหล่งน้ำ” (ผู้ใช้กดเปิดดูเองได้เมื่อต้องการ)",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v223/road-survey-pc-V223.zip",
+  "downloadSha256": "dafcbc71a8d5e0cfa99d7007082013db5d0394cc0ba7a83e8012736ad94dc642"
 }
