@@ -9976,8 +9976,15 @@
       var discMap = includeDiscoveries ? allBranchDiscMap : {};
       var photosByDisc = {};
       var skippedOld = 0;
+      var skippedDetails = [];
+      var noteSkipped = function (label) {
+        skippedOld++;
+        if (skippedDetails.length < 5 && label) skippedDetails.push(label);
+      };
       for (var p = 0; p < allPhotos.length; p++) {
         var ph = allPhotos[p];
+        // Ignore photos explicitly belonging to another branch (kept separately in IndexedDB when switching branches).
+        if (pack.branch && ph.branch && String(ph.branch) !== String(pack.branch)) continue;
         var currentPhotoUnit = currentUnits[ph.unitId];
         if (!currentPhotoUnit) {
           if (discMap[ph.unitId] && (!pack.branch || !ph.branch || String(ph.branch) === String(pack.branch))) {
@@ -10009,11 +10016,14 @@
               (allBranchDiscMap[ph.unitId] && (!pack.branch || !ph.branch || String(ph.branch) === String(pack.branch)))) {
             continue;
           }
-          skippedOld++; continue;
+          noteSkipped('ภาพ ' + (ph.filename || ph.unitId || '?') + ' (ไม่อยู่ในชุดปัจจุบัน)'); continue;
         }
-        if ((pack.branch && ph.branch !== pack.branch) ||
+        if ((pack.branch && ph.branch && String(ph.branch) !== String(pack.branch)) ||
             Number(ph.geometryVersion) !== Number(currentPhotoUnit.gv) ||
-            (currentPhotoUnit.gh && ph.geometryHash !== currentPhotoUnit.gh)) { skippedOld++; continue; }
+            (currentPhotoUnit.gh && ph.geometryHash !== currentPhotoUnit.gh)) {
+          noteSkipped('ภาพ ' + (ph.filename || ph.unitId || '?') + ' (รุ่นแนวเขตไม่ตรง)'); continue;
+        }
+        if (pack.branch && !ph.branch) { noteSkipped('ภาพ ' + (ph.filename || ph.unitId || '?') + ' (ไม่ระบุสาขา)'); continue; }
         includedPhotoCount++;
         if (!photosByUnit[ph.unitId]) photosByUnit[ph.unitId] = [];
         photosByUnit[ph.unitId].push(unitPhotoExportMetadata(ph));
@@ -10025,7 +10035,7 @@
         var surveyUnit = currentUnits[sKeys[i]];
         if (surveyMatchesUnit(exportSurveys[sKeys[i]], surveyUnit)) keyMap[sKeys[i]] = true;
         else if (surveyMatchesUnit(exportSurveys[sKeys[i]], companionUnitIds[sKeys[i]])) continue;
-        else skippedOld++;
+        else noteSkipped('ผลสำรวจ ' + sKeys[i] + (surveyUnit ? ' (รุ่นแนวเขตไม่ตรง)' : ' (ไม่อยู่ในชุดปัจจุบัน)'));
       }
       var pKeys = Object.keys(photosByUnit);
       for (var j = 0; j < pKeys.length; j++) keyMap[pKeys[j]] = true;
@@ -10064,7 +10074,7 @@
         alert('ยังไม่มีรายการของชุดสำรวจปัจจุบันที่บันทึกหรือภาพถ่ายบนมือถือ');
         return;
       }
-      if (skippedOld) alert('ข้ามผลสำรวจหรือภาพเก่าที่ไม่ตรงชุดปัจจุบัน ' + skippedOld + ' รายการ');
+      if (skippedOld) alert('ข้ามผลสำรวจหรือภาพเก่าที่ไม่ตรงชุดปัจจุบัน ' + skippedOld + ' รายการ' + (skippedDetails.length ? ('\n• ' + skippedDetails.join('\n• ') + (skippedOld > skippedDetails.length ? '\n• และอื่น ๆ อีก ' + (skippedOld - skippedDetails.length) + ' รายการ' : '')) : ''));
       var unitFingerprints = {};
       for (var uf = 0; uf < allUnitIds.length; uf++) {
         var fUid = allUnitIds[uf];
