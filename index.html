@@ -263,33 +263,42 @@
         </div>
 
         <details class="card tools-acc" id="tools-sec-export">
-          <summary>📤 1. ส่งงานกลับ PC / ส่งให้เจ้าของสาขา (ZIP)</summary>
+          <summary>📤 1. ส่งงานกลับ PC / ให้เจ้าของสาขา</summary>
           <div class="tools-acc-body">
-            <p class="muted" style="margin:0 0 8px;font-size:12px;">ใช้ได้ทั้งเจ้าของสาขาและลูกทีม/ผู้ช่วย — เลือกส่งได้ 2 แบบ (ข้อมูลและภาพในมือถือยังอยู่ครบ ไม่ถูกลบ):<br>• <strong>แบบซิงค์ Google Drive:</strong> กดอัปขึ้น Drive ระบบสร้างโฟลเดอร์ <code>ผลสำรวจส่งกลับPC_รหัสสาขา_ชื่อคุณ</code> ให้อัตโนมัติ (ลูกทีมแชร์โฟลเดอร์นี้ให้เจ้าของสาขาครั้งแรกครั้งเดียว)<br>• <strong>แบบออฟไลน์ (LINE / USB):</strong> กดบันทึก ZIP ลงเครื่อง แล้วแนบไฟล์ส่งให้เจ้าของสาขา</p>
-            <button type="button" class="btn btn-amber btn-sm" id="btn-export-top">📤 ส่งงานที่ทำใหม่ (ZIP · เซฟเครื่อง / อัป Drive)</button>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-export-all">📦 ส่งงานทั้งหมดอีกครั้ง (กรณีไฟล์เก่าหาย)</button>
+            <div style="margin:0 0 8px;padding:7px 9px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;font-size:12px;line-height:1.45;color:#78350f;">
+              <strong>สำรวจเสร็จแล้วมากดหมวดนี้</strong> (งานและภาพในมือถือยังอยู่ครบ ไม่ถูกลบ)<br>
+              • <strong>มีเน็ต (แนะนำ):</strong> กดอัปขึ้น Google Drive ระบบสร้างโฟลเดอร์ <code>ผลสำรวจส่งกลับPC_รหัสสาขา_ชื่อคุณ</code> ให้เอง (ลูกทีมแชร์ให้เจ้าของสาขาแค่ครั้งแรก)<br>
+              • <strong>ไม่มีเน็ต / ส่ง LINE:</strong> กดเซฟไฟล์ลงเครื่อง แล้วแนบส่งให้เจ้าของสาขา
+            </div>
+            <button type="button" class="btn btn-amber btn-sm" id="btn-export-top">📤 ส่งงานที่ทำเพิ่มล่าสุด (ใช้ประจำ)</button>
+            <div class="muted" style="font-size:11.5px;margin:2px 0 8px;">ส่งเฉพาะรายการที่เพิ่มหรือแก้ใหม่ ไฟล์เล็กและส่งไว</div>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-export-all">📦 ส่งงานทั้งหมดใหม่ทั้งสาขา</button>
+            <div class="muted" style="font-size:11.5px;margin:2px 0 6px;">ใช้เฉพาะตอนไฟล์รอบเก่าหาย หรือ PC ขอให้ส่งครบทั้งหมดอีกครั้ง</div>
             <section id="photo-export-parts" class="card" hidden></section>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-load-pc-handoff" style="margin-top:8px;">✅ นำเข้าใบยืนยันจาก PC (ไม่บังคับ)</button>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-load-pc-handoff" style="margin-top:8px;">✅ ยืนยันว่า PC รับงานแล้ว (ไม่บังคับ)</button>
             <input type="file" id="pc-handoff-input" accept=".json,application/json,text/plain,application/octet-stream" hidden />
-            <div class="muted" style="font-size:11.5px;margin-top:2px;">เลือกไฟล์ <code>pc-handoff-*.json</code> จาก PC เพื่อขึ้นสถานะว่า PC รับงานแล้ว</div>
+            <div class="muted" style="font-size:11.5px;margin-top:2px;">ถ้า PC ส่งไฟล์ใบรับงาน (<code>pc-handoff-*.json</code>) กลับมา กดเลือกที่นี่เพื่อขึ้นสถานะรับงานแล้ว — ไม่มีก็ข้ามได้</div>
             <div id="pc-handoff-status" class="muted" role="status"></div>
           </div>
         </details>
 
         <details class="card tools-acc" id="tools-sec-pack">
-          <summary>📂 2. ชุดงานสำรวจ &amp; แผนที่ GPS</summary>
+          <summary>📂 2. เปิดชุดงาน / สลับสาขา / GPS</summary>
           <div class="tools-acc-body">
+            <div style="font-size:11.5px;font-weight:700;color:#0f4c3a;margin:0 0 4px;">ตำแหน่งแผนที่</div>
             <button type="button" class="btn" id="btn-gps-find">📍 เปิด GPS ดูตำแหน่งฉัน</button>
-            <div id="gps-status" class="muted" style="margin:4px 0 8px;font-size:12px;">กดปุ่ม GPS เพื่อแสดงตำแหน่งคุณบนแผนที่และเรียงถนนใกล้ตัว</div>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-menu-pick-pack">📂 โหลดไฟล์ชุดงาน (เครื่องว่าง / อัปเดตสาขาเดิม)</button>
-            <div class="muted" style="font-size:12px;margin:3px 0 6px;">เลือกไฟล์ชุดงานจาก PC เมื่อเริ่มใช้เครื่องนี้หรืออัปเดตสาขาที่เปิดอยู่</div>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-menu-switch-branch" style="min-height:44px;">⇄ สลับสาขา (ไปช่วย / กลับสาขาเดิม)</button>
-            <div class="muted" style="font-size:12px;margin:3px 0 6px;">เลือกไฟล์ของสาขาที่ต้องการเปิด ระบบเก็บผลสำรวจ ภาพ และการตั้งค่าทีมของแต่ละสาขาแยกไว้</div>
-            <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-pick-pack" style="min-height:44px;margin-top:4px;border-color:#0284c7;color:#0369a1;">☁️ เลือกไฟล์ชุดงานจาก Google Drive (ของฉัน / แชร์กับฉัน)</button>
+            <div id="gps-status" class="muted" style="margin:3px 0 10px;font-size:12px;">กดเพื่อให้หมุดตำแหน่งขึ้นบนแผนที่ และเรียงถนนใกล้ตัวก่อน</div>
+            <div style="border-top:1px dashed #cbd5e1;padding-top:8px;margin-bottom:4px;font-size:11.5px;font-weight:700;color:#0f4c3a;">เปิดชุดงาน / สลับสาขา (ต่างกันตรงไหนอ่านด้านล่าง)</div>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-menu-pick-pack">📂 เลือกไฟล์ชุดงานจากเครื่อง</button>
+            <div class="muted" style="font-size:11.5px;margin:2px 0 8px;">ใช้ตอนเปิดเครื่องว่าง หรืออัปเดตสาขาเดิม (งานที่ทำอยู่ยังครบ) · <strong style="color:#b91c1c;">ถ้าเลือกคนละสาขาจะขึ้นเตือนลบงานเดิม</strong></div>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-menu-switch-branch" style="min-height:44px;">⇄ สลับสาขา (เลือกไฟล์จากเครื่อง)</button>
+            <div class="muted" style="font-size:11.5px;margin:2px 0 8px;">ไปช่วยสาขาอื่น หรือสลับกลับสาขาเดิม · งานและภาพของแต่ละสาขาเก็บแยกไว้ <strong>ไม่หาย</strong></div>
+            <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-pick-pack" style="min-height:44px;border-color:#0284c7;color:#0369a1;">☁️ เลือกไฟล์ชุดงานจาก Google Drive</button>
+            <div class="muted" style="font-size:11.5px;margin:2px 0 4px;">ดึงไฟล์จาก Drive โดยตรง (ของฉัน / แชร์กับฉัน) ไม่ต้องโหลดลงเครื่องก่อน · สาขาเดิมจะอัปเดตให้ คนละสาขาจะสลับให้โดย <strong>ไม่ลบงานเดิม</strong></div>
             <div id="gdrive-picker-status" class="muted" role="status" style="font-size:11.5px;margin:2px 0 6px;"></div>
             <div id="saved-branches-panel" hidden style="margin:8px 0;padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;">
-              <strong style="font-size:12.5px;color:#0f4c3a;">📌 สาขาที่เก็บไว้ในเครื่อง (แตะสลับได้ทันที)</strong>
-              <div class="muted" style="font-size:11.5px;margin:2px 0 6px;">ไม่ต้องกลับไปหาไฟล์ JSON เดิมซ้ำเมื่อต้องการสลับกลับ</div>
+              <strong style="font-size:12.5px;color:#0f4c3a;">📌 สาขาที่เก็บไว้ในเครื่อง (แตะสลับได้เลย)</strong>
+              <div class="muted" style="font-size:11.5px;margin:2px 0 6px;">ไม่ต้องกลับไปหาไฟล์เดิมซ้ำเมื่อต้องการสลับกลับ</div>
               <div id="saved-branches-list" style="display:flex;flex-direction:column;gap:6px;"></div>
             </div>
             <details id="drive-json-helper" style="margin:8px 0;padding:7px 9px;border:1px solid #cbd5e1;border-radius:10px;background:#f0f9ff;">
@@ -310,13 +319,14 @@
             </details>
             <button type="button" class="btn btn-sec btn-sm" id="btn-load-pack-toggle" hidden>เปิดหน้าต่างชุดงาน</button>
             <div style="margin-top:10px;padding-top:8px;border-top:1px dashed #cbd5e1;">
-              <button type="button" class="btn btn-sec btn-sm" id="btn-menu-clear-mobile" style="color:#b91c1c;">🗑️ ล้างข้อมูลทั้งหมดในมือถือ เพื่อเริ่มงานใหม่</button>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-menu-clear-mobile" style="color:#b91c1c;">🗑️ ล้างข้อมูลทั้งหมดในมือถือ เพื่อเริ่มใหม่</button>
+              <div class="muted" style="font-size:11.5px;margin-top:2px;">ใช้เฉพาะตอนอยากลบทุกอย่างออกเกลี้ยง (ลบแล้วกู้คืนไม่ได้)</div>
             </div>
           </div>
         </details>
 
         <details class="card tools-acc" id="team-online-details">
-          <summary>👥 3. ทีมสำรวจ (ใช้เมื่อมีผู้ช่วย)</summary>
+          <summary>👥 3. ทีมสำรวจ (มีผู้ช่วย)</summary>
           <div class="tools-acc-body">
             <div id="team-status-banner" style="padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:10px;background:#f8fafc;margin-bottom:8px;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
@@ -327,7 +337,7 @@
               <div id="team-connected-note" hidden style="margin-top:6px;padding:6px 8px;border-radius:7px;background:#fff;border:1px solid #bbf7d0;font-size:11.5px;color:#166534;line-height:1.45;"></div>
               <button type="button" class="btn btn-sec btn-sm" id="btn-team-reset-queue" hidden style="margin-top:6px;">ล้างรายการส่งสถานะทีมที่ค้าง</button>
             </div>
-            <div class="muted" style="margin:0 0 8px;font-size:12px;">สำรวจคนเดียวข้ามส่วนนี้ได้ · ถ้ามีผู้ช่วย ให้โหลดชุดงานสาขาก่อน กรอกชื่อของคุณ แล้วเลือกบทบาทด้านล่าง</div>
+            <div class="muted" style="margin:0 0 8px;font-size:12px;"><strong>เดินสำรวจคนเดียวข้ามหมวดนี้ได้เลย</strong> · ถ้ามีผู้ช่วย ให้เปิดชุดงานสาขาก่อน กรอกชื่อด้านบน แล้วเลือกข้อ 1 หรือ 2 ด้านล่าง</div>
             <label for="team-person-name">ชื่อแสดงในทีม (เชื่อมกับชื่อด้านบนอัตโนมัติ)</label>
             <input id="team-person-name" maxlength="80" placeholder="เช่น นายสมชาย" autocomplete="name" />
 
@@ -373,11 +383,11 @@
             </div>
 
             <div id="team-helper-card" style="padding:10px;border:1px solid #cbd5e1;border-left:4px solid #0369a1;border-radius:10px;background:#f8fafc;margin-bottom:10px;">
-              <strong style="font-size:12.5px;color:#0369a1;">🤝 2) สำหรับผู้ช่วยและการสลับสาขา</strong>
+              <strong style="font-size:12.5px;color:#0369a1;">🤝 2) สำหรับผู้ช่วย / สลับไปช่วยสาขาอื่น</strong>
               <button type="button" class="btn btn-sec btn-sm" id="btn-toggle-helper-section" hidden style="margin-top:6px;min-height:44px;font-size:12px;">⇄ สลับสาขาหรือเข้าทีมผู้ช่วย</button>
               <div id="team-helper-body">
-              <div class="muted" style="margin-top:4px;font-size:12px;">เครื่องว่างหรืออัปเดตสาขาที่เปิดอยู่ ให้ใช้ “โหลดไฟล์ชุดงาน” ในเมนูชุดงานสำรวจ ไปช่วยหรือกลับสาขาเดิม ให้ใช้ปุ่มด้านล่างแล้วเลือกไฟล์ของสาขานั้น หากได้รับรหัสเชิญใหม่ ให้วางรหัสแล้วกด “เข้าทีมจากรหัส”</div>
-              <button type="button" class="btn btn-sec btn-sm" id="btn-helper-switch-pack" style="margin-top:6px;min-height:44px;">⇄ สลับสาขา (ไปช่วย / กลับสาขาเดิม) — เก็บงานเดิมไว้</button>
+              <div class="muted" style="margin-top:4px;font-size:12px;">ปุ่มด้านล่างทำงานเหมือนปุ่มสลับสาขาในหมวด 2 (เก็บงานเดิมแยกไว้ไม่หาย) · หากได้รับรหัสเชิญจากเจ้าของสาขา ให้วางในช่องด้านล่างแล้วกด “เข้าทีมจากรหัส”</div>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-helper-switch-pack" style="margin-top:6px;min-height:44px;">⇄ สลับสาขา (ปุ่มเดียวกับหมวด 2)</button>
               <input type="file" id="helper-pack-file-input" accept=".json,.gz,application/json,application/gzip,application/x-gzip,text/plain,application/octet-stream" multiple hidden />
               <div id="team-helper-joined-box" hidden style="margin-top:8px;padding:8px 10px;border:1.5px solid #16a34a;border-radius:8px;background:#f0fdf4;color:#166534;font-size:12px;line-height:1.45;">✅ เชื่อมต่อทีมในฐานะผู้ช่วยแล้ว · ไม่ต้องวางรหัสเชิญซ้ำ (ระบบบันทึกสิทธิ์ไว้ในเครื่องนี้และซ่อนรหัสเพื่อความปลอดภัย)</div>
               <button type="button" class="btn btn-sec btn-sm" id="btn-toggle-join-form" hidden style="margin-top:6px;min-height:44px;font-size:12px;">🔑 วางรหัสเชิญใหม่ / เปลี่ยนทีม</button>
@@ -403,10 +413,10 @@
         </details>
 
         <details class="card tools-acc" id="tools-sec-drive">
-          <summary>☁️ 4. สำรองงานขึ้น Google Drive</summary>
+          <summary>☁️ 4. เก็บสำรองกันหายบน Google Drive</summary>
           <div class="tools-acc-body">
-            <div class="muted" style="font-size:12px;margin:0 0 4px;">เก็บสำรองไว้ใน Google Drive ส่วนตัว เพื่อใช้กู้คืนเมื่อเปลี่ยนเครื่อง (ไม่ใช่การส่งงานให้ PC)</div>
-            <div id="gdrive-status-text" class="muted" style="margin:4px 0 6px;">ยังไม่ได้เชื่อมต่อ (ทางเลือกเสริม · ใช้ Drive ส่วนตัวของเจ้าหน้าที่)</div>
+            <div style="margin:0 0 6px;padding:7px 9px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;font-size:12px;line-height:1.45;color:#1e3a8a;"><strong>ไม่ใช่การส่งงานให้ PC</strong> — ใช้เก็บสำรองใน Drive ส่วนตัวกันมือถือหาย/พัง/เปลี่ยนเครื่องเท่านั้น · ถ้าจะส่งงานให้หัวหน้าหรือเอาเข้าคอม ไปกด <strong>หมวด 1</strong></div>
+            <div id="gdrive-status-text" class="muted" style="margin:4px 0 6px;">ยังไม่ได้เชื่อมต่อ (ทางเลือกเสริม · ใช้ Drive ส่วนตัวของคุณ)</div>
             <label style="margin:0 0 8px;display:flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px;">
               <input type="checkbox" id="gdrive-auto-photos" checked style="width:18px;height:18px;margin:0;" /> สำรองภาพขึ้น Drive อัตโนมัติตอนแผนที่ว่าง
             </label>
@@ -420,17 +430,17 @@
         </details>
 
         <details class="card tools-acc" id="tools-sec-backup">
-          <summary>💾 5. สำรอง / กู้คืนไฟล์ในมือถือ (ออฟไลน์)</summary>
+          <summary>💾 5. เก็บสำรองกันหายลงเครื่อง (ไม่ใช้เน็ต)</summary>
           <div class="tools-acc-body">
-            <div class="muted" style="font-size:12px;"><strong>ใช้เก็บสำรองและกู้คืนเครื่องตัวเองเท่านั้น</strong> (กันมือถือหายหรือล้างข้อมูล) · หากต้องการส่งงานให้เจ้าของสาขา/PC ให้ใช้ <strong>หมวด 1 ด้านบน</strong></div>
-            <div id="backup-status-text" class="muted" style="margin:4px 0 8px;">เก็บไว้นอกแอป กันเผลอล้างประวัติหรือมือถือเสีย</div>
-            <div class="muted" style="font-size:12px;margin-bottom:8px;">ZIP แต่ละครั้งรวมงานและภาพทั้งหมดของชุดนี้ และเป็นไฟล์ใหม่ที่ใช้พื้นที่เพิ่ม · ระหว่างวันหากมีเน็ต ให้สำรองขึ้น Google Drive ในหมวด 4; สร้าง ZIP เมื่อจะเก็บสำเนานอกมือถือ ตรวจไฟล์รอบใหม่ให้ครบก่อนลบไฟล์รอบเก่า</div>
+            <div style="margin:0 0 6px;padding:7px 9px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;font-size:12px;line-height:1.45;color:#1e3a8a;"><strong>ใช้เก็บสำรองและกู้คืนเครื่องตัวเองเท่านั้น</strong> (กันเผลอล้างแอปหรือมือถือเสีย) · ถ้าจะส่งงานให้เจ้าของสาขา/PC ไปกด <strong>หมวด 1</strong></div>
+            <div id="backup-status-text" class="muted" style="margin:4px 0 6px;">บันทึกไฟล์สำรองเก็บไว้นอกแอป (ต่างจากหมวด 4 ตรงไม่ต้องใช้เน็ต)</div>
+            <div class="muted" style="font-size:11.5px;margin-bottom:8px;">ไฟล์แต่ละรอบจะรวมงานและภาพทั้งหมดของสาขานี้ และใช้พื้นที่เพิ่ม · ควรตรวจให้แน่ใจว่าไฟล์รอบใหม่ครบก่อนลบไฟล์รอบเก่า</div>
             <div id="field-capacity-warning" class="warn-box" role="status" hidden></div>
             <div class="row" style="gap:6px;">
-              <button type="button" class="btn btn-sec btn-sm" id="btn-backup-dl">💾 สร้าง ZIP สำรองทั้งชุด</button>
-              <button type="button" class="btn btn-sm" id="btn-backup-share">📤 เตรียม ZIP สำรองเพื่อส่งต่อ (iPhone/iPad Safari · Android ใช้ปุ่มบันทึก ZIP)</button>
-              <button type="button" class="btn btn-sec btn-sm" id="btn-restore-json">📥 กู้คืนงานจากไฟล์สำรอง ZIP</button>
-              <button type="button" class="btn btn-sec btn-sm" id="btn-restore-photos">🖼️ กู้คืนเฉพาะภาพจากโฟลเดอร์เครื่อง</button>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-backup-dl">💾 บันทึกไฟล์สำรองลงเครื่อง (Android)</button>
+              <button type="button" class="btn btn-sm" id="btn-backup-share">📤 แชร์เก็บไฟล์สำรองลงเครื่อง (iPhone/iPad)</button>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-restore-json">📥 กู้คืนงานจากไฟล์สำรอง</button>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-restore-photos">🖼️ กู้คืนเฉพาะภาพจากเครื่อง</button>
               <input type="file" id="restore-results-input" accept=".zip,.json,.txt,application/zip,application/x-zip-compressed,application/json,text/plain,application/octet-stream" multiple hidden />
               <input type="file" id="restore-photos-input" accept="image/jpeg,image/png,image/webp" multiple hidden />
             </div>
@@ -442,13 +452,14 @@
         </details>
 
         <details class="card tools-acc" id="photo-storage-details">
-          <summary>📊 6. พื้นที่เก็บภาพและประวัติการส่งงาน</summary>
+          <summary>📊 6. เช็กพื้นที่ภาพ &amp; ประวัติการส่งงาน</summary>
           <div class="tools-acc-body">
+            <div class="muted" style="font-size:12px;margin:0 0 6px;">ดูว่าพื้นที่ภาพในมือถือใกล้เต็มหรือยัง และเช็กว่าเคยส่งงานไปวันไหนบ้าง</div>
             <div id="photo-storage-status" class="muted" role="status"></div>
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v282</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v283</div>
       </nav>
     </details>
     </div>
