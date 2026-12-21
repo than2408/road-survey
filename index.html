@@ -1390,20 +1390,77 @@
       return new Promise(function (resolve) {
         try {
           var items = [];
-          var tx = db.transaction('exports', 'readonly');
+          var hasRec = recordStore.hasRecordStores(db);
+          var txStores = hasRec ? ['exports', recordStore.SURVEY_STORE, recordStore.DISCOVERY_STORE] : ['exports'];
+          var tx = db.transaction(txStores, 'readonly');
           var req = tx.objectStore('exports').openCursor(IDBKeyRange.bound(SAVED_BRANCH_PREFIX, SAVED_BRANCH_PREFIX + '\uffff'));
+          var finishCounts = function () {
+            if (!hasRec || !items.length) {
+              items.forEach(function (it) {
+                if (typeof it.surveyCount !== 'number') {
+                  var lsCnt = 0;
+                  var fence = recordStore.readFence(it.scopeKey);
+                  if (!(fence && fence.engine === 'idb-v3')) {
+                    try {
+                      var raw = localStorage.getItem(SURVEY_PREFIX + it.scopeKey);
+                      var obj = raw ? JSON.parse(raw) : null;
+                      if (obj && typeof obj === 'object') lsCnt = Object.keys(obj).length;
+                    } catch (e) {}
+                  }
+                  it.surveyCount = lsCnt;
+                }
+                if (typeof it.discoveryCount !== 'number') it.discoveryCount = 0;
+              });
+              items.sort(function (a, b) { return String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')); });
+              resolve(items);
+              return;
+            }
+            var pending = items.length * 2;
+            var sIdx = tx.objectStore(recordStore.SURVEY_STORE).index('by_scope');
+            var dIdx = tx.objectStore(recordStore.DISCOVERY_STORE).index('by_scope');
+            var doneOne = function () {
+              pending--;
+              if (pending === 0) {
+                items.sort(function (a, b) { return String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')); });
+                resolve(items);
+              }
+            };
+            items.forEach(function (it) {
+              try {
+                var sr = sIdx.count(it.scopeKey);
+                sr.onsuccess = function () {
+                  var n = Number(sr.result || 0);
+                  var fence = recordStore.readFence(it.scopeKey);
+                  if (!n && !(fence && fence.engine === 'idb-v3')) {
+                    try {
+                      var raw = localStorage.getItem(SURVEY_PREFIX + it.scopeKey);
+                      var obj = raw ? JSON.parse(raw) : null;
+                      if (obj && typeof obj === 'object') n = Object.keys(obj).length;
+                    } catch (e) {}
+                  }
+                  it.surveyCount = n;
+                  doneOne();
+                };
+                sr.onerror = function () { it.surveyCount = 0; doneOne(); };
+              } catch (e) { it.surveyCount = 0; doneOne(); }
+              try {
+                var dr = dIdx.count(it.scopeKey);
+                dr.onsuccess = function () { it.discoveryCount = Number(dr.result || 0); doneOne(); };
+                dr.onerror = function () { it.discoveryCount = 0; doneOne(); };
+              } catch (e) { it.discoveryCount = 0; doneOne(); }
+            });
+          };
           req.onsuccess = function () {
             var cur = req.result;
             if (!cur) {
-              items.sort(function (a, b) { return String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')); });
-              resolve(items);
+              finishCounts();
               return;
             }
             var v = cur.value;
             if (v && v.id && v.primary && v.branch) {
               items.push({
                 id: v.id,
-                scopeKey: v.scopeKey,
+                scopeKey: v.scopeKey || (String(v.province || '') + '_' + String(v.branch || '')),
                 province: v.province,
                 branch: v.branch,
                 round: v.round || '',
@@ -1468,10 +1525,17 @@
         if (it.salesCount) parts.push('แปลงขาย ' + it.salesCount);
         var sizeStr = it.bytes ? (' · ~' + formatCompactBytes(it.bytes)) : '';
         var roundStr = it.round ? (' · รอบ ' + esc(it.round)) : '';
+        var sc = Number(it.surveyCount || 0);
+        var dc = Number(it.discoveryCount || 0);
+        var savedWorkText = (sc || dc)
+          ? ('✓ งานที่สำรวจในเครื่อง ' + sc + ' รายการ' + (dc ? (' · พบใหม่ ' + dc) : ''))
+          : 'ยังไม่มีผลสำรวจที่บันทึกในเครื่อง';
+        var savedWorkColor = (sc || dc) ? '#166534' : '#64748b';
         return '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:6px 8px;border:1px solid ' + (isActive ? '#0f766e' : '#cbd5e1') + ';border-radius:8px;background:' + (isActive ? '#f0fdfa' : '#fff') + ';">'
           + '<div style="min-width:0;flex:1 1 150px;">'
           + '<div style="font-size:12.5px;font-weight:700;color:#0f172a;">' + esc(it.label) + (isActive ? ' <span style="color:#0f766e;font-size:11px;">(เปิดอยู่)</span>' : '') + '</div>'
           + '<div class="muted" style="font-size:11px;margin:1px 0 0;">' + esc(parts.join(' · ') || 'ชุดงานสำรวจ') + roundStr + sizeStr + '</div>'
+          + '<div style="font-size:11px;margin:2px 0 0;font-weight:600;color:' + savedWorkColor + ';">' + esc(savedWorkText) + '</div>'
           + '</div>'
           + '<div style="display:flex;gap:4px;flex:0 0 auto;">'
           + (isActive ? '' : '<button type="button" class="btn btn-sec btn-sm" data-open-saved-branch="' + esc(it.id) + '" style="min-height:40px;padding:4px 10px;font-size:12px;">เปิดสาขานี้</button><button type="button" class="btn btn-sec btn-sm" data-del-saved-branch="' + esc(it.id) + '" data-del-branch-label="' + esc(it.label) + '" style="min-height:40px;padding:4px 8px;font-size:12px;color:#b91c1c;" aria-label="ลบชุดงานสาขา ' + esc(it.label) + '">ลบ</button>')
@@ -1501,7 +1565,7 @@
       if (!rec || !rec.primary) throw Error('ไม่พบข้อมูลชุดงานสาขานี้ในเครื่อง กรุณาเลือกไฟล์ JSON ผ่านปุ่มสลับสาขา');
       validatePack(rec.primary);
       if (rec.companion) validatePack(rec.companion);
-      var msg = 'สลับไปเปิด ' + (rec.label || ('สาขา ' + rec.branch)) + ' ใช่หรือไม่?\n\nระบบจะเก็บผลสำรวจ ภาพถ่าย และการตั้งค่าทีมของสาขาอื่นแยกไว้ในเครื่องไม่หาย';
+      var msg = 'สลับไปเปิด ' + (rec.label || ('สาขา ' + rec.branch)) + ' ใช่หรือไม่?\n\nระบบจะดึงผลสำรวจและภาพถ่ายล่าสุดของสาขานี้ที่เก็บอยู่ในเครื่องกลับมาให้ทำต่อ และเก็บงานของสาขาอื่นแยกไว้ไม่หาย';
       if (!window.confirm(msg)) return;
       var primaryWithOverlays = rec.primary;
       if (rec.overlays && ((Array.isArray(rec.overlays.grid) && rec.overlays.grid.length) || (Array.isArray(rec.overlays.excluded) && rec.overlays.excluded.length))) {
@@ -1511,13 +1575,24 @@
         });
       }
       await replaceImportedPacks(primaryWithOverlays, rec.companion || null, true);
+      try { await recordStoreReadyPromise; } catch (e) {}
+      try { await legacyReconcilePromise; } catch (e) {}
       refreshPhotoCounts(function () { renderList(); });
       refreshSavedBranchesUi();
-      alert('สลับมาเปิด ' + (rec.label || ('สาขา ' + rec.branch)) + ' เรียบร้อยแล้ว');
+      if (surveyReadFailure) {
+        alert('สลับมาเปิด ' + (rec.label || ('สาขา ' + rec.branch)) + ' แล้ว แต่ยังอ่านผลสำรวจเดิมในเครื่องไม่ได้: ' + surveyReadFailure.message);
+        return;
+      }
+      var restoredSurveyCount = Object.keys(Object.assign({}, companionSurveyCache || {}, surveys || {})).length;
+      var restoredDiscCount = typeof getDiscoveriesSnapshot === 'function' ? Object.keys(getDiscoveriesSnapshot()).length : 0;
+      var detailText = (restoredSurveyCount || restoredDiscCount)
+        ? ('ดึงผลสำรวจที่เก็บไว้ในเครื่องกลับมา ' + restoredSurveyCount + ' รายการ' + (restoredDiscCount ? (' · พบใหม่ ' + restoredDiscCount + ' รายการ') : ''))
+        : 'ยังไม่มีผลสำรวจที่บันทึกไว้ในเครื่องสำหรับสาขานี้';
+      alert('สลับมาเปิด ' + (rec.label || ('สาขา ' + rec.branch)) + ' เรียบร้อยแล้ว\n' + detailText);
     } catch (e) {
       alert('เปิดสาขาที่เก็บไว้ไม่สำเร็จ: ' + e.message);
     } finally {
-      if (didLock) packImportBusy = false;
+      packImportBusy = false;
     }
   }
   async function deleteSavedBranchById(snapshotId, label) {
@@ -12022,6 +12097,8 @@
         var msg = 'สลับไปเปิดชุดงานสาขา ' + selected.branch + ' จาก Google Drive ใช่หรือไม่?\n\nระบบจะเก็บผลสำรวจ ภาพถ่าย และการตั้งค่าทีมของสาขาเดิมแยกไว้ในเครื่องไม่หาย';
         if (!window.confirm(msg)) { setStatus('ยกเลิกการสลับสาขาแล้ว'); return false; }
         await replaceImportedPacks(selected, other, true);
+        try { await recordStoreReadyPromise; } catch (e) {}
+        try { await legacyReconcilePromise; } catch (e) {}
       } else {
         await replaceImportedPacks(selected, other, false);
       }
@@ -16813,10 +16890,17 @@
         var msg = 'เปิดชุดงานสาขา ' + selected.branch + ' ใช่หรือไม่?\n\nระบบจะเก็บผลสำรวจ ภาพถ่าย และการตั้งค่าทีมของสาขาอื่นแยกไว้ในเครื่อง';
         if (!window.confirm(msg)) return;
         await replaceImportedPacks(selected, other, true);
+        try { await recordStoreReadyPromise; } catch (e) {}
+        try { await legacyReconcilePromise; } catch (e) {}
         try { if (selected && selected.branch) localStorage.setItem('road_mobile_helper_branch_v1_' + String(selected.branch), '1'); } catch (e) {}
         refreshPhotoCounts(function () { renderList(); });
         refreshSavedBranchesUi();
-        alert('สลับชุดงานไปสาขา ' + selected.branch + ' แล้ว (ข้อมูลสาขาเดิมในเครื่องยังอยู่ครบ)');
+        if (surveyReadFailure) {
+          alert('สลับชุดงานไปสาขา ' + selected.branch + ' แล้ว แต่ยังอ่านผลสำรวจเดิมในเครื่องไม่ได้: ' + surveyReadFailure.message);
+          return;
+        }
+        var swSurveyCount = Object.keys(Object.assign({}, companionSurveyCache || {}, surveys || {})).length;
+        alert('สลับชุดงานไปสาขา ' + selected.branch + ' แล้ว' + (swSurveyCount ? (' · ดึงผลสำรวจในเครื่องกลับมา ' + swSurveyCount + ' รายการ') : '') + ' (ข้อมูลสาขาเดิมในเครื่องยังอยู่ครบ)');
       } catch (e) {
         alert('สลับชุดงานไม่สำเร็จ: ' + e.message);
       } finally {
