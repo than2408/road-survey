@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V224",
-  "pcBuild": 224,
+  "pcVersion": "V225",
+  "pcBuild": 225,
   "mobileVersion": "v281",
   "releasedAt": "2026-12-21",
-  "notes": "แก้บั๊กอัปเดต PC ออนไลน์บนพาธ Windows ที่มี \\ ปิดท้าย, อัปเดตส่วนเสริม Street View 1.1.6 ใช้หน้าต่างเดียว ไม่ลบจุด และขยับแผนที่/หน้าต่างหลบไม่ทับจุด",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v224/road-survey-pc-V224.zip",
-  "downloadSha256": "77b7bc6e23c214bc4c123b92de077965b0832fb8e1f2e648b2dd77ef14d7fba1"
+  "notes": "อัปเดตส่วนเสริม Street View 1.1.7: แก้ Invalid value for bounds บนจอเล็ก/หลายจอ/DPI, อ่านทิศทาง yaw= จาก URL จริงของ Google Maps และกันสแปม sv_move",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v225/road-survey-pc-V225.zip",
+  "downloadSha256": "0821f10fc3a41e28256eb7a05e06daf65825609d0f91f3413fb262846bdd6176"
 }
