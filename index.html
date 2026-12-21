@@ -473,7 +473,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v285</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v286</div>
       </nav>
     </details>
     </div>
@@ -7289,7 +7289,10 @@
     if(rec) {
       if(u.sales){if(rec.landCondition)count++;if(rec.constrStatus)count++;}
       else {
-        ['f1','f2','f3','f6'].forEach(function(k){if(rec[k]){count++;roadFilled6++;}});
+        ['f1','f2','f3','f6'].forEach(function(k){
+          var val = rec[k] || (k === 'f6' && !isVil && u && u.pcf && u.pcf.f6Locked && u.pcf.f6 ? u.pcf.f6 : '');
+          if (val) { count++; roadFilled6++; }
+        });
         ['f4','f5'].forEach(function(k){if(rec[k]!=='' && rec[k]!=null && Number.isFinite(Number(rec[k]))){count++;roadFilled6++;}});
         if(rec.f7)count++;
         else if(!isVil && roadFilled6===6)count++; // Factor 7 is auto-approved by central system (read-only on mobile)
@@ -7878,7 +7881,8 @@
     var isPcAll7Done = Boolean(isPcAll7Factors && pcfPhotoCount > 0);
     var isPcAll7LocalPhotoPending = Boolean(isPcAll7Factors && pcfPhotoCount === 0 && localPhotos > 0);
     var isPcAll7NeedPhoto = Boolean(isPcAll7Factors && pcfPhotoCount === 0 && localPhotos === 0);
-    var isPcPartialNeedField = Boolean(pcf && pcf.count > 0 && missingForField.length > 0);
+    var hasManualApprovedFactor = approved.some(function (a) { return !(a.key === 'f6' && pcf && pcf.f6Locked); });
+    var isPcPartialNeedField = Boolean(pcf && pcf.count > 0 && missingForField.length > 0 && hasManualApprovedFactor);
     return {
       hasPcf: Boolean(pcf),
       hasPcp: Boolean(pcp),
