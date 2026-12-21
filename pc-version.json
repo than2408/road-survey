@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V223",
-  "pcBuild": 223,
+  "pcVersion": "V224",
+  "pcBuild": 224,
   "mobileVersion": "v281",
   "releasedAt": "2026-12-21",
-  "notes": "ตั้งค่าเริ่มต้นแผนที่ PC ไม่ติ๊กชั้น “ซอยทาง” และ “แหล่งน้ำ” (ผู้ใช้กดเปิดดูเองได้เมื่อต้องการ)",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v223/road-survey-pc-V223.zip",
-  "downloadSha256": "dafcbc71a8d5e0cfa99d7007082013db5d0394cc0ba7a83e8012736ad94dc642"
+  "notes": "แก้บั๊กอัปเดต PC ออนไลน์บนพาธ Windows ที่มี \\ ปิดท้าย, อัปเดตส่วนเสริม Street View 1.1.6 ใช้หน้าต่างเดียว ไม่ลบจุด และขยับแผนที่/หน้าต่างหลบไม่ทับจุด",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v224/road-survey-pc-V224.zip",
+  "downloadSha256": "77b7bc6e23c214bc4c123b92de077965b0832fb8e1f2e648b2dd77ef14d7fba1"
 }
