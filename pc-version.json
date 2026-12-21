@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V225",
-  "pcBuild": 225,
+  "pcVersion": "V226",
+  "pcBuild": 226,
   "mobileVersion": "v281",
   "releasedAt": "2026-12-21",
-  "notes": "อัปเดตส่วนเสริม Street View 1.1.7: แก้ Invalid value for bounds บนจอเล็ก/หลายจอ/DPI, อ่านทิศทาง yaw= จาก URL จริงของ Google Maps และกันสแปม sv_move",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v225/road-survey-pc-V225.zip",
-  "downloadSha256": "0821f10fc3a41e28256eb7a05e06daf65825609d0f91f3413fb262846bdd6176"
+  "notes": "เปลี่ยนการอัปเดตออนไลน์เป็นหน้าเว็บแจ้งเตือน + ดับเบิลคลิก Update-Online.cmd (เสถียรกว่า เห็นขั้นตอนภาษาไทยชัดเจน ไม่รีสตาร์ตตัวเองขณะเปิดโปรแกรม) และคง Update-PC.cmd แบบออฟไลน์ไว้เหมือนเดิม",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v226/road-survey-pc-V226.zip",
+  "downloadSha256": "c12b8ff7cce0dbce73c08aa2193107285f881d104fc1d33873f6ec3946882fb7"
 }
