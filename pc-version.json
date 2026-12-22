@@ -1,9 +1,9 @@
 {
     "pcVersion":  "V234",
     "pcBuild":  234,
-    "mobileVersion":  "v290",
+    "mobileVersion":  "v291",
     "releasedAt":  "2026-12-22",
-    "notes":  "แก้ปุ่มดูตำแหน่งรายการพบใหม่บนแผนที่หลัก (AUD-24-13) และแก้ Street View หน้าต่างเดียว/ลูกศรและแผนที่ตามตำแหน่งแม้หน้าต่างหลักถูกบัง พร้อม Street View Sync Extension v1.1.8 (AUD-24-14) คู่กับ Mobile v290 และ Cloudflare Worker 6d106908",
+    "notes":  "แก้ปุ่มดูตำแหน่งรายการพบใหม่ (AUD-24-13) + Street View 1.1.8 (AUD-24-14) · Mobile v291: ปุ่มนำค่าจาก PC ถามยืนยันก่อนทับเฉพาะข้อที่ต่าง, แก้ข้อความ auto-save ตรงความจริง และพับปุ่มดึงแยกไว้ในตัวเลือกอื่น คู่กับ PC V234 และ Cloudflare Worker 6d106908",
     "downloadUrl":  "https://github.com/than2408/road-survey-pc-releases/releases/download/v234/road-survey-pc-V234.zip",
     "downloadSha256":  "741b33b5e08998e00c28cb6a251b12c5641cbc7d9652ab8b44d863067fc7c60a"
 }
