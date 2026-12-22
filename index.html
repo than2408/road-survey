@@ -504,7 +504,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v289</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v290</div>
       </nav>
     </details>
     </div>
@@ -2406,12 +2406,12 @@
     return {matched:matched,skipped:skipped};
   }
   var capacityCache = { free: null, at: 0 };
-  async function capacity(required=0){
+  async function capacity(required=0, allowCache=false){
     if(!navigator.storage || !navigator.storage.estimate)return null;
     var now = Date.now();
-    // Reuse a recent storage estimate only when generous headroom (>= 64 MiB) remains;
-    // always re-probe live when space is tight or cache is older than 30s.
-    if (required > 0 && capacityCache.free !== null && (now - capacityCache.at) < 30000 && capacityCache.free >= 64 * 1048576 && (capacityCache.free - required) >= 16 * 1048576) {
+    // Reuse a recent storage estimate only when explicitly opted in (aerial capture hot path)
+    // and generous headroom (>= 64 MiB) remains; file uploads and restores always re-probe live.
+    if (allowCache && required > 0 && capacityCache.free !== null && (now - capacityCache.at) < 30000 && capacityCache.free >= 64 * 1048576 && (capacityCache.free - required) >= 16 * 1048576) {
       capacityCache.free = Math.max(0, capacityCache.free - required);
       return capacityCache.free;
     }
@@ -2789,7 +2789,7 @@
       var existing = await new Promise(function (resolve) { getUnitPhotos(unit.id, resolve); });
       var existingAerial = existing.filter(function (p) { return p.captureKind === 'aerial' || /_ภาพถ่ายทางอากาศ|_แคป/i.test(String(p.filename || '')); }).length;
       var mime = await tools.imageType(blob);
-      await capacity(blob.size + 1048576);
+      await capacity(blob.size + 1048576, true);
       var cleanBlob = blob.slice(0, blob.size, mime);
       var originalHash = await tools.sha(cleanBlob);
       var preview = (opts && opts.thumbnailBlob && opts.thumbnailBlob.size) ? opts.thumbnailBlob : await thumbnail(cleanBlob);

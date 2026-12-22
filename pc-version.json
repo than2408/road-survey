@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V232",
-  "pcBuild": 232,
-  "mobileVersion": "v289",
-  "releasedAt": "2026-12-22",
-  "notes": "ปรับ Start-Road-Data.cmd ให้เปิด node.exe (>=22.13) โดยตรงเมื่อเครื่องมี Node.js อยู่แล้ว ไม่ผ่าน PowerShell เพื่อเลี่ยงการถาม [D]/[R] ตอนเปิดระบบประจำวันและเปิดเร็วขึ้น (fallback ไป bootstrap.ps1 เฉพาะเครื่องยังไม่มี Node.js) พร้อมรองรับโฟลเดอร์ภาษาไทย/ช่องว่าง/วงเล็บ (1)/& และตรวจ Low Mandatory Level แม่นขึ้น คู่กับ Mobile v289 และ Cloudflare Worker 6d106908",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v232/road-survey-pc-V232.zip",
-  "downloadSha256": "19290d2c24eed406857984abccc8a3041ca3277ba05e14b3c084cfc9e68a3750"
+    "pcVersion":  "V233",
+    "pcBuild":  233,
+    "mobileVersion":  "v290",
+    "releasedAt":  "2026-12-22",
+    "notes":  "เปลี่ยนรูปแบบไฟล์นำเข้าแนวทางที่ 1 เป็น ตารางรายงานที่ 1 (ส่งสำรวจ)*.xlsx และแก้จุดเสี่ยง capacityCache บนมือถือให้ตรวจพื้นที่เก็บเว็บจริงทุกครั้งเมื่อเลือกรูป/ไฟล์จากคลังภาพหรือกู้คืน ZIP คู่กับ Mobile v290 และ Cloudflare Worker 6d106908",
+    "downloadUrl":  "https://github.com/than2408/road-survey-pc-releases/releases/download/v233/road-survey-pc-V233.zip",
+    "downloadSha256":  "38c2ef2d753241fc2cc5e4c5595cf6dac1bec3dd57ac5ab17cba660fedae8dd4"
 }
