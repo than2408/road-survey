@@ -1,9 +1,9 @@
 {
-    "pcVersion":  "V233",
-    "pcBuild":  233,
+    "pcVersion":  "V234",
+    "pcBuild":  234,
     "mobileVersion":  "v290",
     "releasedAt":  "2026-12-22",
-    "notes":  "เปลี่ยนรูปแบบไฟล์นำเข้าแนวทางที่ 1 เป็น ตารางรายงานที่ 1 (ส่งสำรวจ)*.xlsx และแก้จุดเสี่ยง capacityCache บนมือถือให้ตรวจพื้นที่เก็บเว็บจริงทุกครั้งเมื่อเลือกรูป/ไฟล์จากคลังภาพหรือกู้คืน ZIP คู่กับ Mobile v290 และ Cloudflare Worker 6d106908",
-    "downloadUrl":  "https://github.com/than2408/road-survey-pc-releases/releases/download/v233/road-survey-pc-V233.zip",
-    "downloadSha256":  "38c2ef2d753241fc2cc5e4c5595cf6dac1bec3dd57ac5ab17cba660fedae8dd4"
+    "notes":  "แก้ปุ่มดูตำแหน่งรายการพบใหม่บนแผนที่หลัก (AUD-24-13) และแก้ Street View หน้าต่างเดียว/ลูกศรและแผนที่ตามตำแหน่งแม้หน้าต่างหลักถูกบัง พร้อม Street View Sync Extension v1.1.8 (AUD-24-14) คู่กับ Mobile v290 และ Cloudflare Worker 6d106908",
+    "downloadUrl":  "https://github.com/than2408/road-survey-pc-releases/releases/download/v234/road-survey-pc-V234.zip",
+    "downloadSha256":  "741b33b5e08998e00c28cb6a251b12c5641cbc7d9652ab8b44d863067fc7c60a"
 }
