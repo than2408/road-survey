@@ -316,7 +316,12 @@
               <button type="button" class="btn btn-sec btn-sm" id="btn-menu-pick-pack">📂 เลือกไฟล์ชุดงานจากเครื่อง</button>
               <div class="muted" style="font-size:11.5px;margin:2px 0 8px;">งานเดิมยังครบถ้าเป็นสาขาเดียวกัน · <strong style="color:#b91c1c;">ถ้าเลือกคนละสาขาจะเตือนลบงานเดิม</strong></div>
               <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-pick-pack" style="min-height:44px;border-color:#0284c7;color:#0369a1;">☁️ เลือกไฟล์ชุดงานจาก Google Drive</button>
-              <div class="muted" style="font-size:11.5px;margin:2px 0 4px;">ดึงจาก Drive โดยตรง · ถ้าคนละสาขา ระบบจะเก็บสาขาเดิมไว้ในกรอบ <strong>“สลับสาขา”</strong> ด้านล่างให้เอง</div>
+              <div style="margin:6px 0 4px;padding:7px 9px;border:1px solid #bae6fd;border-radius:8px;background:#f0f9ff;font-size:11.5px;line-height:1.45;color:#0c4a6e;">
+                <strong>📍 ต้องเลือกจากโฟลเดอร์ไหน?</strong><br>
+                • <strong>เจ้าของสาขา:</strong> แท็บ <strong>ไดรฟ์ของฉัน</strong> → <code>RoadSurvey_Backup</code> → <em>เลขสาขา</em> → <code>ชุดงานจากPC_สำหรับโหลดเข้ามือถือ</code><br>
+                • <strong>ผู้ช่วย:</strong> แท็บ <strong>แชร์กับฉัน</strong> → เลือกไฟล์ <code>field-pack-*.json</code> (และ <code>sales-pack-*.json</code> ถ้ามี)<br>
+                • <span style="color:#b91c1c;">ไม่ต้องเข้า</span> <code>สำรองข้อมูลมือถือ_ห้ามลบ</code> หรือ <code>ผลสำรวจส่งกลับPC</code> · ถ้าคนละสาขาระบบเก็บสาขาเดิมไว้ในกรอบ <strong>“สลับสาขา”</strong> ด้านล่างให้เอง
+              </div>
               <div id="gdrive-picker-status" class="muted" role="status" style="font-size:11.5px;margin:2px 0 0;"></div>
               <details id="drive-json-helper" style="margin:6px 0 0;padding:7px 9px;border:1px solid #bae6fd;border-radius:8px;background:#f0f9ff;">
                 <summary style="cursor:pointer;font-size:12px;font-weight:700;color:#0369a1;">🔗 วางลิงก์ Google Drive / วิธีหาไฟล์บน iPhone &amp; Android</summary>
@@ -499,7 +504,7 @@
             <div id="photo-export-history"></div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v288</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v289</div>
       </nav>
     </details>
     </div>
@@ -633,7 +638,7 @@
           <span><i class="lg-dot" style="background:#0ea5e9;border-color:#0284c7;"></i>PC เบื้องต้น</span>
           <span><i class="lg-dot" style="background:#f59e0b;"></i>ร่าง</span>
           <span><i class="lg-dot" style="background:#ec4899;"></i>ทำบางส่วน / PC บางส่วน</span>
-          <span><i class="lg-dot" style="background:#9333ea;"></i>PC ครบ 7/7 รอภาพ</span>
+          <span><i class="lg-dot" style="background:#9333ea;"></i>ครบ 7/7 รอภาพ (PC/มือถือ)</span>
           <span><i class="lg-dot" style="background:#22c55e;"></i>เสร็จครบ / PC ครบ+ภาพ</span>
         </div>
       </div>
@@ -6180,12 +6185,18 @@
   }
   function teamRow(u) { return teamConfig && teamClient && u ? teamClient.row(teamUnitKey(u)) : null; }
   function teamLabel(u) {
+    var key = u ? teamUnitKey(u) : '';
     var row = teamRow(u), text = '';
+    var pendAct = teamClient && teamClient.pendingAction ? teamClient.pendingAction(key) : '';
+    if (pendAct === 'release') {
+      text = 'กำลังคืนงานให้ทีม · รอยืนยันจากทีม (จะว่างเมื่อส่งถึงเซิร์ฟเวอร์)';
+      return text;
+    }
     if (row && row.status !== 'available') {
       text = row.reviewer + (row.status === 'done' ? ' สำรวจแล้ว' : ' กำลังสำรวจ');
       text += ' · ' + new Date(row.updated_at).toLocaleTimeString('th-TH', {hour:'2-digit',minute:'2-digit'});
     }
-    if (teamClient && teamClient.pending(teamUnitKey(u))) text += (text ? ' · ' : '') + 'รอยืนยันจากทีม';
+    if (teamClient && teamClient.pending(key)) text += (text ? ' · ' : '') + 'รอยืนยันจากทีม';
     else if (text && !teamClient.connected()) text += ' · สถานะล่าสุดขณะออฟไลน์';
     return text;
   }
@@ -6195,12 +6206,16 @@
     panel.hidden = !teamConfig || !currentUnit;
     if (panel.hidden) return;
     var row = teamRow(currentUnit);
+    var isOwner = Boolean(teamConfig && teamConfig.version === 2 && teamConfig.role === 'owner');
+    var canOwnRelease = Boolean(row && row.status !== 'available' && row.device === getDeviceId());
+    var canOwnerUnlock = Boolean(isOwner && row && row.status === 'working' && row.device !== getDeviceId());
     $('team-unit-status').textContent = teamLabel(currentUnit) || (teamClient.connected() ? 'ยังไม่มีผู้รับงานหน่วยนี้' : 'ยังยืนยันสถานะล่าสุดกับทีมไม่ได้');
-    $('btn-team-release').hidden = !row || row.status === 'available' || row.device !== getDeviceId();
+    $('btn-team-release').hidden = !(canOwnRelease || canOwnerUnlock);
+    $('btn-team-release').textContent = canOwnerUnlock ? ('ปลดล็อกคืนงานให้ทีม (จาก ' + row.reviewer + ')') : 'คืนงานให้ทีม';
     var otherWorking = Boolean(row && row.status === 'working' && row.device !== getDeviceId());
     var otherDone = Boolean(row && row.status === 'done' && row.device !== getDeviceId());
     $('btn-team-claim').disabled = teamClient.queueBlocked() || teamClient.pending(teamUnitKey(currentUnit)) || otherDone;
-    $('btn-team-release').disabled = teamClient.queueBlocked();
+    $('btn-team-release').disabled = teamClient.queueBlocked() || (teamClient.pendingAction && teamClient.pendingAction(teamUnitKey(currentUnit)) === 'release');
     $('btn-team-claim').textContent = otherWorking
       ? ('รับงานต่อแทน ' + row.reviewer)
       : (row && row.status === 'done' && row.device === getDeviceId() ? 'เปิดงานของฉันทำต่อ' : 'รับงานหน่วยนี้');
@@ -7331,8 +7346,11 @@
     var kind= count===0 && !other ? (photos>0?'photo':'todo') : (rec && rec.surveyStatus==='ready' ? (roadCompleteWithPhoto?'ready':'partial') : 'draft');
     var colors={todo:u.sales?'#ef4444':(isVil?'#f97316':'#facc15'),photo:'#06b6d4',draft:'#f59e0b',partial:'#ec4899',ready:'#22c55e'};
     var fills={todo:u.sales?'rgba(239,68,68,.26)':(isVil?'rgba(249,115,22,.24)':'rgba(250,204,21,.12)'),photo:'rgba(6,182,212,.22)',draft:'rgba(245,158,11,.28)',partial:'rgba(236,72,153,.24)',ready:'rgba(34,197,94,.36)'};
-    var label=kind==='todo'?'ยังไม่เริ่ม':kind==='photo'?'มีเฉพาะภาพ':kind==='draft'?'ร่าง':kind==='partial'?(!u.sales && !isVil && roadFilled6===6 && !hasAnyPhoto?'เสร็จหน้างาน · ยังไม่มีภาพถ่าย':'เสร็จหน้างาน · ข้อมูลบางส่วน'):'เสร็จครบ';
-    return {kind:kind,group:kind==='partial'?'ready':kind,label:label,stroke:colors[kind],fill:fills[kind],count:count,total:total,photos:photos||0};
+    var roadNeedPhotoOnly = !u.sales && !isVil && kind === 'partial' && roadFilled6 === 6 && !hasAnyPhoto;
+    var label=kind==='todo'?'ยังไม่เริ่ม':kind==='photo'?'มีเฉพาะภาพ':kind==='draft'?'ร่าง':kind==='partial'?(roadNeedPhotoOnly?'เสร็จหน้างาน · ยังไม่มีภาพถ่าย':'เสร็จหน้างาน · ข้อมูลบางส่วน'):'เสร็จครบ';
+    var stroke=roadNeedPhotoOnly?'#9333ea':colors[kind];
+    var fill=roadNeedPhotoOnly?'rgba(168,85,247,.34)':fills[kind];
+    return {kind:kind,group:kind==='partial'?'ready':kind,label:label,stroke:stroke,fill:fill,count:count,total:total,photos:photos||0};
   }
   function updateFormProgress(u) {
     var p=progressForUnit(u), h=handoffLabel(handoffState(u));
@@ -12387,6 +12405,13 @@
       setStatus('❌ ' + e.message);
     }
   }
+  var activeGooglePicker = null;
+  function disposeActiveGooglePicker() {
+    if (activeGooglePicker && typeof activeGooglePicker.dispose === 'function') {
+      try { activeGooglePicker.dispose(); } catch (e) {}
+    }
+    activeGooglePicker = null;
+  }
   async function importPacksFromGoogleDrivePicker() {
     if (packImportBusy) return;
     if (!GDRIVE_PICKER_API_KEY) {
@@ -12395,9 +12420,10 @@
     }
     try {
       await assertPackImportWorkspaceReadyAsync();
-      setGdrivePickerStatus('กำลังเปิดหน้าต่างเลือกไฟล์จาก Google Drive…');
+      setGdrivePickerStatus('กำลังเปิดหน้าต่างเลือกไฟล์จาก Google Drive… (เจ้าของสาขา: ไดรฟ์ของฉัน → RoadSurvey_Backup → เลขสาขา → ชุดงานจากPC_สำหรับโหลดเข้ามือถือ · ผู้ช่วย: แท็บ แชร์กับฉัน)');
       var token = await requestGdriveToken(true);
       await loadGooglePickerApi();
+      disposeActiveGooglePicker();
       var g = window.google.picker;
       var myDriveView = new g.DocsView(g.ViewId.DOCS)
         .setParent('root')
@@ -12409,28 +12435,40 @@
         .setIncludeFolders(true)
         .setSelectFolderEnabled(false)
         .setMimeTypes('application/json,application/gzip,application/x-gzip,text/plain,application/octet-stream');
+      if (g.DocsViewMode && g.DocsViewMode.LIST) {
+        if (typeof myDriveView.setMode === 'function') myDriveView.setMode(g.DocsViewMode.LIST);
+        if (typeof sharedView.setMode === 'function') sharedView.setMode(g.DocsViewMode.LIST);
+      }
+      if (typeof sharedView.setLabel === 'function') sharedView.setLabel('แชร์กับฉัน (ผู้ช่วย)');
+      if (typeof myDriveView.setLabel === 'function') myDriveView.setLabel('ไดรฟ์ของฉัน (RoadSurvey_Backup)');
       var picker = new g.PickerBuilder()
         .setAppId(GDRIVE_APP_ID)
         .setOAuthToken(token)
         .setDeveloperKey(GDRIVE_PICKER_API_KEY)
         .enableFeature(g.Feature.MULTISELECT_ENABLED)
-        .setTitle('เลือกไฟล์ชุดงาน 1 หรือ 2 ไฟล์ (field-pack / sales-pack)')
+        .setTitle('เลือก field-pack / sales-pack (ผู้ช่วย: แชร์กับฉัน · เจ้าของ: RoadSurvey_Backup)')
         .addView(sharedView)
         .addView(myDriveView)
         .setCallback(async function (data) {
           if (!data || data.action !== g.Action.PICKED) {
-            if (data && data.action === g.Action.CANCEL) setGdrivePickerStatus('');
+            if (data && data.action === g.Action.CANCEL) {
+              disposeActiveGooglePicker();
+              setGdrivePickerStatus('');
+            }
             return;
           }
           var docs = Array.isArray(data.docs) ? data.docs : [];
+          disposeActiveGooglePicker();
           if (!docs.length) return;
           try {
             await importDriveDocsIntoApp(docs, token, setGdrivePickerStatus);
           } catch (e) {}
         })
         .build();
+      activeGooglePicker = picker;
       picker.setVisible(true);
     } catch (e) {
+      disposeActiveGooglePicker();
       setGdrivePickerStatus('❌ ' + e.message);
     }
   }
@@ -16758,6 +16796,9 @@
           if (!sending) options.cancel(watchdog);
           return;
         } else if (data.type === 'update') {
+          if (hasLiveSnapshot && data.row && Number.isSafeInteger(data.row.seq) && maxSeq > 0 && data.row.seq > maxSeq + 1) {
+            hasLiveSnapshot = false;
+          }
           accept(data.row);
           cache([data.row]);
         } else if (data.type === 'ack') {
@@ -16881,9 +16922,28 @@
     if (queueFault) throw Error(queueWarning);
     var existing = queue.filter(function (item) { return item.key === key; }).pop();
     if (existing && existing.action === action) return true;
+    // If releasing before an unsent claim for the same unit has left the device, drop the unsent claim cleanly.
+    if (action === 'release') {
+      var startIdx = sending ? 1 : 0;
+      var hadInFlightForKey = sending && queue[0] && queue[0].key === key;
+      var trimmed = queue.filter(function (item, idx) {
+        return idx < startIdx || item.key !== key || item.action !== 'claim';
+      });
+      if (trimmed.length !== queue.length) {
+        var rowNow = rows[key];
+        var ownedRemotely = rowNow && rowNow.status !== 'available' && rowNow.device === options.device();
+        if (!hadInFlightForKey && !ownedRemotely) {
+          persist(trimmed);
+          notify(); return true;
+        }
+        queue = trimmed;
+      }
+    }
     if (queue.length >= 10000) throw Error('คิวสถานะทีมเต็ม');
     var next = { key: key, action: action, eventId: options.eventId() };
-    if (action === 'takeover' || action === 'release') {
+    // Keep takeover eagerly versioned to match the exact peer row the user confirmed.
+    // Release binds its version in drain() so a release queued behind a claim uses the post-claim version.
+    if (action === 'takeover') {
       next.version = rows[key] ? rows[key].version : 0;
     }
     persist(queue.concat([next]));
@@ -16906,6 +16966,11 @@
     resetCorruptQueue: resetCorruptQueue,
     row: function (key) { return rows[key] || null; },
     pending: function (key) { return queue.some(function (item) { return item.key === key; }); },
+    pendingAction: function (key) {
+      var last = '';
+      for (var i = 0; i < queue.length; i++) if (queue[i].key === key) last = queue[i].action;
+      return last;
+    },
     connected: function () { return ready; },
     authBlocked: function () { return authBlocked; },
     resume: function () { if (writerPending || authBlocked) return; if (writerBlocked && options.acquireWriter && !writerRelease) { configure(config); return; } stop(); connect(); },
@@ -17192,7 +17257,13 @@
     alert('คัดลอกรหัสเชิญจากช่องที่เลือกไว้ แล้วนำไปวางส่งทาง LINE ได้เลย');
   };
   $('btn-team-release').onclick = function () {
-    if (!currentUnit || !teamConfig || !window.confirm('คืนหน่วยนี้ให้เพื่อนในทีมรับไปสำรวจหรือไม่?')) return;
+    if (!currentUnit || !teamConfig) return;
+    var row = teamRow(currentUnit);
+    var isOwnerUnlock = Boolean(teamConfig.version === 2 && teamConfig.role === 'owner' && row && row.status === 'working' && row.device !== getDeviceId());
+    var msg = isOwnerUnlock
+      ? ('ปลดล็อกหน่วยที่ ' + row.reviewer + ' กำลังรับงานอยู่ เพื่อให้กลับเป็น “ว่าง” สำหรับเพื่อนทุกคนในทีมหรือไม่? (ควรแจ้งเพื่อนก่อนหากเพื่อนกำลังลงพื้นที่จริง)')
+      : 'คืนหน่วยนี้ให้เพื่อนในทีมรับไปสำรวจหรือไม่?';
+    if (!window.confirm(msg)) return;
     try { teamClient.enqueue(teamUnitKey(currentUnit), 'release'); } catch (e) { alert(e.message); }
   };
   window.addEventListener('online', function () { if (teamConfig) teamClient.resume(); });
