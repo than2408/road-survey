@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V231",
-  "pcBuild": 231,
+  "pcVersion": "V232",
+  "pcBuild": 232,
   "mobileVersion": "v289",
   "releasedAt": "2026-12-22",
-  "notes": "เพิ่มปุ่ม “เฉพาะหน่วยที่ยังไม่เคยวิเคราะห์ (ไม่รันซ้ำ)” ในกล่องวิเคราะห์ใหม่เฉพาะส่วน (สำหรับหน่วยที่เพิ่งคืนกลับจากรายการยกเว้น ไม่รันซ้ำหน่วยเดิม ไม่ทับคำตอบเจ้าหน้าที่ เช็ก zoning_results เฉพาะจังหวัดที่มีชุดผังเมือง DPT แยกตัวนับ skippedAnalyzed ชัดเจน และแจ้งสุภาพเมื่อครบทุกหน่วยแล้ว) คู่กับ Mobile v289 และ Cloudflare Worker 6d106908",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v231/road-survey-pc-V231.zip",
-  "downloadSha256": "327d94b5634cc055f6649ee2932f2fe6baf9938826f886f31b0091de087386f5"
+  "notes": "ปรับ Start-Road-Data.cmd ให้เปิด node.exe (>=22.13) โดยตรงเมื่อเครื่องมี Node.js อยู่แล้ว ไม่ผ่าน PowerShell เพื่อเลี่ยงการถาม [D]/[R] ตอนเปิดระบบประจำวันและเปิดเร็วขึ้น (fallback ไป bootstrap.ps1 เฉพาะเครื่องยังไม่มี Node.js) พร้อมรองรับโฟลเดอร์ภาษาไทย/ช่องว่าง/วงเล็บ (1)/& และตรวจ Low Mandatory Level แม่นขึ้น คู่กับ Mobile v289 และ Cloudflare Worker 6d106908",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v232/road-survey-pc-V232.zip",
+  "downloadSha256": "19290d2c24eed406857984abccc8a3041ca3277ba05e14b3c084cfc9e68a3750"
 }
