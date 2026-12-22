@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V230",
-  "pcBuild": 230,
+  "pcVersion": "V231",
+  "pcBuild": 231,
   "mobileVersion": "v289",
   "releasedAt": "2026-12-22",
-  "notes": "PC V230 (ตารางรายงานที่ 1 (เบื้องต้น)*.xlsx, กรอง AF=1 / ชื่อหน่วย+ราคาประเมิน / วันจดทะเบียนล่าสุด, ปุ่มยกเลิกการเชื่อมเดิม) คู่กับ Mobile v289 (แก้สีถนนครบ 6/6 รอภาพถ่ายเป็นสีม่วงตรงกับ PC/Legend, แก้ Google Drive Picker ไม่ให้จำโฟลเดอร์เก่า + โหมด LIST + คำแนะนำโฟลเดอร์, แก้บั๊กคืนงานทีมค้างจาก release version เก่า / seq gap / ข้อความรอคืนงาน / ปุ่มเจ้าของสาขาปลดล็อกหน่วยลูกทีม)",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v230/road-survey-pc-V230.zip",
-  "downloadSha256": "02382d6e66ec2312d8fbdf3508975c0c36b80fa94453eca79748f91de82a9ddf"
+  "notes": "เพิ่มปุ่ม “เฉพาะหน่วยที่ยังไม่เคยวิเคราะห์ (ไม่รันซ้ำ)” ในกล่องวิเคราะห์ใหม่เฉพาะส่วน (สำหรับหน่วยที่เพิ่งคืนกลับจากรายการยกเว้น ไม่รันซ้ำหน่วยเดิม ไม่ทับคำตอบเจ้าหน้าที่ เช็ก zoning_results เฉพาะจังหวัดที่มีชุดผังเมือง DPT แยกตัวนับ skippedAnalyzed ชัดเจน และแจ้งสุภาพเมื่อครบทุกหน่วยแล้ว) คู่กับ Mobile v289 และ Cloudflare Worker 6d106908",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v231/road-survey-pc-V231.zip",
+  "downloadSha256": "327d94b5634cc055f6649ee2932f2fe6baf9938826f886f31b0091de087386f5"
 }
