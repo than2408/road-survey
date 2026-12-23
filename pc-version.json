@@ -5,5 +5,5 @@
   "releasedAt": "2026-12-23",
   "notes": "PC V235 + Mobile v292: คืนพื้นที่ Google Drive หลัง PC รับ ZIP ครบ พร้อมปิดรับรายหน่วย ใบแจ้งพัก 14 วัน และส่งใหม่เฉพาะหน่วยที่เปิดรับ",
   "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v235/road-survey-pc-V235.zip",
-  "downloadSha256": "d9234bf07f6f85309e3f63e4eb95cd06cdab28a6e29b3b8113b72fbdef4c86cf"
+  "downloadSha256": "b4b9e6425ff615fd16e74c8f3e0cc1a130105ff8946b72eb82e5e158912e2be9"
 }
