@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V240",
-  "pcBuild": 240,
+  "pcVersion": "V241",
+  "pcBuild": 241,
   "mobileVersion": "v295",
   "releasedAt": "2026-12-24",
-  "notes": "PC V240 + Mobile v295: เมื่อคลิกหน่วยที่ดินบนแผนที่ภาพรวม มีแถบพับเก็บไว้ให้กดขยายดูรายละเอียดและหลักฐานปัจจัย 1–7 เต็มชุด (รวมวัดความกว้างเขตทางข้อ 5 จากแนวโฉนด) โดยไม่ต้องไปหาในรายการ dropdown",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v240/road-survey-pc-V240.zip",
-  "downloadSha256": "a249432731e429014a667e7750cbba4496f524bdb6b793f0a52b853970739146"
+  "notes": "PC V241 + Mobile v295: จัดหน้าแรก PC ใหม่ให้มินิมอลโล่งสบายตา ย้ายเครื่องมือที่ใช้นาน ๆ ครั้งเข้าปุ่ม ☰ เมนู (3 กลุ่ม) พับขั้นที่ 2 และรวมปัจจัย 1–7 ไว้ในกรอบพับเดียวเมื่อคลิกถนนบนแผนที่ภาพรวม",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v241/road-survey-pc-V241.zip",
+  "downloadSha256": "842f65b4ba05f40d3152db3315a839984a695b55294e74edfd1def7c208d7954"
 }
