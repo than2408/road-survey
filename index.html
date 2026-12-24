@@ -240,6 +240,8 @@
   .tools-acc[open] > summary::after { content: '▾'; color: #0f4c3a; }
   .tools-acc-body { padding: 10px 12px 12px; }
   .tools-acc-body #photo-export-parts { margin-top: 8px; padding: 8px; border: 1px solid #f59e0b; background: #fffbeb; }
+  .menu-group-label { margin: 12px 2px 4px; font-size: 11px; font-weight: 700; color: #64748b; letter-spacing: 0.02em; }
+  .menu-quick-card { margin: 0 0 8px; padding: 9px 10px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff; }
   @keyframes tools-slide-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
   @media (prefers-reduced-motion: reduce) { .mobile-tools-panel { animation: none; } }
 
@@ -275,7 +277,13 @@
           <label for="in-reviewer" style="margin-top:0;">👤 ชื่อของคุณ (ใช้กับผลสำรวจ ภาพ และทีม)</label>
           <input id="in-reviewer" placeholder="เช่น นายสมชาย" />
         </div>
+        <div class="menu-quick-card">
+          <div style="font-size:11.5px;font-weight:700;color:#0f4c3a;margin:0 0 5px;">ตำแหน่งบนแผนที่ (ใช้ประจำตอนเดินสำรวจ)</div>
+          <button type="button" class="btn" id="btn-gps-find">📍 เปิด GPS ดูตำแหน่งฉัน</button>
+          <div id="gps-status" class="muted" style="margin:3px 0 0;font-size:11.5px;">กดเพื่อให้หมุดตำแหน่งขึ้นบนแผนที่ และเรียงถนนใกล้ตัวก่อน</div>
+        </div>
 
+        <div class="menu-group-label">ใช้งานประจำวัน</div>
         <details class="card tools-acc" id="tools-sec-export">
           <summary><span class="menu-sec-head"><span class="menu-sec-ico is-amber" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg></span><span>1. ส่งงานกลับ PC / ให้เจ้าของสาขา</span></span></summary>
           <div class="tools-acc-body" style="display:flex;flex-direction:column;gap:8px;">
@@ -297,36 +305,33 @@
               <input type="file" id="pc-handoff-input" accept=".json,application/json,text/plain,application/octet-stream" hidden />
               <div class="muted" style="font-size:11.5px;margin-top:3px;">ถ้า PC ส่งไฟล์ใบรับงาน (<code>pc-handoff-*.json</code>) กลับมา แตะเลือกที่นี่เพื่อขึ้นสถานะรับงานแล้ว — ไม่มีก็ข้ามได้</div>
               <div id="pc-handoff-status" class="muted" role="status"></div>
-              <div id="pc-reclaim-list" hidden style="margin-top:8px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff"></div>
             </div>
+            <div id="pc-reclaim-list" hidden style="padding:10px;border:1px solid #cbd5e1;border-left:3.5px solid #64748b;border-radius:10px;background:#f8fafc;"></div>
           </div>
         </details>
 
+        <div class="menu-group-label">จัดการสาขาและทีม (เริ่มครั้งแรกเปิดหมวด 2)</div>
         <details class="card tools-acc" id="tools-sec-pack">
-          <summary><span class="menu-sec-head"><span class="menu-sec-ico is-green" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg></span><span>2. เปิดชุดงาน / สลับสาขา / GPS</span></span></summary>
+          <summary><span class="menu-sec-head"><span class="menu-sec-ico is-green" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg></span><span>2. เปิดชุดงาน / สลับสาขา</span></span></summary>
           <div class="tools-acc-body" style="display:flex;flex-direction:column;gap:8px;">
-            <div style="padding:8px 10px;border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;">
-              <div style="font-size:11.5px;font-weight:700;color:#0f4c3a;margin:0 0 4px;">ตำแหน่งแผนที่</div>
-              <button type="button" class="btn" id="btn-gps-find">📍 เปิด GPS ดูตำแหน่งฉัน</button>
-              <div id="gps-status" class="muted" style="margin:3px 0 0;font-size:12px;">กดเพื่อให้หมุดตำแหน่งขึ้นบนแผนที่ และเรียงถนนใกล้ตัวก่อน</div>
-            </div>
-
             <div style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;background:#ffffff;">
               <div style="font-size:12px;font-weight:700;color:#0f4c3a;margin:0 0 2px;">เปิดชุดงานใหม่ / อัปเดตสาขาเดิม</div>
               <div class="muted" style="font-size:11.5px;margin:0 0 6px;">ใช้เมื่อเริ่มใช้งานครั้งแรก หรือรับไฟล์อัปเดตของสาขาที่เปิดอยู่</div>
               <button type="button" class="btn btn-sec btn-sm" id="btn-menu-pick-pack">📂 เลือกไฟล์ชุดงานจากเครื่อง</button>
-              <div class="muted" style="font-size:11.5px;margin:2px 0 8px;">งานเดิมยังครบถ้าเป็นสาขาเดียวกัน · <strong style="color:#b91c1c;">ถ้าเลือกคนละสาขาจะเตือนลบงานเดิม</strong></div>
+              <div class="muted" style="font-size:11.5px;margin:2px 0 8px;">สาขาเดิมงานยังครบ · <strong style="color:#b91c1c;">ถ้าเลือกคนละสาขาจะเตือนก่อนลบงานเดิมทั้งหมด</strong> (ถ้าอยากเก็บสาขาเดิมไว้ ให้ใช้กรอบ “สลับสาขา” ด้านล่าง)</div>
               <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-pick-pack" style="min-height:44px;border-color:#0284c7;color:#0369a1;">☁️ เลือกไฟล์ชุดงานจาก Google Drive</button>
               <div style="margin:6px 0 4px;padding:7px 9px;border:1px solid #bae6fd;border-radius:8px;background:#f0f9ff;font-size:11.5px;line-height:1.45;color:#0c4a6e;">
-                <strong>📍 ต้องเลือกจากโฟลเดอร์ไหน?</strong><br>
                 • <strong>เจ้าของสาขา:</strong> แท็บ <strong>ไดรฟ์ของฉัน</strong> → <code>RoadSurvey_Backup</code> → <em>เลขสาขา</em> → <code>ชุดงานจากPC_สำหรับโหลดเข้ามือถือ</code><br>
-                • <strong>ผู้ช่วย:</strong> แท็บ <strong>แชร์กับฉัน</strong> → เลือกไฟล์ <code>field-pack-*.json</code> (และ <code>sales-pack-*.json</code> ถ้ามี)<br>
-                • <span style="color:#b91c1c;">ไม่ต้องเข้า</span> <code>สำรองข้อมูลมือถือ_ห้ามลบ</code> หรือ <code>ผลสำรวจส่งกลับPC</code> · ถ้าคนละสาขาระบบเก็บสาขาเดิมไว้ในกรอบ <strong>“สลับสาขา”</strong> ด้านล่างให้เอง
+                • <strong>ผู้ช่วย:</strong> แท็บ <strong>แชร์กับฉัน</strong> (ถ้าคนละสาขา ระบบเก็บสาขาเดิมไว้ในกรอบ “สลับสาขา” ด้านล่างให้เอง)
               </div>
               <div id="gdrive-picker-status" class="muted" role="status" style="font-size:11.5px;margin:2px 0 0;"></div>
               <details id="drive-json-helper" style="margin:6px 0 0;padding:7px 9px;border:1px solid #bae6fd;border-radius:8px;background:#f0f9ff;">
-                <summary style="cursor:pointer;font-size:12px;font-weight:700;color:#0369a1;">🔗 วางลิงก์ Google Drive / วิธีหาไฟล์บน iPhone &amp; Android</summary>
+                <summary style="cursor:pointer;font-size:12px;font-weight:700;color:#0369a1;">🔗 วางลิงก์ Drive / ชื่อไฟล์ที่ต้องเลือก / วิธีหาไฟล์</summary>
                 <div style="margin-top:6px;font-size:12px;line-height:1.45;color:#1e293b;">
+                  <div style="margin-bottom:6px;padding:6px 8px;border-radius:6px;background:#ffffff;border:1px solid #bae6fd;font-size:11.5px;">
+                    <strong>ไฟล์ที่ต้องเลือก:</strong> <code>field-pack-*.json</code> (และ <code>sales-pack-*.json</code> ถ้ามี)<br>
+                    <span style="color:#b91c1c;">ไม่ต้องเข้าโฟลเดอร์</span> <code>สำรองข้อมูลมือถือ_ห้ามลบ</code> หรือ <code>ผลสำรวจส่งกลับPC</code>
+                  </div>
                   <label for="drive-share-link-input" style="margin:0 0 3px;font-size:12px;color:#0f4c3a;">วางลิงก์ไฟล์หรือโฟลเดอร์ Drive ที่เจ้าของสาขาแชร์มา (ทางเลือก)</label>
                   <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                     <input id="drive-share-link-input" type="url" placeholder="https://drive.google.com/file/d/... หรือ /drive/folders/..." autocomplete="off" spellcheck="false" style="flex:1 1 180px;min-height:44px;font-size:14px;" />
@@ -355,10 +360,6 @@
             </div>
 
             <button type="button" class="btn btn-sec btn-sm" id="btn-load-pack-toggle" hidden>เปิดหน้าต่างชุดงาน</button>
-            <div style="padding:8px 10px;border:1px dashed #fca5a5;border-radius:10px;background:#fef2f2;">
-              <button type="button" class="btn btn-sec btn-sm" id="btn-menu-clear-mobile" style="color:#b91c1c;border-color:#fca5a5;background:#ffffff;">🗑️ ล้างข้อมูลทั้งหมดในมือถือ</button>
-              <div class="muted" style="font-size:11.5px;margin-top:2px;color:#991b1b;">ใช้เฉพาะตอนอยากลบทุกอย่างออกเกลี้ยง (ลบแล้วกู้คืนไม่ได้)</div>
-            </div>
           </div>
         </details>
 
@@ -375,7 +376,7 @@
               <button type="button" class="btn btn-sec btn-sm" id="btn-team-reset-queue" hidden style="margin-top:6px;">ล้างรายการส่งสถานะทีมที่ค้าง</button>
             </div>
             <div class="muted" style="margin:0 0 8px;font-size:12px;"><strong>เดินสำรวจคนเดียวข้ามหมวดนี้ได้เลย</strong> · ถ้ามีผู้ช่วย ให้เปิดชุดงานสาขาก่อน กรอกชื่อด้านบน แล้วเลือกข้อ 1 หรือ 2 ด้านล่าง</div>
-            <label for="team-person-name">ชื่อแสดงในทีม (เชื่อมกับชื่อด้านบนอัตโนมัติ)</label>
+            <label for="team-person-name">ชื่อที่ใช้ในทีม (แก้ที่เดียวกับช่องบนสุดได้)</label>
             <input id="team-person-name" maxlength="80" placeholder="เช่น นายสมชาย" autocomplete="name" />
 
             <div id="team-owner-card" style="padding:10px;border:1px solid #cbd5e1;border-left:4px solid #0f766e;border-radius:10px;background:#f8fafc;margin-bottom:10px;">
@@ -423,8 +424,8 @@
               <strong style="font-size:12.5px;color:#0369a1;">🤝 2) สำหรับผู้ช่วย / สลับไปช่วยสาขาอื่น</strong>
               <button type="button" class="btn btn-sec btn-sm" id="btn-toggle-helper-section" hidden style="margin-top:6px;min-height:44px;font-size:12px;">⇄ สลับสาขาหรือเข้าทีมผู้ช่วย</button>
               <div id="team-helper-body">
-              <div class="muted" style="margin-top:4px;font-size:12px;">ปุ่มด้านล่างทำงานเหมือนปุ่มสลับสาขาในหมวด 2 (เก็บงานเดิมแยกไว้ไม่หาย) · หากได้รับรหัสเชิญจากเจ้าของสาขา ให้วางในช่องด้านล่างแล้วกด “เข้าทีมจากรหัส”</div>
-              <button type="button" class="btn btn-sec btn-sm" id="btn-helper-switch-pack" style="margin-top:6px;min-height:44px;">⇄ สลับสาขา (ปุ่มเดียวกับหมวด 2)</button>
+              <div class="muted" style="margin-top:4px;font-size:12px;">ถ้าได้รับรหัสเชิญจากเจ้าของสาขา ให้วางในช่องด้านล่างแล้วกด “เข้าทีมจากรหัส” (ปุ่มสลับสาขาเป็นทางลัดเดียวกับหมวด 2 เก็บงานเดิมแยกไว้ไม่หาย)</div>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-helper-switch-pack" style="margin-top:6px;min-height:44px;">⇄ สลับสาขา (ทางลัดเดียวกับหมวด 2)</button>
               <input type="file" id="helper-pack-file-input" accept=".json,.gz,application/json,application/gzip,application/x-gzip,text/plain,application/octet-stream" multiple hidden />
               <div id="team-helper-joined-box" hidden style="margin-top:8px;padding:8px 10px;border:1.5px solid #16a34a;border-radius:8px;background:#f0fdf4;color:#166534;font-size:12px;line-height:1.45;">✅ เชื่อมต่อทีมในฐานะผู้ช่วยแล้ว · ไม่ต้องวางรหัสเชิญซ้ำ (ระบบบันทึกสิทธิ์ไว้ในเครื่องนี้และซ่อนรหัสเพื่อความปลอดภัย)</div>
               <button type="button" class="btn btn-sec btn-sm" id="btn-toggle-join-form" hidden style="margin-top:6px;min-height:44px;font-size:12px;">🔑 วางรหัสเชิญใหม่ / เปลี่ยนทีม</button>
@@ -449,13 +450,14 @@
           </div>
         </details>
 
+        <div class="menu-group-label">เก็บสำรองกันหาย (ไม่ใช่การส่งงานให้ PC)</div>
         <details class="card tools-acc" id="tools-sec-drive">
-          <summary><span class="menu-sec-head"><span class="menu-sec-ico is-blue" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 109 20h9a5 5 0 000-10z"/></svg></span><span>4. เก็บสำรองกันหายบน Google Drive</span></span></summary>
+          <summary><span class="menu-sec-head"><span class="menu-sec-ico is-blue" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 109 20h9a5 5 0 000-10z"/></svg></span><span>4. สำรองกันหายบน Google Drive (ต้องมีเน็ต)</span></span></summary>
           <div class="tools-acc-body">
             <div style="margin:0 0 6px;padding:7px 9px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;font-size:12px;line-height:1.45;color:#1e3a8a;"><strong>ไม่ใช่การส่งงานให้ PC</strong> — ใช้เก็บสำรองใน Drive ส่วนตัวกันมือถือหาย/พัง/เปลี่ยนเครื่องเท่านั้น · ถ้าจะส่งงานให้หัวหน้าหรือเอาเข้าคอม ไปกด <strong>หมวด 1</strong></div>
             <div id="gdrive-status-text" class="muted" style="margin:4px 0 6px;">ยังไม่ได้เชื่อมต่อ (ทางเลือกเสริม · ใช้ Drive ส่วนตัวของคุณ)</div>
             <label style="margin:0 0 8px;display:flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px;">
-              <input type="checkbox" id="gdrive-auto-photos" checked style="width:18px;height:18px;margin:0;" /> สำรองภาพขึ้น Drive อัตโนมัติตอนแผนที่ว่าง
+              <input type="checkbox" id="gdrive-auto-photos" checked style="width:18px;height:18px;margin:0;" /> สำรองภาพขึ้น Drive อัตโนมัติตอนพักเลื่อนแผนที่ / ไม่ได้ใช้งานหน้าจอ
             </label>
             <div class="row" style="gap:6px;">
               <button type="button" class="btn btn-sm" id="btn-gdrive-connect">☁️ เชื่อมต่อ Google Drive</button>
@@ -467,14 +469,15 @@
         </details>
 
         <details class="card tools-acc" id="tools-sec-backup">
-          <summary><span class="menu-sec-head"><span class="menu-sec-ico is-blue" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg></span><span>5. เก็บสำรองกันหายลงเครื่อง (ไม่ใช้เน็ต)</span></span></summary>
+          <summary><span class="menu-sec-head"><span class="menu-sec-ico is-blue" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg></span><span>5. สำรองกันหายลงเครื่อง (ไม่ใช้เน็ต)</span></span></summary>
           <div class="tools-acc-body" style="display:flex;flex-direction:column;gap:8px;">
             <div style="margin:0;padding:7px 9px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;font-size:12px;line-height:1.45;color:#1e3a8a;"><strong>ใช้เก็บสำรองและกู้คืนเครื่องตัวเองเท่านั้น</strong> (ต่างจากหมวด 4 ตรงไม่ต้องใช้เน็ต) · ถ้าจะส่งงานให้เจ้าของสาขา/PC ไปกด <strong>หมวด 1</strong></div>
             <div id="backup-status-text" class="muted" style="margin:0;font-size:12px;">บันทึกไฟล์สำรองเก็บไว้นอกแอป (ต่างจากหมวด 4 ตรงไม่ต้องใช้เน็ต)</div>
             <div class="muted" style="font-size:11.5px;margin:0;">ไฟล์แต่ละรอบจะรวมงานและภาพทั้งหมดของสาขานี้ และใช้พื้นที่เพิ่ม · ควรตรวจให้แน่ใจว่าไฟล์รอบใหม่ครบก่อนลบไฟล์รอบเก่า</div>
             <div id="field-capacity-warning" class="warn-box" role="status" hidden></div>
             <div style="padding:8px 10px;border:1px solid #bfdbfe;border-left:3.5px solid #2563eb;border-radius:10px;background:#f8fafc;">
-              <div style="font-size:12px;font-weight:700;color:#1e3a8a;margin:0 0 5px;">ขั้นที่ 1 · สร้างไฟล์สำรองเก็บไว้นอกแอป</div>
+              <div style="font-size:12px;font-weight:700;color:#1e3a8a;margin:0 0 2px;">ขั้นที่ 1 · สร้างไฟล์สำรองเก็บไว้นอกแอป</div>
+              <div class="muted" style="font-size:11.5px;margin:0 0 5px;">เลือกกดปุ่มเดียวตามมือถือที่ใช้</div>
               <div class="row" style="gap:6px;">
                 <button type="button" class="btn btn-sec btn-sm" id="btn-backup-dl" style="background:#ffffff;">💾 บันทึกไฟล์สำรอง (Android)</button>
                 <button type="button" class="btn btn-sm" id="btn-backup-share">📤 แชร์เก็บไฟล์สำรอง (iPhone/iPad)</button>
@@ -497,15 +500,23 @@
           </div>
         </details>
 
+        <div class="menu-group-label">ดูแลเครื่องและประวัติ</div>
         <details class="card tools-acc" id="photo-storage-details">
-          <summary><span class="menu-sec-head"><span class="menu-sec-ico is-slate" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg></span><span>6. เช็กพื้นที่ภาพ &amp; ประวัติการส่งงาน</span></span></summary>
-          <div class="tools-acc-body">
-            <div class="muted" style="font-size:12px;margin:0 0 6px;">ดูว่าพื้นที่ภาพในมือถือใกล้เต็มหรือยัง และเช็กว่าเคยส่งงานไปวันไหนบ้าง</div>
-            <div id="photo-storage-status" class="muted" role="status"></div>
-            <div id="photo-export-history"></div>
+          <summary><span class="menu-sec-head"><span class="menu-sec-ico is-slate" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg></span><span>6. พื้นที่ภาพ · ประวัติส่งงาน · ล้างเครื่อง</span></span></summary>
+          <div class="tools-acc-body" style="display:flex;flex-direction:column;gap:8px;">
+            <div>
+              <div class="muted" style="font-size:12px;margin:0 0 6px;">ดูว่าพื้นที่ภาพในมือถือใกล้เต็มหรือยัง และเช็กว่าเคยส่งงานไปวันไหนบ้าง</div>
+              <div id="photo-storage-status" class="muted" role="status"></div>
+              <div id="photo-export-history"></div>
+            </div>
+            <div style="padding:8px 10px;border:1px dashed #fca5a5;border-radius:10px;background:#fef2f2;">
+              <div style="font-size:11.5px;font-weight:700;color:#991b1b;margin:0 0 4px;">พื้นที่อันตราย · ล้างข้อมูลในมือถือ</div>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-menu-clear-mobile" style="color:#b91c1c;border-color:#fca5a5;background:#ffffff;">🗑️ ล้างข้อมูลทั้งหมดในมือถือ</button>
+              <div class="muted" style="font-size:11.5px;margin-top:3px;color:#991b1b;">ใช้เฉพาะตอนอยากลบทุกอย่างออกเกลี้ยงเพื่อเริ่มใหม่ (ลบแล้วกู้คืนไม่ได้ · ไม่มีการสำรองอัตโนมัติ)</div>
+            </div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v292</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v293</div>
       </nav>
     </details>
     </div>
@@ -8211,10 +8222,12 @@
   function renderReclaimNotices(rows){
     var box=$('pc-reclaim-list');if(!box)return;
     box.replaceChildren();box.hidden=!rows.length;if(!rows.length)return;
-    var title=document.createElement('strong');title.textContent='คืนพื้นที่ Google Drive (ทางเลือก)';box.appendChild(title);
+    var title=document.createElement('strong');title.textContent='คืนพื้นที่ Google Drive (ทางเลือก · ไม่บังคับ)';box.appendChild(title);
+    var desc=document.createElement('div');desc.className='muted';desc.style.fontSize='11.5px';desc.style.margin='2px 0 4px';
+    desc.textContent='ลบเฉพาะไฟล์ ZIP ส่งออกเก่าบน Drive ที่ PC รับครบแล้วเท่านั้น · งานในมือถือและไฟล์สำรองกันหายยังอยู่ครบ';box.appendChild(desc);
     if(reclaimReopenedUnitIds.size){
       var resend=document.createElement('button');resend.type='button';resend.className='btn btn-sec btn-sm';
-      resend.style.marginLeft='8px';resend.textContent='ส่งใหม่เฉพาะหน่วยที่เปิดรับ ('+reclaimReopenedUnitIds.size+')';
+      resend.style.marginTop='4px';resend.textContent='ส่งใหม่เฉพาะหน่วยที่เปิดรับ ('+reclaimReopenedUnitIds.size+')';
       resend.onclick=function(){exportResultsJson('reopened');};box.appendChild(resend);
     }
     var newest=new Map();
@@ -8225,14 +8238,15 @@
       var done=Object.values(row.fileStates||{}).filter(function(x){return x.state==='deleted';}).length;
       var line=document.createElement('div');line.style.marginTop='8px';
       var summary=document.createElement('p');summary.className='muted';
-      summary.textContent='ชุดส่งออก '+n.bundleId.slice(0,12)+' · '+n.manifestHashes.length+' ZIP · '+n.items.length+
+      var checkedLabel=n.checkedAt&&!isNaN(Date.parse(n.checkedAt))?new Date(n.checkedAt).toLocaleDateString('th-TH'):n.bundleId.slice(0,8);
+      summary.textContent='ชุดงานที่ PC ตรวจรับเมื่อ '+checkedLabel+' · '+n.manifestHashes.length+' ไฟล์ ZIP · '+n.items.length+
         ' รายการ · '+(done===n.manifestHashes.length?'ลบ ZIP แล้ว':
-          (Date.now()<readyAt?'รอถึง '+new Date(readyAt).toLocaleDateString('th-TH'):
-          Date.now()>Date.parse(n.expiresAt)?'ขอใบแจ้งล่าสุดจาก PC ก่อนลบ':'พร้อมตรวจ Drive ก่อนลบ'));
+          (Date.now()<readyAt?'รอครบกำหนดวันที่ '+new Date(readyAt).toLocaleDateString('th-TH'):
+          Date.now()>Date.parse(n.expiresAt)?'ใบแจ้งหมดอายุ — ขอใบแจ้งล่าสุดจาก PC ก่อนลบ':'พร้อมตรวจ Drive ก่อนลบ'));
       line.appendChild(summary);
       if(done!==n.manifestHashes.length||row.report){
         let button=document.createElement('button');button.type='button';button.className='btn btn-sec btn-sm';
-        button.textContent=row.report?'ดาวน์โหลดรายงานผลอีกครั้ง':'ตรวจและลบ ZIP ชุดนี้จาก Drive';
+        button.textContent=row.report?'ดาวน์โหลดรายงานผลการลบ (ไว้ส่งให้ PC)':'ตรวจและลบ ZIP ชุดนี้จาก Drive';
         button.disabled=!row.report&&(Date.now()<readyAt||Date.now()>Date.parse(n.expiresAt));
         button.onclick=async function(){
           button.disabled=true;button.textContent='กำลังตรวจ ZIP ทุกไฟล์บน Drive…';
@@ -8240,7 +8254,7 @@
             var result=row.report||await mobilePhotos.reclaimZipFromNotice(n.noticeId);
             if(result.cancelled){button.textContent='ตรวจและลบ ZIP ชุดนี้จาก Drive';return;}
             downloadReclaimReport(n.noticeId,result);
-            $('pc-handoff-status').textContent='ลบ ZIP แล้ว '+result.deletedFiles+' ไฟล์ · บันทึกรายงานผลไว้ส่งกลับ PC · ข้อมูลและภาพต้นฉบับในมือถือยังอยู่';
+            $('pc-handoff-status').textContent='ลบ ZIP แล้ว '+result.deletedFiles+' ไฟล์ · ดาวน์โหลดไฟล์รายงานผลแล้ว (นำส่งให้ PC บันทึกประวัติการลบ) · งานและภาพต้นฉบับในมือถือยังอยู่ครบ';
             await refreshReclaimStatus(true);
           }catch(error){$('pc-handoff-status').textContent='ยังลบ ZIP ไม่สำเร็จ: '+error.message;
             button.textContent='ตรวจและทำต่อเมื่อพร้อม';}
@@ -12846,14 +12860,14 @@
         if (typeof myDriveView.setMode === 'function') myDriveView.setMode(g.DocsViewMode.LIST);
         if (typeof sharedView.setMode === 'function') sharedView.setMode(g.DocsViewMode.LIST);
       }
-      if (typeof sharedView.setLabel === 'function') sharedView.setLabel('แชร์กับฉัน (ผู้ช่วย)');
-      if (typeof myDriveView.setLabel === 'function') myDriveView.setLabel('ไดรฟ์ของฉัน (RoadSurvey_Backup)');
+      if (typeof sharedView.setLabel === 'function') sharedView.setLabel('แชร์กับฉัน');
+      if (typeof myDriveView.setLabel === 'function') myDriveView.setLabel('ไดรฟ์ของฉัน');
       var picker = new g.PickerBuilder()
         .setAppId(GDRIVE_APP_ID)
         .setOAuthToken(token)
         .setDeveloperKey(GDRIVE_PICKER_API_KEY)
         .enableFeature(g.Feature.MULTISELECT_ENABLED)
-        .setTitle('เลือก field-pack / sales-pack (ผู้ช่วย: แชร์กับฉัน · เจ้าของ: RoadSurvey_Backup)')
+        .setTitle('เลือกไฟล์ชุดงาน')
         .addView(sharedView)
         .addView(myDriveView)
         .setCallback(async function (data) {
