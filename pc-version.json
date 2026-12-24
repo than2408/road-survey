@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V241",
-  "pcBuild": 241,
+  "pcVersion": "V242",
+  "pcBuild": 242,
   "mobileVersion": "v295",
   "releasedAt": "2026-12-24",
-  "notes": "PC V241 + Mobile v295: จัดหน้าแรก PC ใหม่ให้มินิมอลโล่งสบายตา ย้ายเครื่องมือที่ใช้นาน ๆ ครั้งเข้าปุ่ม ☰ เมนู (3 กลุ่ม) พับขั้นที่ 2 และรวมปัจจัย 1–7 ไว้ในกรอบพับเดียวเมื่อคลิกถนนบนแผนที่ภาพรวม",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v241/road-survey-pc-V241.zip",
-  "downloadSha256": "842f65b4ba05f40d3152db3315a839984a695b55294e74edfd1def7c208d7954"
+  "notes": "PC V242 + Mobile v295: เปิด PC เข้าแผนที่เต็มจอสไตล์ Google Maps, แถบเมนูบนเพรียวค้าง (🏠 หน้าหลัก), ปุ่มลอย ↑ บนสุด, ปุ่ม 🔍 ซูมกลางจอ + ป้ายชื่อ/ราคาด้านบนหลังกดซูมครบทั้งหน่วยที่ดิน/หมู่บ้าน/แปลงซื้อขาย/พบใหม่, แยกคำเรียกหน้าค้นหากับเมนูเตรียมข้อมูลจังหวัด, จัดแถบชั้นข้อมูล/คำอธิบายสีกระชับไม่ล้นจอ และแก้จุดตรวจ AUD-V242-01..06 (รวมกัน read-only cleanup ในโหมดดูหลายสาขา)",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v242/road-survey-pc-V242.zip",
+  "downloadSha256": "7bef6d7840a7dddd81c5535db916f65c8ccaa7f1808c94c270541644e61a4779"
 }
