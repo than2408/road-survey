@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V236",
-  "pcBuild": 236,
-  "mobileVersion": "v294",
+  "pcVersion": "V237",
+  "pcBuild": 237,
+  "mobileVersion": "v295",
   "releasedAt": "2026-12-24",
-  "notes": "PC V236 + Mobile v294: PC แจ้งเตือนอัปเดตอัตโนมัติพร้อมวิธีอัปเดต/ข้อควรระวัง, ปุ่มเปิด-ปิดฟีเจอร์ปิดรับรายสาขา, รองรับปิดรับครบ 3 แบบ (หน่วยที่ดิน/แปลงซื้อขาย/หมู่บ้านจัดสรร) และแก้เลือกหน่วยบนแผนที่ภาพรวม",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v236/road-survey-pc-V236.zip",
-  "downloadSha256": "935dfba4263538857d5107f502f0d7fd385c3422abe315ef0a6b24268e918c8c"
+  "notes": "PC V237 + Mobile v295: ปรับ UX/UI แบบมินิมอลเรียบง่ายขึ้น ทั้งหัวข้อ คำอธิบาย กล่องสีสถานะ PC-มือถือตรงกัน แก้สัญลักษณ์สีรอส่งใหม่/PC รับแล้ว และเติมคำใบ้ pc-reclaim-*.json",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v237/road-survey-pc-V237.zip",
+  "downloadSha256": "88172ca427b37c50da44893c97c3e6e8c60b71319e7483b39fab5ee1c68f7b4b"
 }
