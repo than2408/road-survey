@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V239",
-  "pcBuild": 239,
+  "pcVersion": "V240",
+  "pcBuild": 240,
   "mobileVersion": "v295",
   "releasedAt": "2026-12-24",
-  "notes": "PC V239 + Mobile v295: เปลี่ยนชื่อเมนูและข้อความจาก “โหมดผู้บริหาร” เป็น “สลับดูหลายสาขา (ดูอย่างเดียว)” เพื่อความชัดเจนกับผู้ใช้ทุกคน",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v239/road-survey-pc-V239.zip",
-  "downloadSha256": "418bd54ed0e4d8ddd78e432b6d4a0a4567b711c9c042d3553020932b6cf385f3"
+  "notes": "PC V240 + Mobile v295: เมื่อคลิกหน่วยที่ดินบนแผนที่ภาพรวม มีแถบพับเก็บไว้ให้กดขยายดูรายละเอียดและหลักฐานปัจจัย 1–7 เต็มชุด (รวมวัดความกว้างเขตทางข้อ 5 จากแนวโฉนด) โดยไม่ต้องไปหาในรายการ dropdown",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v240/road-survey-pc-V240.zip",
+  "downloadSha256": "a249432731e429014a667e7750cbba4496f524bdb6b793f0a52b853970739146"
 }
