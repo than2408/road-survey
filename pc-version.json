@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V235",
-  "pcBuild": 235,
+  "pcVersion": "V236",
+  "pcBuild": 236,
   "mobileVersion": "v294",
   "releasedAt": "2026-12-24",
-  "notes": "PC V235 + Mobile v294: ตัดข้อความสถานะ Google Drive Picker ที่ซ้ำ และย่อปุ่มให้พอดีบรรทัดบนมือถือ",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v235/road-survey-pc-V235.zip",
-  "downloadSha256": "b4b9e6425ff615fd16e74c8f3e0cc1a130105ff8946b72eb82e5e158912e2be9"
+  "notes": "PC V236 + Mobile v294: PC แจ้งเตือนอัปเดตอัตโนมัติพร้อมวิธีอัปเดต/ข้อควรระวัง, ปุ่มเปิด-ปิดฟีเจอร์ปิดรับรายสาขา, รองรับปิดรับครบ 3 แบบ (หน่วยที่ดิน/แปลงซื้อขาย/หมู่บ้านจัดสรร) และแก้เลือกหน่วยบนแผนที่ภาพรวม",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v236/road-survey-pc-V236.zip",
+  "downloadSha256": "935dfba4263538857d5107f502f0d7fd385c3422abe315ef0a6b24268e918c8c"
 }
