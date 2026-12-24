@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V237",
-  "pcBuild": 237,
+  "pcVersion": "V238",
+  "pcBuild": 238,
   "mobileVersion": "v295",
   "releasedAt": "2026-12-24",
-  "notes": "PC V237 + Mobile v295: ปรับ UX/UI แบบมินิมอลเรียบง่ายขึ้น ทั้งหัวข้อ คำอธิบาย กล่องสีสถานะ PC-มือถือตรงกัน แก้สัญลักษณ์สีรอส่งใหม่/PC รับแล้ว และเติมคำใบ้ pc-reclaim-*.json",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v237/road-survey-pc-V237.zip",
-  "downloadSha256": "88172ca427b37c50da44893c97c3e6e8c60b71319e7483b39fab5ee1c68f7b4b"
+  "notes": "PC V238 + Mobile v295: เพิ่มโหมดผู้บริหารสลับดูหลายสาขาแบบดูอย่างเดียว (แยกฐานหลังบ้าน ไม่ซ้อนแผนที่), ปุ่มเลือกโฟลเดอร์ Backup-PC, รองรับส่งออกและนำเข้าไฟล์ .zip ก้อนเดียวไม่ต้องแตกไฟล์เอง",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v238/road-survey-pc-V238.zip",
+  "downloadSha256": "1ac16afc92904fb4227dbc505afd7306ef63ead8b54d7a8884f72e70574afc88"
 }
