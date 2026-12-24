@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V238",
-  "pcBuild": 238,
+  "pcVersion": "V239",
+  "pcBuild": 239,
   "mobileVersion": "v295",
   "releasedAt": "2026-12-24",
-  "notes": "PC V238 + Mobile v295: เพิ่มโหมดผู้บริหารสลับดูหลายสาขาแบบดูอย่างเดียว (แยกฐานหลังบ้าน ไม่ซ้อนแผนที่), ปุ่มเลือกโฟลเดอร์ Backup-PC, รองรับส่งออกและนำเข้าไฟล์ .zip ก้อนเดียวไม่ต้องแตกไฟล์เอง",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v238/road-survey-pc-V238.zip",
-  "downloadSha256": "1ac16afc92904fb4227dbc505afd7306ef63ead8b54d7a8884f72e70574afc88"
+  "notes": "PC V239 + Mobile v295: เปลี่ยนชื่อเมนูและข้อความจาก “โหมดผู้บริหาร” เป็น “สลับดูหลายสาขา (ดูอย่างเดียว)” เพื่อความชัดเจนกับผู้ใช้ทุกคน",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v239/road-survey-pc-V239.zip",
+  "downloadSha256": "418bd54ed0e4d8ddd78e432b6d4a0a4567b711c9c042d3553020932b6cf385f3"
 }
