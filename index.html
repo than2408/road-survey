@@ -319,7 +319,7 @@
               <div class="muted" style="font-size:11.5px;margin:0 0 6px;">ใช้เมื่อเริ่มใช้งานครั้งแรก หรือรับไฟล์อัปเดตของสาขาที่เปิดอยู่</div>
               <button type="button" class="btn btn-sec btn-sm" id="btn-menu-pick-pack">📂 เลือกไฟล์ชุดงานจากเครื่อง</button>
               <div class="muted" style="font-size:11.5px;margin:2px 0 8px;">สาขาเดิมงานยังครบ · <strong style="color:#b91c1c;">ถ้าเลือกคนละสาขาจะเตือนก่อนลบงานเดิมทั้งหมด</strong> (ถ้าอยากเก็บสาขาเดิมไว้ ให้ใช้กรอบ “สลับสาขา” ด้านล่าง)</div>
-              <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-pick-pack" style="min-height:44px;border-color:#0284c7;color:#0369a1;">☁️ เลือกไฟล์ชุดงานจาก Google Drive</button>
+              <button type="button" class="btn btn-sec btn-sm" id="btn-gdrive-pick-pack" style="min-height:44px;border-color:#0284c7;color:#0369a1;">☁️ เลือกชุดงานจาก Google Drive</button>
               <div style="margin:6px 0 4px;padding:7px 9px;border:1px solid #bae6fd;border-radius:8px;background:#f0f9ff;font-size:11.5px;line-height:1.45;color:#0c4a6e;">
                 • <strong>เจ้าของสาขา:</strong> แท็บ <strong>ไดรฟ์ของฉัน</strong> → <code>RoadSurvey_Backup</code> → <em>เลขสาขา</em> → <code>ชุดงานจากPC_สำหรับโหลดเข้ามือถือ</code><br>
                 • <strong>ผู้ช่วย:</strong> แท็บ <strong>แชร์กับฉัน</strong> (ถ้าคนละสาขา ระบบเก็บสาขาเดิมไว้ในกรอบ “สลับสาขา” ด้านล่างให้เอง)
@@ -516,7 +516,7 @@
             </div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v293</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v294</div>
       </nav>
     </details>
     </div>
@@ -12841,7 +12841,7 @@
     }
     try {
       await assertPackImportWorkspaceReadyAsync();
-      setGdrivePickerStatus('กำลังเปิดหน้าต่างเลือกไฟล์จาก Google Drive… (เจ้าของสาขา: ไดรฟ์ของฉัน → RoadSurvey_Backup → เลขสาขา → ชุดงานจากPC_สำหรับโหลดเข้ามือถือ · ผู้ช่วย: แท็บ แชร์กับฉัน)');
+      setGdrivePickerStatus('กำลังเปิดหน้าต่างเลือกไฟล์จาก Google Drive…');
       var token = await requestGdriveToken(true);
       await loadGooglePickerApi();
       disposeActiveGooglePicker();
