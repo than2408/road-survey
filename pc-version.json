@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V243",
-  "pcBuild": 243,
+  "pcVersion": "V244",
+  "pcBuild": 244,
   "mobileVersion": "v295",
   "releasedAt": "2026-12-25",
-  "notes": "PC V243 + Mobile v295: เพิ่มช่องติ๊กแสดงตัวเลขราคา ทบ. (#map-sales-price-labels) เฉพาะตัวเลขพร้อมทศนิยมตรงค่าจริง ปรับขนาดตามมาตราส่วนและซ่อนอัตโนมัติเมื่อซูม < 13, แก้กรอบซูมหน้าภาพรวมไม่ให้ตัดหน่วยยกเว้น/ไม่หลุดขอบจอ (AUD-V243-01..05), ซิงค์ metadata และ PDF คู่มือให้ตรงรุ่น",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v243/road-survey-pc-V243.zip",
-  "downloadSha256": "0d7481ee61937a2d34c7dfbedb3d8990b96d0b37336685b36222e8ef826ee07e"
+  "notes": "PC V244 + Mobile v295: แก้ขอบเขตจังหวัดของแปลงซื้อขาย/รายการพบใหม่และการลบข้อมูลที่ยังไม่สำรวจ, กันผลค้นหาเก่าทับตัวกรองใหม่, แยกการดูหลายสาขาออกจากฐานต้นฉบับ, ตรวจชนิดไฟล์ใน ZIP และลดเวลาวาดป้ายราคาในแผนที่ (ผลทดสอบบน fixture)",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v244/road-survey-pc-V244.zip",
+  "downloadSha256": "680a1b5a3d708a025ed5da29ff5a162e8699b387993ebd54446b6843f1a91e91"
 }
