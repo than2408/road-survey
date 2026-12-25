@@ -517,7 +517,7 @@
             </div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v295</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v296</div>
       </nav>
     </details>
     </div>
@@ -2052,6 +2052,19 @@
   var tileKeys = [];
   var ovView = { lat: 15.24, lng: 104.85, zoom: 14 };
   var ovPickedUnit = null;
+  var ovPickedExcludedAlley = null;
+  function isMobileAlleyUnit(u) {
+    if (!u || u.sales || isVillageUnit(u)) return false;
+    return /^ซอยs*ทาง(?:s*([^)]*))?s*$/.test(String(u.name || '').trim());
+  }
+  function formatExcludedAlleyPrice(v) {
+    if (v == null || String(v).trim() === '') return '';
+    var num = Number(String(v).replace(/,/g, '').trim());
+    if (Number.isFinite(num)) {
+      return num.toLocaleString('th-TH', { maximumFractionDigits: Number.isInteger(num) ? 0 : 2 });
+    }
+    return String(v).trim();
+  }
   var ovDrag = null;
   var ovPinch = null;
   var miniView = null;
@@ -7587,9 +7600,10 @@
     var fills={todo:u.sales?'rgba(239,68,68,.26)':(isVil?'rgba(249,115,22,.24)':'rgba(250,204,21,.12)'),photo:'rgba(6,182,212,.22)',draft:'rgba(245,158,11,.28)',partial:'rgba(236,72,153,.24)',ready:'rgba(34,197,94,.36)'};
     var roadNeedPhotoOnly = !u.sales && !isVil && kind === 'partial' && roadFilled6 === 6 && !hasAnyPhoto;
     var label=kind==='todo'?'ยังไม่เริ่ม':kind==='photo'?'มีเฉพาะภาพ':kind==='draft'?'ร่าง':kind==='partial'?(roadNeedPhotoOnly?'เสร็จหน้างาน · ยังไม่มีภาพถ่าย':'เสร็จหน้างาน · ข้อมูลบางส่วน'):'เสร็จครบ';
-    var stroke=roadNeedPhotoOnly?'#9333ea':colors[kind];
-    var fill=roadNeedPhotoOnly?'rgba(168,85,247,.34)':fills[kind];
-    return {kind:kind,group:kind==='partial'?'ready':kind,label:label,stroke:stroke,fill:fill,count:count,total:total,photos:photos||0};
+    var isAlley = !u.sales && !isVil && isMobileAlleyUnit(u);
+    var stroke=isAlley?'#f97316':(roadNeedPhotoOnly?'#9333ea':colors[kind]);
+    var fill=isAlley?'rgba(249,115,22,.18)':(roadNeedPhotoOnly?'rgba(168,85,247,.34)':fills[kind]);
+    return {kind:kind,group:kind==='partial'?'ready':kind,label:label,stroke:stroke,fill:fill,dashed:isAlley,count:count,total:total,photos:photos||0};
   }
   function updateFormProgress(u) {
     var p=progressForUnit(u), h=handoffLabel(handoffState(u));
@@ -7848,7 +7862,7 @@
     companion = stripPackOverlays(companion);
     await commitWorkspaceChange({ mode: 'manual', storage: 'idb', packId: primary.packId || '' }, primary, companion, Boolean(preserveOtherScopes), {grid:grid, excluded:excluded});
     pack=null; companionPack=null; surveys={}; companionSurveyCache={}; companionUnitSet=new Set();
-    mapUnitCache=null; ovPickedUnit=null; driveUnitIndex=null; currentUnit=null;
+    mapUnitCache=null; ovPickedUnit=null; ovPickedExcludedAlley=null; driveUnitIndex=null; currentUnit=null;
     gdriveFolderCache=Object.create(null); gdriveJsonFileCache=Object.create(null);
     overlayGrid4000=grid; overlayExcludedUnits=excluded; photoCountsByUnit={};
     mobilePhotos.reset();
@@ -8000,7 +8014,7 @@
       // Discard only the in-memory old reference/snapshot UI, not data or history.
       overlayGrid4000 = Array.isArray(grid) ? grid : [];
       overlayExcludedUnits = Array.isArray(excl) ? excl : [];
-      mapUnitCache=null; driveUnitIndex=null; ovPickedUnit=null;
+      mapUnitCache=null; driveUnitIndex=null; ovPickedUnit=null; ovPickedExcludedAlley=null;
       setMobileViewUrl('');
       localBackupBusy = false; // durable reference commit finished; workspace flag still blocks saves
       setPack(update.primary, false, update.companion);
@@ -8072,7 +8086,7 @@
     pack = nextPack;
     companionPack = candidateCompanion;
     vectorCacheRev++;
-    ovPickedUnit = null;
+    ovPickedUnit = null; ovPickedExcludedAlley = null;
     var hasAnyVillages = packVillages(pack).length > 0 || packVillages(companionPack).length > 0;
     if ($('layer-villages-wrap')) $('layer-villages-wrap').hidden = !hasAnyVillages;
     if ($('mini-layer-villages-wrap')) $('mini-layer-villages-wrap').hidden = !hasAnyVillages;
@@ -8900,6 +8914,7 @@
       // 3. Highlighted / selected unit (all MultiPolygon parts)
       var hBoxes = highlightUnit ? projectedUnitRingsWithBoxes(highlightUnit) : [];
       if (highlightUnit && hBoxes.length) {
+        var hIsAlley = Boolean(highlightUnit._excludedAlley || isMobileAlleyUnit(highlightUnit));
         for (var hri = 0; hri < hBoxes.length; hri++) {
           var hPts = hBoxes[hri].pts, hLen = hBoxes[hri].len;
           if (hLen < 4) continue;
@@ -8909,19 +8924,32 @@
             vCtx.lineTo(hPts[j] * scale - topLeftX, hPts[j + 1] * scale - topLeftY);
           }
           vCtx.closePath();
-          vCtx.fillStyle = 'rgba(245,158,11,0.22)';
-          vCtx.fill();
-          vCtx.lineWidth = 9;
-          vCtx.strokeStyle = 'rgba(15,23,42,0.85)';
-          vCtx.stroke();
-          vCtx.lineWidth = 6;
-          vCtx.strokeStyle = '#ffffff';
-          vCtx.stroke();
-          vCtx.lineWidth = 3.5;
-          vCtx.setLineDash([]);
-          vCtx.strokeStyle = '#f59e0b';
-          vCtx.stroke();
-          vCtx.setLineDash([]);
+          if (hIsAlley) {
+            vCtx.fillStyle = 'rgba(251,146,60,0.28)';
+            vCtx.fill();
+            vCtx.setLineDash([7, 4]);
+            vCtx.lineWidth = 5.5;
+            vCtx.strokeStyle = '#ffffff';
+            vCtx.stroke();
+            vCtx.lineWidth = 3.2;
+            vCtx.strokeStyle = '#f59e0b';
+            vCtx.stroke();
+            vCtx.setLineDash([]);
+          } else {
+            vCtx.fillStyle = 'rgba(245,158,11,0.22)';
+            vCtx.fill();
+            vCtx.lineWidth = 9;
+            vCtx.strokeStyle = 'rgba(15,23,42,0.85)';
+            vCtx.stroke();
+            vCtx.lineWidth = 6;
+            vCtx.strokeStyle = '#ffffff';
+            vCtx.stroke();
+            vCtx.lineWidth = 3.5;
+            vCtx.setLineDash([]);
+            vCtx.strokeStyle = '#f59e0b';
+            vCtx.stroke();
+            vCtx.setLineDash([]);
+          }
         }
         if (isVillageUnit(highlightUnit) && Array.isArray(highlightUnit.village.roads) && highlightUnit.village.roads.length) {
           for (var vrIdx = 0; vrIdx < highlightUnit.village.roads.length; vrIdx++) {
@@ -9060,7 +9088,7 @@
     setTimeout(drawOverviewMap, 30);
   }
 
-  function clearOverviewSelection() { ovPickedUnit=null;ovHitChoices=[];$('map-pick-banner').hidden=true;drawOverviewMap(); }
+  function clearOverviewSelection() { ovPickedUnit=null;ovPickedExcludedAlley=null;ovHitChoices=[];$('map-pick-banner').hidden=true;if($('btn-map-pick-open'))$('btn-map-pick-open').hidden=false;drawOverviewMap(); }
   function selectedOverviewUnit() {
     var selected = ovPickedUnit;
     mapUnits();
@@ -9092,19 +9120,29 @@
       var hasSel = Boolean(selectedOverviewUnit());
       if ($('btn-map-center') && $('btn-map-center').disabled !== !hasSel) $('btn-map-center').disabled = !hasSel;
       if (ovPickedUnit) {
+        if ($('btn-map-pick-open')) $('btn-map-pick-open').hidden = false;
         var p = progressForUnit(ovPickedUnit);
         var ovTp = pcTeamProgress(ovPickedUnit);
         var liveTeamText = teamLabel(ovPickedUnit);
         var ovTpTxt = liveTeamText ? (' · 👥 ' + liveTeamText) : (ovTp ? (' · PC มีข้อมูล (ยังไม่ยืนยันเสร็จงาน) · ' + (ovTp.reviewers && ovTp.reviewers.length ? ovTp.reviewers.join(', ') : 'ไม่ระบุผู้สำรวจ')) : '');
         var nextTxt = (ovPickedUnit.sales ? 'แปลง · ' + (ovPickedUnit.code || ovPickedUnit.id) : 'หน่วย · ' + unitDisplayName(ovPickedUnit, ovPickedUnit.id)) + ' · ' + p.label + ' ' + p.count + '/' + p.total + ' · ภาพ ' + p.photos + ovTpTxt + (handoffState(ovPickedUnit)?' · '+handoffLabel(handoffState(ovPickedUnit)):'');
         if (nextTxt !== lastOvPickSig) { lastOvPickSig = nextTxt; $('map-pick-text').textContent = nextTxt; }
+      } else if (ovPickedExcludedAlley) {
+        if ($('btn-map-pick-open')) $('btn-map-pick-open').hidden = true;
+        var exName = String(ovPickedExcludedAlley.n || ovPickedExcludedAlley.name || 'ซอยทาง').trim() || 'ซอยทาง';
+        var exPrice = formatExcludedAlleyPrice(ovPickedExcludedAlley.v);
+        var exTxt = exPrice
+          ? (exName + ' · ราคา ทบ. ' + exPrice + ' บาท/ตร.ว. (ถูกกรอง · ดูอย่างเดียว)')
+          : (exName + ' · ชุดงานรุ่นเก่ายังไม่มีข้อมูลราคา (อัปเดตชุดงานจาก PC รุ่นล่าสุดเพื่อดูราคา)');
+        if (exTxt !== lastOvPickSig) { lastOvPickSig = exTxt; $('map-pick-text').textContent = exTxt; }
       } else {
+        if ($('btn-map-pick-open')) $('btn-map-pick-open').hidden = false;
         lastOvPickSig = '';
       }
     }
     var canvas = $('overview-map');
     if (!canvas || $('view-list').hidden || $('overview-map-card').hidden) return;
-    renderMercatorMap(canvas, ovView, ovPickedUnit, scheduleOverviewMap);
+    renderMercatorMap(canvas, ovView, ovPickedUnit || ovPickedExcludedAlley, scheduleOverviewMap);
   }
 
   function fitMiniMapToViewport() {
@@ -9147,6 +9185,54 @@
     return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
   }
 
+  function findExcludedAlleyAtOverviewTap(px, py) {
+    if (!showExcludedCats || !showExcludedCats.a) return null;
+    var canvas = $('overview-map');
+    if (!canvas || !ovView) return null;
+    var list = activeExcludedUnits();
+    if (!list.length) return null;
+    var w = canvas.clientWidth || canvas.width || 340;
+    var h = canvas.clientHeight || canvas.height || 320;
+    var zoom = clampZoom(ovView.zoom);
+    var scale = Math.pow(2, zoom);
+    var topLeftX = lngToWorldX(ovView.lng, zoom) - w / 2;
+    var topLeftY = latToWorldY(ovView.lat, zoom) - h / 2;
+    var tapWest = worldXToLng(topLeftX + px - 22, zoom);
+    var tapEast = worldXToLng(topLeftX + px + 22, zoom);
+    var tapNorth = worldYToLat(topLeftY + py - 22, zoom);
+    var tapSouth = worldYToLat(topLeftY + py + 22, zoom);
+    var tapWx = (topLeftX + px) / scale;
+    var tapWy = (topLeftY + py) / scale;
+    var tolW = 22 / scale;
+    var best = null, bestDist = 22;
+    for (var i = 0; i < list.length; i++) {
+      var u = list[i];
+      if (excludedCatOf(u) !== 'a') continue;
+      if (u.bbox && (u.bbox[3] < tapWest || u.bbox[1] > tapEast || u.bbox[2] < tapSouth || u.bbox[0] > tapNorth)) continue;
+      var rings = projectedUnitRingsWithBoxes(u);
+      for (var ri = 0; ri < rings.length; ri++) {
+        var rb = rings[ri];
+        if (rb.maxX < tapWx - tolW || rb.minX > tapWx + tolW || rb.maxY < tapWy - tolW || rb.minY > tapWy + tolW) continue;
+        var pts = rb.pts, len = rb.len;
+        if (len < 4) continue;
+        var inside = false;
+        for (var k = 0; k < len; k += 2) {
+          var ax = pts[k] * scale - topLeftX;
+          var ay = pts[k + 1] * scale - topLeftY;
+          var d = Math.hypot(ax - px, ay - py);
+          var nk = k + 2 < len ? k + 2 : 0;
+          var nx = pts[nk] * scale - topLeftX;
+          var ny = pts[nk + 1] * scale - topLeftY;
+          if (k + 2 < len) d = Math.min(d, pointToSegDist(px, py, ax, ay, nx, ny));
+          if (d < bestDist) { bestDist = d; best = u; }
+          if ((ay > py) !== (ny > py) && px < (nx - ax) * (py - ay) / (ny - ay) + ax) inside = !inside;
+        }
+        if (inside) { best = u; bestDist = 0; }
+      }
+    }
+    if (!best) return null;
+    return Object.assign({ _excludedAlley: true }, best);
+  }
   function findUnitAtOverviewTap(px, py) {
     ovHitChoices = [];
     return findUnitAtMapTap($('overview-map'), ovView, px, py, ovHitChoices);
@@ -11046,10 +11132,19 @@
       var hit = findUnitAtOverviewTap(x, y);
       if (hit) {
         ovPickedUnit = hit;
+        ovPickedExcludedAlley = null;
         $('map-pick-banner').hidden = false;
         drawOverviewMap();
       } else {
-        clearOverviewSelection();
+        var exAlley = findExcludedAlleyAtOverviewTap(x, y);
+        if (exAlley) {
+          ovPickedUnit = null; ovPickedExcludedAlley = null;
+          ovPickedExcludedAlley = exAlley;
+          $('map-pick-banner').hidden = false;
+          drawOverviewMap();
+        } else {
+          clearOverviewSelection();
+        }
       }
     });
     bindCanvasNav($('mini-map'), function () { return miniView; }, scheduleMiniMap, function (x, y) {
@@ -11720,7 +11815,7 @@
     if ($(miniId)) $(miniId).onchange = onToggle;
   }
   function refreshMapPicksAfterLayerChange() {
-    ovPickedUnit = null;
+    ovPickedUnit = null; ovPickedExcludedAlley = null;
     ovHitChoices = [];
     $('map-pick-banner').hidden = true;
   }
@@ -15283,7 +15378,7 @@
       companionSurveyCache = {};
       companionUnitSet = new Set();
       mapUnitCache = null;
-      ovPickedUnit = null;
+      ovPickedUnit = null; ovPickedExcludedAlley = null;
       driveUnitIndex = null;
       gdriveFolderCache = Object.create(null);
       gdriveJsonFileCache = Object.create(null);
