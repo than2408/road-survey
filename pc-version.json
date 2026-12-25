@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V244",
-  "pcBuild": 244,
+  "pcVersion": "V245",
+  "pcBuild": 245,
   "mobileVersion": "v295",
   "releasedAt": "2026-12-25",
-  "notes": "PC V244 + Mobile v295: แก้ขอบเขตจังหวัดของแปลงซื้อขาย/รายการพบใหม่และการลบข้อมูลที่ยังไม่สำรวจ, กันผลค้นหาเก่าทับตัวกรองใหม่, แยกการดูหลายสาขาออกจากฐานต้นฉบับ, ตรวจชนิดไฟล์ใน ZIP และลดเวลาวาดป้ายราคาในแผนที่ (ผลทดสอบบน fixture)",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v244/road-survey-pc-V244.zip",
-  "downloadSha256": "680a1b5a3d708a025ed5da29ff5a162e8699b387993ebd54446b6843f1a91e91"
+  "notes": "PC V245 + Mobile v295: ย้ายแถบโหมดดูอย่างเดียวขึ้นไปบนแถบสีเขียวด้านบนแบบกะทัดรัด (รองรับจอ 1280px แถวเดียวและมือถือไม่ล้นขอบ), แก้เส้นขาวเหนือปุ่มเมนูและลดความสูงแถบหัวเหลือ 40.3px, เปิดให้ลูกศร Street View ขยับตามในโหมดดูหลายสาขา, แสดงซอยทางเป็นเส้นปะสีส้มเสมอ (กรณีกรองแสดงชื่อและราคาเฉพาะแถบบน) และคงโลโก้ Google ชัดเจนทุกหน้าจอ",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v245/road-survey-pc-V245.zip",
+  "downloadSha256": "2ec3abd2964ce03741252e97f37f4c9c352fc98ff36c57857c04ce7426795099"
 }
