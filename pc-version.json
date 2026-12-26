@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V248",
-  "pcBuild": 248,
+  "pcVersion": "V249",
+  "pcBuild": 249,
   "mobileVersion": "v296",
-  "releasedAt": "2026-12-26",
-  "notes": "PC V248 + Mobile v296: ปรับเส้นทางส่งออก /api/pc-merge/export เป็น streaming ลดแรมฝั่งเซิร์ฟเวอร์เมื่อส่งไฟล์รวมงานใหญ่, ดักไฟล์ว่าง 0-byte และแปลข้อความผิดพลาดไฟล์เสีย/ไม่ใช่ .zip เป็นภาษาไทย, จำกัดคิว preview ชั่วคราวไม่เกิน 5 ไฟล์ และล้างช่องเลือกไฟล์หลังรวมงานสำเร็จ",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v248/road-survey-pc-V248.zip",
-  "downloadSha256": "ba98126972bceb565c2920d3ef67ae18d51bb478f0f3f629fbb70d838374ea40"
+  "releasedAt": "2026-12-27",
+  "notes": "PC V249 + Mobile v296: แก้ AUD-V248-01 (แยกผลการรีเฟรชหน้าจอออกจากผลการบันทึก PC ↔ PC เพื่อไม่ให้แสดง ❌ เมื่อบันทึกสำเร็จแล้วแต่รีเฟรช /api/units ล้ม) และแก้ AUD-V248-02 (ตรวจไฟล์รวมงานใหม่ให้ผ่านก่อนค่อยตัดคิว preview เก่าสุดเมื่อครบ 5 ไฟล์)",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v249/road-survey-pc-V249.zip",
+  "downloadSha256": "02303b1b27d642382316a696a58c0590e281a14e1eeb3c82d3d86a6fc0e3ed35"
 }
