@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V247",
-  "pcBuild": 247,
+  "pcVersion": "V248",
+  "pcBuild": 248,
   "mobileVersion": "v296",
   "releasedAt": "2026-12-26",
-  "notes": "PC V247 + Mobile v296: เพิ่มระบบรวมงาน PC ↔ PC ในสาขาเดียวกันสำหรับสาขาเมืองใหญ่ ครบทั้ง 6 ประเภทข้อมูล (หน่วยที่ดิน 1–7 + เบื้องต้นแยกป้าย + ผลมือถือ, หมู่บ้าน 14 ปัจจัย, แปลงซื้อขาย, พบใหม่ทั้ง 3 ชนิด) พร้อมภาพถ่าย SHA-256 ผ่าน PhotoJournal, กันข้ามสาขา/แนวเขตไม่ตรง/conflict ค่าเริ่มต้นคงเครื่องหลัก, rollback ล้างภาพและ journal ครบทุกกรณี และตรวจ SHA-256 แบบ stream ลดแรมสูงสุดลง 82.7% (ผลวัดบนชุดจำลอง 200 รูป 200 MB)",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v247/road-survey-pc-V247.zip",
-  "downloadSha256": "e03c208644b953780f62feae4d3b2cb8c0a7d04376162d9ab68680c14bec46e8"
+  "notes": "PC V248 + Mobile v296: ปรับเส้นทางส่งออก /api/pc-merge/export เป็น streaming ลดแรมฝั่งเซิร์ฟเวอร์เมื่อส่งไฟล์รวมงานใหญ่, ดักไฟล์ว่าง 0-byte และแปลข้อความผิดพลาดไฟล์เสีย/ไม่ใช่ .zip เป็นภาษาไทย, จำกัดคิว preview ชั่วคราวไม่เกิน 5 ไฟล์ และล้างช่องเลือกไฟล์หลังรวมงานสำเร็จ",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v248/road-survey-pc-V248.zip",
+  "downloadSha256": "ba98126972bceb565c2920d3ef67ae18d51bb478f0f3f629fbb70d838374ea40"
 }
