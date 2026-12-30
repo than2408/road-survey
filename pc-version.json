@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V250",
-  "pcBuild": 250,
+  "pcVersion": "V251",
+  "pcBuild": 251,
   "mobileVersion": "v296",
   "releasedAt": "2026-12-30",
-  "notes": "PC V250 + Mobile v296: ปรับปุ่ม 🎯 พาไปดู สำหรับไล่ดูหน่วยตามตัวกรองสถานะบนแผนที่ (เช่น ยังไม่ลงพื้นที่) ให้ใช้ zoomMapToGeometry ซูมพอดีเส้น (ถนนสั้น z=18, ถนนยาวซูมพอดีแนว, รองรับ GeometryCollection), ไฮไลต์หน่วยเป้าหมายพร้อมแสดงแถบชื่อและราคาด้านบน และแก้เลขลำดับบนปุ่มให้ตรงกับหน่วยถัดไปไม่ล้นขอบจอ",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v250/road-survey-pc-V250.zip",
-  "downloadSha256": "a3196cbbfe1e41247e899c2d3872bf0827ced12ec94198bc71a6a71728adc39f"
+  "notes": "PC V251 + Mobile v296: คลิกหมู่บ้านจัดสรรบนแผนที่แล้วแสดงแถบป้ายชื่อด้านบนทันที (รหัส · ชื่อหมู่บ้าน · กรอกแล้ว X/14 ปัจจัย) เหมือนหน่วยที่ดินและแปลงซื้อขาย ไม่ล้นกรอบจอ (1280px และ 390px) และล้างแถบป้ายอัตโนมัติเมื่อติ๊กปิดชั้นหมู่บ้านจัดสรรหรือคลิกพื้นที่ว่าง",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v251/road-survey-pc-V251.zip",
+  "downloadSha256": "a354990cb103fb29f652ddd9c3996cb965f81d6407f959a20b37f10399ac9f0a"
 }
