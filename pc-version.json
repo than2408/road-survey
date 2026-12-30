@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V251",
-  "pcBuild": 251,
+  "pcVersion": "V252",
+  "pcBuild": 252,
   "mobileVersion": "v296",
   "releasedAt": "2026-12-30",
-  "notes": "PC V251 + Mobile v296: คลิกหมู่บ้านจัดสรรบนแผนที่แล้วแสดงแถบป้ายชื่อด้านบนทันที (รหัส · ชื่อหมู่บ้าน · กรอกแล้ว X/14 ปัจจัย) เหมือนหน่วยที่ดินและแปลงซื้อขาย ไม่ล้นกรอบจอ (1280px และ 390px) และล้างแถบป้ายอัตโนมัติเมื่อติ๊กปิดชั้นหมู่บ้านจัดสรรหรือคลิกพื้นที่ว่าง",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v251/road-survey-pc-V251.zip",
-  "downloadSha256": "a354990cb103fb29f652ddd9c3996cb965f81d6407f959a20b37f10399ac9f0a"
+  "notes": "PC V252 + Mobile v296: (1) คลิกแปลงโฉนด (PARCEL) บนแผนที่แล้วแสดง UTMMAP1–4, UTMSCALE และ LAND_NO พร้อมไฮไลต์สีฟ้าคราม (2) ปรับความชัดสีบนแผนที่ PC ให้แยกขาด: ที่สาธารณะเป็นม่วงครามเส้นประ, ขอบหน่วยที่เลือกโหมดเดี่ยวเป็นสีทองตรงคำอธิบาย, ป้ายชื่อหมู่บ้านเปลี่ยนสีตามสถานะจริง, ปุ่ม PC เบื้องต้นเป็นสีฟ้า #0ea5e9 และคำอธิบายแยกซอยทาง (เส้นประ) กับหมู่บ้านจัดสรร (กรอบทึบ)",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v252/road-survey-pc-V252.zip",
+  "downloadSha256": "fdb0cb7884cc4821720db304b33466c36da7117516abb65967c1592ac8f07f2f"
 }
