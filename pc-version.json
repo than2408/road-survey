@@ -1,9 +1,9 @@
 {
-  "pcVersion": "V255",
-  "pcBuild": 255,
+  "pcVersion": "V256",
+  "pcBuild": 256,
   "mobileVersion": "v297",
   "releasedAt": "2026-12-30",
-  "notes": "PC V255 + Mobile v297: (1) PC: ปรับกรอบแปลงโฉนดที่คลิกเลือกให้เด่นชัดเจนบนสุด (สีทองอำพัน #f59e0b + ขอบขาว + ขอบนอกเข้ม) และแก้บั๊กกรอบหายเมื่อเลื่อน/ซูม (ถอด features.includes) พร้อมกรอบ hover ฟ้าครามเส้นประ (2) มือถือ: เพิ่มปุ่ม \"🔓 ตรึงแผนที่\" / \"🔒 ตรึงอยู่\" บนตำแหน่งเดิมของแผนที่ย่อหน้ากรอกปัจจัย (sticky ใต้แถบหัว ย่อความสูงอัตโนมัติ 220px / จอเตี้ย 185px, จำค่าแยกตามเครื่องใน localStorage) ผ่าน Chromium 320×640, 390×844, WebKit 390×844 และ runtime 92/92",
-  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v255/road-survey-pc-V255.zip",
-  "downloadSha256": "58a83b6f6fc44e0a44051978d4c4d3c342e99732b13078d7b1535d43b7f7957c"
+  "notes": "PC V256 (Mobile v297 คงเดิม): (1) เพิ่มปุ่ม \"🛰️ แคปทางอากาศ\" ข้างปุ่มใส่ภาพจาก PC ในขั้นตอนที่ 3 ใช้ไทล์ Google Maps Hybrid ฟรีครบ 9 ชั้นเหมือนมือถือ, เลือกกรอบได้ (📱 มือถือ / 📋 แท็บเล็ต / 🖥️ เต็มจอคอม) + หมุนแนวตั้ง/แนวนอน, แคปคมระดับ 2560px ด้านยาว, เลขระวางไม่ซ้อน/ไม่หาย (placedLabels), ซูมสมูท 60fps, รองรับ fallback ออฟไลน์/เน็ตค้าง 8 วินาที + ปุ่ม \"🔄 โหลดภาพใหม่\" + กันเซฟภาพว่าง (2) แผนที่หลัก PC เปลี่ยนพื้นหลังจาก iframe Google Embed มาเป็น <canvas id=\"google-tile-bg\"> วาดไทล์ Google Maps ดาวเทียม/ถนนโดยตรง ซูมสมูท 60fps + เลื่อนพร้อมเส้นถนน (previewMapPan) + fallback ออฟไลน์/กู้คืนอัตโนมัติ (3) แก้ล้นขอบจอ 390px ในโหมดหมู่บ้าน/เครื่องมือแปลงซื้อขาย, แก้ป้ายชื่อแปลงโฉนดไม่ทับ Street View, แก้ appendPolygonGeometry รองรับ LineString/MultiLineString ผ่าน Full Node Suite 541/541, PC Browser E2E 5/5 และ aerial/map probes 9/9",
+  "downloadUrl": "https://github.com/than2408/road-survey-pc-releases/releases/download/v256/road-survey-pc-V256.zip",
+  "downloadSha256": "1e306d6e3a9e9f6f284707fc5201962238200459c801a856e97d3d8ed5143d5b"
 }
