@@ -78,6 +78,10 @@
   .tab-btn { flex: 0 0 auto; min-height: 44px; padding: 6px 10px; border-radius: 999px; border: 1px solid #e2e8f0; background: #f8fafc; color: #334155; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background .15s ease, color .15s ease, border-color .15s ease; }
   .tab-btn.active { background: #0f4c3a; color: #fff; border-color: #0f4c3a; }
   .mini-map-wrap { position: relative; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; background: #1e293b; margin-bottom: 10px; }
+  .mini-map-wrap.is-frozen { position: sticky; top: var(--mobile-head-h, 54px); z-index: 25; box-shadow: 0 4px 12px rgba(15,23,42,0.18); }
+  .mini-map-wrap.is-frozen #mini-map { height: 220px !important; }
+  @media (max-height: 700px) { .mini-map-wrap.is-frozen #mini-map { height: 185px !important; } }
+  .map-ctrl-btn.is-frozen-on { background: #0f4c3a; color: #ffffff; border-color: #0f4c3a; }
   #overview-map { display: block; width: 100%; height: 320px; touch-action: none; }
   #mini-map { display: block; width: 100%; height: 320px; touch-action: none; }
   .map-ctrl-bar { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
@@ -517,7 +521,7 @@
             </div>
           </div>
         </details>
-        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v296</div>
+        <div class="muted" style="text-align:center;margin-top:10px;font-size:11px;">เวอร์ชัน v297</div>
       </nav>
     </details>
     </div>
@@ -733,11 +737,12 @@
   <!-- Single Unit Survey Form View -->
   <section id="view-form" hidden>
     <div class="card">
-      <div class="mini-map-wrap" style="margin-bottom:6px;">
+      <div class="mini-map-wrap" id="mini-map-wrap" style="margin-bottom:6px;">
         <canvas id="mini-map" width="600" height="320"></canvas>
         <div class="map-ctrl-left">
           <button type="button" class="map-ctrl-btn" id="btn-mini-center">⌖ กึ่งกลางหน่วย</button>
           <button type="button" class="map-ctrl-btn" id="btn-mini-pin">📌 ปักหมุดเอง</button>
+          <button type="button" class="map-ctrl-btn" id="btn-mini-freeze" aria-pressed="false" title="ตรึงแผนที่ค้างไว้ด้านบนขณะเลื่อนกรอกปัจจัย">🔓 ตรึงแผนที่</button>
         </div>
         <div class="map-ctrl-bar">
           <button type="button" class="map-ctrl-btn" id="btn-mini-zin">+</button>
@@ -11195,6 +11200,41 @@
       scheduleDraftSave();
     };
     $('btn-mini-center').onclick = function () { if (currentUnit) drawMiniMap(currentUnit, true); };
+  var MINI_FREEZE_KEY = 'road_mobile_freeze_minimap_v1';
+  function applyMiniFreeze(on) {
+    var wrap = $('mini-map-wrap');
+    var btn = $('btn-mini-freeze');
+    var hdr = document.querySelector && document.querySelector('header');
+    if (hdr && typeof hdr.getBoundingClientRect === 'function' && document.documentElement && document.documentElement.style && typeof document.documentElement.style.setProperty === 'function') {
+      var h = Math.round(hdr.getBoundingClientRect().height || 0);
+      if (h > 20) document.documentElement.style.setProperty('--mobile-head-h', h + 'px');
+    }
+    if (wrap && wrap.classList && typeof wrap.classList.toggle === 'function') wrap.classList.toggle('is-frozen', Boolean(on));
+    if (btn) {
+      if (btn.classList && typeof btn.classList.toggle === 'function') btn.classList.toggle('is-frozen-on', Boolean(on));
+      if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.textContent = on ? '🔒 ตรึงอยู่' : '🔓 ตรึงแผนที่';
+    }
+    if (currentUnit && $('view-form') && !$('view-form').hidden) scheduleMiniMap();
+  }
+  if ($('btn-mini-freeze')) {
+    var initFrozen = false;
+    try { initFrozen = localStorage.getItem(MINI_FREEZE_KEY) === '1'; } catch (e) {}
+    applyMiniFreeze(initFrozen);
+    $('btn-mini-freeze').onclick = function () {
+      var wrap = $('mini-map-wrap');
+      var cur = Boolean(wrap && wrap.classList && typeof wrap.classList.contains === 'function' && wrap.classList.contains('is-frozen'));
+      var next = !cur;
+      try { localStorage.setItem(MINI_FREEZE_KEY, next ? '1' : '0'); } catch (e) {}
+      applyMiniFreeze(next);
+    };
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('resize', function () {
+        var wrap = $('mini-map-wrap');
+        if (wrap && wrap.classList && typeof wrap.classList.contains === 'function' && wrap.classList.contains('is-frozen')) applyMiniFreeze(true);
+      });
+    }
+  }
     $('btn-mini-zin').onclick = function () { if (miniView) { miniView.zoom = Math.min(20, Math.round((clampZoom(miniView.zoom) + 0.75) * 4) / 4); scheduleMiniMap(); } };
     $('btn-mini-zout').onclick = function () { if (miniView) { miniView.zoom = Math.max(7, Math.round((clampZoom(miniView.zoom) - 0.75) * 4) / 4); scheduleMiniMap(); } };
 
